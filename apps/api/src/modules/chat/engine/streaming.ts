@@ -16,6 +16,9 @@ import {
   resolveEffectiveChatModel,
   sameProviderModels,
 } from "../../../lib/modelSelection";
+import { loadSelectedSources } from "./selectedSources";
+import { generateSpotlightNonce, spotlight, spotlightFilename } from "./contextBuilders";
+import { storedDocumentTextCurrent } from "../../documents/documents.service";
 import { UserFacingError } from "../../../lib/userFacingError";
 import { InvalidApiKeyError } from "../../../lib/llm/apiKeyErrors";
 import { markStage, reportError } from "../../../lib/observability/sentry";
@@ -253,6 +256,7 @@ export async function runLLMStream(params: {
   apiMessages: unknown[];
   docStore: DocStore;
   docIndex: DocIndex;
+  selectedSourceIds?: string[];
   userId: string;
   /**
    * The caller's authenticated email. Direct (email-keyed) grants are part of
@@ -521,6 +525,7 @@ export async function runLLMStream(params: {
   // subagent reports its own on its delegation event.
   let answerModel: string | null = null;
   let answerUsage: { input_tokens: number; output_tokens: number } | null = null;
+  const selectedSources = new Map<string, Awaited<ReturnType<typeof loadSelectedSources>>[number]>();
   let fullText = "";
   let iterText = "";
   let iterVisibleText = "";
@@ -795,12 +800,39 @@ export async function runLLMStream(params: {
       orgId,
     );
     answerModel = selectedModel;
+    const suppliedSources = await loadSelectedSources({
+      db, userId, userEmail, documentIds: params.selectedSourceIds ?? [], docIndex, docStore, signal,
+    });
+    const sourceNonce = nonce ?? (suppliedSources.length ? generateSpotlightNonce(conversationId) : "");
+    const sourceEvidence = suppliedSources.map(source => {
+      selectedSources.set(source.label, source);
+      const event: AssistantEvent = {
+        type: "doc_read",
+        filename: source.doc.filename,
+        document_id: source.actor.documentId,
+        version_id: source.actor.versionId,
+        version_number: source.doc.version_number ?? null,
+      };
+      events.push(event);
+      write(`data: ${JSON.stringify(event)}\n\n`);
+      return `${source.label}: ${spotlightFilename(source.doc.filename, sourceNonce)}\n${spotlight(source.text, sourceNonce)}`;
+    });
+    if (sourceEvidence.length) {
+      // Put current evidence next to the question, apart from prior history.
+      const question = [...chatMessages].reverse().find(message => message.role === "user");
+      if (question) {
+        question.content += `\n\nSELECTED SOURCE TEXT FOR THIS TURN:\n${sourceEvidence.join("\n\n")}`;
+      }
+    }
+    const turnSystemPrompt = sourceEvidence.length
+      ? systemPrompt + "\n\nFor this question, use the complete selected sources supplied with the user message. Compare all of them and check whether later language replaces earlier language. Cite the controlling text using the document label and exact quote. State when the sources do not answer the question."
+      : systemPrompt;
     const delegateContext = subagentRuns && delegateContextFor(subagentRuns, selectedModel);
     const providerSearches =
       webSearch === "provider" ? providerWebSearch.reserve() : 0;
     await streamChatWithTools({
       model: selectedModel,
-      systemPrompt,
+      systemPrompt: turnSystemPrompt,
       messages: chatMessages,
       tools: activeTools as OpenAIToolSchema[],
       // Keep in step with DEFAULT_MAX_ITERATIONS in llm/aiSdk.ts. Deliberately
@@ -1215,11 +1247,15 @@ export async function runLLMStream(params: {
       let pending = sourceTextByDocId.get(docId);
       if (!pending) {
         const label = labelFor(docId);
-        pending = label
-          ? readDocumentContent(label, docStore, () => {}, docIndex, db, {
-              emitEvents: false,
-            })
-          : Promise.resolve("");
+        const source = label ? selectedSources.get(label) : undefined;
+        if (source && label && docIndex[label]?.version_id === source.actor.versionId) {
+          pending = storedDocumentTextCurrent(db, { ...source.actor, revision: source.revision })
+            .then(current => current ? source.text : "");
+        } else {
+          pending = label
+            ? readDocumentContent(label, docStore, () => {}, docIndex, db, { emitEvents: false })
+            : Promise.resolve("");
+        }
         sourceTextByDocId.set(docId, pending);
       }
       return pending;

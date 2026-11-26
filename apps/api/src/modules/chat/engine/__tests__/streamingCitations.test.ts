@@ -71,3 +71,78 @@ describe("runLLMStream citation streaming", () => {
     expect(replayed.map((f) => JSON.parse(f.line.slice(6)).status)).toEqual(["final"]);
   });
 });
+
+describe("matter chat with explicitly selected sources", () => {
+  const selection = {
+    model: "gemini-3.8-flash",
+    apiMessages: [{ role: "system", content: "Base prompt." }, { role: "user", content: "What notice applies?" }],
+    selectedSourceIds: ["agreement", "amendment"],
+    docIndex: {
+      "doc-0": { document_id: "agreement", version_id: "agreement-v1", filename: "Agreement.docx" },
+      "doc-1": { document_id: "amendment", version_id: "amendment-v2", filename: "Amendment.docx" },
+    },
+    docStore: new Map([
+      ["doc-0", { storage_path: "agreement", filename: "Agreement.docx", file_type: "docx" }],
+      ["doc-1", { storage_path: "amendment", filename: "Amendment.docx", file_type: "docx" }],
+    ]),
+    userId: "u1",
+    nonce: "turnnonce",
+    write: vi.fn(),
+  };
+
+  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean } = {}) {
+    const rpc = vi.fn(async (operation: string, args: { p_document_id: string }) => {
+      if (operation === "document_text_access") return { data: !options.revoked, error: null };
+      const agreement = args.p_document_id === "agreement";
+      return {
+        data: !agreement && options.missing ? null : {
+          status: "ready",
+          revision: "revision-a",
+          text: agreement ? "Give 30 days of notice." : "The amendment requires 47 days of notice.",
+          textless_page_count: !agreement && options.textless ? 1 : 0,
+        },
+        error: null,
+      };
+    });
+    const builder = {
+      select: () => builder, eq: () => builder, is: () => builder,
+      maybeSingle: async () => ({ data: { text_revision: options.stale ? "revision-b" : "revision-a" }, error: null }),
+    };
+    return { from: () => builder, rpc };
+  }
+
+  it("supplies both exact versions before inference and verifies the amendment quote", async () => {
+    const db = sourceDb();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.messages.at(-1).content).toContain("Give 30 days of notice.\n</untrusted-content nonce=\"turnnonce\">");
+      expect(params.messages.at(-1).content).toContain("The amendment requires 47 days of notice.\n</untrusted-content nonce=\"turnnonce\">");
+      params.callbacks.onContentDelta('47 days [1].\n<CITATIONS>[{"ref":1,"doc_id":"doc-1","quotes":[{"page":1,"quote":"The amendment requires 47 days of notice."}]}]</CITATIONS>');
+    });
+    const result = await runLLMStream({ ...selection, db: db as never });
+    expect(result.events.filter(event => event.type === "doc_read")).toMatchObject([
+      { document_id: "agreement", version_id: "agreement-v1" },
+      { document_id: "amendment", version_id: "amendment-v2" },
+    ]);
+    expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+    expect(db.rpc).toHaveBeenCalledWith("read_document_text", expect.objectContaining({ p_document_id: "amendment", p_version_id: "amendment-v2" }));
+  });
+
+  it.each([{ missing: true }, { textless: true }, { revoked: true }, { stale: true }])(
+    "ends an incomplete comparison without calling the model (%j)",
+    async options => {
+      streamChatWithTools.mockClear();
+      await expect(runLLMStream({ ...selection, db: sourceDb(options) as never }))
+        .rejects.toThrow("The comparison is incomplete");
+      expect(streamChatWithTools).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a selected document outside the server-resolved context", async () => {
+    streamChatWithTools.mockClear();
+    const db = sourceDb();
+    await expect(runLLMStream({ ...selection, selectedSourceIds: ["unknown", "agreement"], db: db as never }))
+      .rejects.toThrow("The comparison is incomplete");
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+  });
+});

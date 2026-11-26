@@ -37,3 +37,13 @@ The batch failed its acceptance gate. The [outcome record](evidence/phase-4-mode
 Treat the files a user explicitly selects for comparison as an input to the answer, with the exact permitted versions resolved on the server. Verify coverage of that finite set before presenting a definitive comparison. If a selected file cannot be read within the workflow's limits, identify the missing source and mark the comparison incomplete. Keep quote verification for the sources that were read. A quote can match the original agreement even when the controlling amendment is missing from the model's context.
 
 Evaluate the change with the same natural-language question, a revoked source, an unavailable selected file, and a file that changes version. Include an output budget and a server-side turn deadline in the evaluation configuration, and exercise the normal Stop action when a client deadline expires.
+
+## Selected-source coverage
+
+When a matter message attaches two or more documents, NorthWrit resolves the permitted versions, reads their complete indexed text, and checks access and text revision before sending the question to the model. The comparison supports up to six documents and 24,000 combined characters of indexed text. Missing, stale, or incompletely processed text stops the turn and gives the user a recovery message. NorthWrit checks access and revision again before verifying a quote against the supplied text.
+
+The first live attempt supplied both documents but retained a general prompt rule requiring the model to call a document-reading tool before answering. The model searched again and answered 30 days with no final citation after 326 seconds. For turns with supplied sources, the revised prompt places those sources beside the current question and directs the model to use the supplied text.
+
+The revised flow answered the paraphrased question in 345 seconds with `ollama/qwen2.5:3b` on four CPUs. It read both exact document versions and cited the amendment's 47-day operative language with a server-verified quote. The model also called the document tool once for each file. The live API checks denied foreign and revoked matter access and confirmed that an unreadable selection stops the turn before inference. Automated regressions cover stale text, revocation after reading, incomplete extracted text, and version-specific evidence. [Selected-source test record](evidence/phase-4-selected-source-coverage-20261126.json)
+
+The live rerun used a 420-second server turn limit, a 450-second client deadline, and a 360-token cap per provider step. These settings apply to the isolated test. Five minutes and 45 seconds is still too slow for interactive review. The absent-fee case and Word-host acceptance still need separate verification.

@@ -34,6 +34,8 @@ If processing fails, keep the named error and document context for support. A sc
 
 Open Assistant or a project's conversation, select an available model and attach/select authorized context. Ask a focused question and inspect linked source material in the response. Model output needs review even when it includes a citation.
 
+When comparing an agreement and amendments, attach every relevant file to the same message in the matter conversation. For two to six attachments, NorthWrit supplies the exact versions and checks that each has readable indexed text before requesting an answer. If it reports an incomplete comparison, check file access and text processing. Use fewer or shorter files if the selection is too long. Open the cited passage to confirm which clause controls.
+
 Supported streams can reconnect while their server-owned run exists. Use the explicit Stop control when you intend to cancel; closing a tab or losing the connection does not necessarily stop generation. Recent activity provides saved conversations and other recent work; it is not the Word conversation list.
 
 Optional web search is controlled under Settings → Features and applies to Assistant/project chats. CourtListener can be connected for US case law. These tools do not establish Canadian legal coverage or the planned Verified/Unverified/Contradicted/Unavailable CiteCheck workflow. See [web search](../engineering/web-search.md) and [CourtListener](../engineering/courtlistener.md).

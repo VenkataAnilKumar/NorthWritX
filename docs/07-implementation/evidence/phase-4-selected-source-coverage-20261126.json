@@ -1,0 +1,83 @@
+{
+  "baseline": "2290da55162e0c4dc89f99b6f85caec925dbece0",
+  "working_tree_dirty": true,
+  "verified_at": "2026-11-26T16:32:42.136Z",
+  "status": "passed",
+  "runtime": {
+    "database": "postgres:17-alpine",
+    "auth": "supabase/gotrue:v2.189.0",
+    "rest": "postgrest/postgrest:v14.12",
+    "storage": "isolated filesystem",
+    "interface": "real HTTP API and PostgREST RPC",
+    "ai": "local Ollama qwen2.5:3b",
+    "cpus": 4,
+    "server_first_chunk_seconds": 420,
+    "server_idle_seconds": 420,
+    "server_turn_seconds": 420,
+    "client_deadline_seconds": 450,
+    "output_tokens_per_provider_step": 360
+  },
+  "checks": [
+    {
+      "name": "real sign-in, separate organizations and matter metadata",
+      "status": "passed"
+    },
+    {
+      "name": "authenticated NorthWrit discovers local Ollama model",
+      "status": "passed"
+    },
+    {
+      "name": "synthetic agreement and amendment are processed inside the matter",
+      "status": "passed"
+    },
+    {
+      "name": "foreign actor and revoked editor cannot submit a turn to this matter",
+      "status": "passed"
+    },
+    {
+      "name": "both selected versions have indexed text",
+      "status": "passed"
+    },
+    {
+      "name": "unavailable selected source stops the turn before inference",
+      "status": "passed"
+    }
+  ],
+  "cases": [
+    {
+      "name": "selected agreement and amendment",
+      "seconds": 345,
+      "passed": true,
+      "readBoth": true,
+      "correctNotice": true,
+      "verifiedSupport": true,
+      "citationCount": 2,
+      "answer": "For the written notice required by the customer to terminate the agreement, the relevant sections are as follows:\n\n- In [doc-0][1]: The Customer may terminate this Agreement on 30 calendar days of written notice.\n- In [doc-1][2]: The Customer may terminate this Agreement on 47 calendar days of written notice.\n\nThe operative text in [doc-1][2] provides the most specific notice period, which is 47 calendar days.\n\n"
+    }
+  ],
+  "toolTrace": [
+    {
+      "calls": [],
+      "results": []
+    },
+    {
+      "calls": [
+        "read_document",
+        "read_document"
+      ],
+      "results": [
+        {
+          "containsOriginal": true,
+          "containsAmendment": false,
+          "missing": false
+        },
+        {
+          "containsOriginal": false,
+          "containsAmendment": true,
+          "missing": false
+        }
+      ]
+    }
+  ],
+  "cleanup": "only run-owned containers, network and temporary files removed"
+}
