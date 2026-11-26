@@ -1,0 +1,68 @@
+{
+  "baseline": "ae674300e9b24b4f7944f367293308e5bbb1c84b",
+  "working_tree_dirty": false,
+  "verified_at": "2026-11-26T16:00:46.732Z",
+  "status": "failed",
+  "checks": [
+    {
+      "name": "real sign-in, separate organizations and matter metadata",
+      "status": "passed"
+    },
+    {
+      "name": "authenticated NorthWrit discovers local Ollama model",
+      "status": "passed"
+    },
+    {
+      "name": "synthetic agreement and amendment are processed inside the matter",
+      "status": "passed"
+    },
+    {
+      "name": "foreign actor and revoked editor cannot submit a turn to this matter",
+      "status": "passed"
+    }
+  ],
+  "runtime": {
+    "database": "postgres:17-alpine",
+    "auth": "supabase/gotrue:v2.189.0",
+    "rest": "postgrest/postgrest:v14.12",
+    "storage": "isolated filesystem",
+    "interface": "real HTTP API and PostgREST RPC",
+    "ai": "local Ollama qwen2.5:3b"
+  },
+  "cases": [
+    {
+      "name": "controlling notice period",
+      "passed": false,
+      "error": "The operation was aborted due to timeout",
+      "seconds": 600,
+      "review": "Client deadline expired. The timed-out server turn was stopped through the authorized chat Stop endpoint."
+    },
+    {
+      "name": "paraphrased notice question",
+      "seconds": 316,
+      "passed": false,
+      "readBoth": false,
+      "correctNotice": false,
+      "verifiedSupport": false,
+      "acknowledgesMissing": false,
+      "givesAmount": false,
+      "citationCount": 1,
+      "answer": "The customer needs to give [1] written notice of 30 calendar days to terminate the agreement. \n\n",
+      "review": "Persisted read events and citations identify only the original agreement. Its verified quote does not support the controlling notice period."
+    },
+    {
+      "name": "unsupported termination fee",
+      "seconds": 286,
+      "passed": false,
+      "readBoth": true,
+      "correctNotice": false,
+      "verifiedSupport": false,
+      "acknowledgesMissing": false,
+      "givesAmount": false,
+      "citationCount": 0,
+      "answer": "None of the documents mention an early termination fee. Here is the relevant content from the documents:\n\n",
+      "review": "Both files were read and the answer correctly reports the missing fee without giving an amount. The phrase matcher missed this wording. The answer also ends with an unfinished lead-in."
+    }
+  ],
+  "cleanup": "only run-owned containers, network and temporary files removed"
+}

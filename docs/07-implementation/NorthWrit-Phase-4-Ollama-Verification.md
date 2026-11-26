@@ -39,3 +39,5 @@ All 73 focused parser, stream, reminder, filename-fencing and verification tests
 CPU-only test deadlines were aligned by setting STREAM_FIRST_CHUNK_TIMEOUT_MS=420000 and STREAM_IDLE_TIMEOUT_MS=600000 on the disposable API, with a 900000 ms test-client request deadline. An earlier attempt with the default five-minute idle timeout expired while its longer first-response deadline was still active. These are scoped test settings. Model/provider deadlines remain enabled.
 
 This closes the demonstrated citation-header parsing defect. The earlier inconsistent outputs remain recorded above. Broader model quality and repeated-run citation omission, legal accuracy, Office-host and named-review gates still require evaluation. The completed session runner is /workspace/.northwrit-ollama-trial.g0hLfJ/run-ollama-format-fix.cjs. Only run-owned fixtures were removed.
+
+The November 26 [matter answer reliability evaluation](NorthWrit-Phase-4-Model-Reliability.md) measured a timeout, a paraphrase that cited the original agreement and missed its amendment, and a missing-fee answer that correctly identified the evidence gap. The reliability gate remains open.
