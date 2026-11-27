@@ -185,7 +185,20 @@ function normalizeCaseCitationQuotes(c: Record<string, unknown>) {
 export const CITATIONS_BLOCK_RE = /<CITATIONS>\s*([\s\S]*?)\s*<\/CITATIONS>/;
 export const CITATIONS_OPEN_TAG = "<CITATIONS>";
 export const CITATIONS_CLOSE_TAG = "</CITATIONS>";
-export const CITATIONS_ARRAY_HEADER = "[Citations]";
+// Retain a possible heading across stream chunks, including the preceding
+// newline, CRLF, and up to eight indentation characters on either line.
+export const CITATIONS_ARRAY_HEADER_TAIL = "\n[Citations]\r\n".length + 16;
+
+export function findCitationArrayHeader(text: string, atLineStart = true) {
+  const match = atLineStart
+    ? /(?:^|\n)\[Citations\][ \t]{0,8}\r?\n[ \t]{0,8}(?=\[)/i.exec(text)
+    : /\n\[Citations\][ \t]{0,8}\r?\n[ \t]{0,8}(?=\[)/i.exec(text);
+  if (!match) return null;
+  return {
+    start: match.index + (match[0].startsWith("\n") ? 1 : 0),
+    arrayStart: match.index + match[0].length,
+  };
+}
 
 type CitationParseDiagnostics = {
   hasBlock: boolean;
@@ -200,12 +213,24 @@ export function parseCitationsWithDiagnostics(text: string): {
   // Some local models emit an explicit citation heading and a complete JSON
   // array instead of XML-style tags. Only that delimited format is accepted.
   // JSON elsewhere in an answer is ordinary prose/code, not citation metadata.
-  const match = text.match(CITATIONS_BLOCK_RE)
-    ?? text.match(/(?:^|\n)\[Citations\][ \t]*\r?\n(\s*\[[\s\S]*\])\s*$/);
-  if (!match) {
+  let raw = text.match(CITATIONS_BLOCK_RE)?.[1];
+  if (raw === undefined) {
+    const header = findCitationArrayHeader(text);
+    if (header) {
+      const remainder = text.slice(header.arrayStart);
+      const parser = createPartialCitationParser({ collectObjects: false });
+      parser.push(remainder);
+      const end = parser.arrayEnd;
+      // A complete array is self-delimited. Allow prose to resume on a new
+      // line, while excluding arrays embedded inline in a sentence.
+      if (end !== null && /^(?:[ \t]*\r?\n|\s*$)/.test(remainder.slice(end))) {
+        raw = remainder.slice(0, end);
+      }
+    }
+  }
+  if (raw === undefined) {
     return { citations: [], diagnostics: { hasBlock: false, rawLength: 0, error: null } };
   }
-  const raw = match[1] ?? "";
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
@@ -244,11 +269,14 @@ export function parseCitations(text: string): ParsedCitation[] {
  * tag (even one split across deltas) or at the array's closing `]`, and skips
  * an object that does not parse as a citation.
  */
-export function createPartialCitationParser(): {
+export function createPartialCitationParser({ collectObjects = true } = {}): {
   push: (delta: string) => ParsedCitation[];
+  /** Offset just after the outer closing bracket in the most recent delta. */
+  readonly arrayEnd: number | null;
 } {
   let finished = false;
-  let arrayStarted = false;
+  let arrayDepth = 0;
+  let arrayEnd: number | null = null;
   let inString = false;
   let escaped = false;
   let depth = 0;
@@ -262,21 +290,22 @@ export function createPartialCitationParser(): {
 
   const push = (delta: string): ParsedCitation[] => {
     const completed: ParsedCitation[] = [];
+    arrayEnd = null;
     if (finished) return completed;
     let objectStart = objectCarry === null ? -1 : 0;
     for (let i = 0; i < delta.length; i += 1) {
       const char = delta[i];
-      if (char === CITATIONS_CLOSE_TAG[closeMatched]) {
+      if (!inString && char === CITATIONS_CLOSE_TAG[closeMatched]) {
         closeMatched += 1;
         if (closeMatched === CITATIONS_CLOSE_TAG.length) {
           finished = true;
           break;
         }
       } else {
-        closeMatched = char === CITATIONS_CLOSE_TAG[0] ? 1 : 0;
+        closeMatched = !inString && char === CITATIONS_CLOSE_TAG[0] ? 1 : 0;
       }
-      if (!arrayStarted) {
-        if (char === "[") arrayStarted = true;
+      if (arrayDepth === 0) {
+        if (char === "[") arrayDepth = 1;
         continue;
       }
       if (escaped) { escaped = false; continue; }
@@ -284,7 +313,7 @@ export function createPartialCitationParser(): {
       if (char === '"') { inString = !inString; continue; }
       if (inString) continue;
       if (char === "{") {
-        if (depth === 0) {
+        if (depth === 0 && arrayDepth === 1 && collectObjects) {
           objectStart = i;
           objectCarry = "";
         }
@@ -301,9 +330,13 @@ export function createPartialCitationParser(): {
             if (citation) completed.push(citation);
           } catch { /* ignore incomplete/malformed partial object */ }
         }
-      } else if (char === "]" && depth === 0) {
-        finished = true;
-        break;
+      } else if (depth === 0) {
+        if (char === "[") arrayDepth += 1;
+        if (char === "]" && --arrayDepth === 0) {
+          arrayEnd = i + 1;
+          finished = true;
+          break;
+        }
       }
     }
     if (!finished && objectCarry !== null) {
@@ -311,7 +344,7 @@ export function createPartialCitationParser(): {
     }
     return completed;
   };
-  return { push };
+  return { push, get arrayEnd() { return arrayEnd; } };
 }
 
 export function parsePartialCitationObjects(text: string): ParsedCitation[] {

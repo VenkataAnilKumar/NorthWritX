@@ -77,7 +77,8 @@ import {
   createPartialCitationParser,
   createCitation,
   CITATIONS_OPEN_TAG,
-  CITATIONS_ARRAY_HEADER,
+  CITATIONS_ARRAY_HEADER_TAIL,
+  findCitationArrayHeader,
 } from "./citations";
 import { runToolCalls } from "./tools/toolDispatcher";
 import { addApprovalItems } from "./tools/connectorApprovals";
@@ -536,7 +537,7 @@ export async function runLLMStream(params: {
   let iterVisibleText = "";
   let iterReasoning = "";
   let visibleTailBuffer = "";
-  let citationsOpenSeen = false;
+  let citationMode: "tag" | "array" | null = null;
   // The CITATIONS block streams through an incremental parser, so each delta
   // is scanned once and each citation is parsed and built once.
   let citationParser = createPartialCitationParser();
@@ -581,52 +582,52 @@ export async function runLLMStream(params: {
     emitCitationStreamSnapshot("partial", streamedCitations);
   };
 
+  const emitVisibleContent = (text: string) => {
+    if (!text) return;
+    iterVisibleText += text;
+    write(`data: ${JSON.stringify({ type: "content_delta", text })}\n\n`);
+  };
+
   const streamVisibleContent = (delta: string) => {
-    if (!delta) return;
-    if (citationsOpenSeen) {
-      streamHiddenCitationContent(delta);
-      return;
-    }
-
-    const combined = visibleTailBuffer + delta;
-    const openTag = combined.includes(CITATIONS_OPEN_TAG)
-      ? CITATIONS_OPEN_TAG
-      : `${CITATIONS_ARRAY_HEADER}\n`;
-    // The alternate header opens metadata only when followed by an array.
-    const markerIdx = combined.indexOf(openTag === CITATIONS_OPEN_TAG ? openTag : `${openTag}[`);
-    if (markerIdx >= 0) {
-      const visible = stripSourceMarkers(combined.slice(0, markerIdx));
-      if (visible) {
-        iterVisibleText += visible;
-        write(
-          `data: ${JSON.stringify({ type: "content_delta", text: visible })}\n\n`,
-        );
+    let pending = delta;
+    while (pending) {
+      if (citationMode) {
+        streamHiddenCitationContent(pending);
+        if (citationMode !== "array" || citationParser.arrayEnd === null) return;
+        pending = pending.slice(citationParser.arrayEnd);
+        citationMode = null;
+        if (!pending) return;
       }
-      visibleTailBuffer = "";
-      citationsOpenSeen = true;
-      resetCitationStream();
-      emitCitationStreamSnapshot("started", []);
-      streamHiddenCitationContent(
-        combined.slice(markerIdx + openTag.length),
-      );
-      return;
-    }
 
-    const clean = stripSourceMarkers(combined);
-    const keep = Math.min(Math.max(CITATIONS_OPEN_TAG.length - 1, CITATIONS_ARRAY_HEADER.length + 1, markerTail), clean.length);
-    const visible = clean.slice(0, clean.length - keep);
-    visibleTailBuffer = clean.slice(clean.length - keep);
-    if (visible) {
-      iterVisibleText += visible;
-      write(
-        `data: ${JSON.stringify({ type: "content_delta", text: visible })}\n\n`,
+      const combined = visibleTailBuffer + pending;
+      const tagStart = combined.indexOf(CITATIONS_OPEN_TAG);
+      const header = buildCitations ? null : findCitationArrayHeader(
+        combined,
+        !iterVisibleText || iterVisibleText.endsWith("\n"),
       );
+      if (tagStart !== -1 || header) {
+        const useHeader = header && (tagStart === -1 || header.start < tagStart);
+        const start = useHeader ? header.start : tagStart;
+        emitVisibleContent(stripSourceMarkers(combined.slice(0, start)));
+        visibleTailBuffer = "";
+        citationMode = useHeader ? "array" : "tag";
+        resetCitationStream();
+        emitCitationStreamSnapshot("started", []);
+        pending = combined.slice(useHeader ? header.arrayStart : tagStart + CITATIONS_OPEN_TAG.length);
+        continue;
+      }
+
+      const clean = stripSourceMarkers(combined);
+      const keep = Math.min(Math.max(CITATIONS_ARRAY_HEADER_TAIL, markerTail), clean.length);
+      emitVisibleContent(clean.slice(0, clean.length - keep));
+      visibleTailBuffer = clean.slice(clean.length - keep);
+      return;
     }
   };
 
   const flushVisibleTail = (opts: { emit?: boolean } = {}) => {
     const emit = opts.emit ?? true;
-    if (citationsOpenSeen || !visibleTailBuffer) {
+    if (citationMode || !visibleTailBuffer) {
       visibleTailBuffer = "";
       return;
     }
@@ -649,7 +650,7 @@ export async function runLLMStream(params: {
     iterText = "";
     iterVisibleText = "";
     visibleTailBuffer = "";
-    citationsOpenSeen = false;
+    citationMode = null;
     resetCitationStream();
   };
 

@@ -129,6 +129,22 @@ describe("matter chat with explicitly selected sources", () => {
     expect(db.rpc).toHaveBeenCalledWith("read_document_text", expect.objectContaining({ p_document_id: "amendment", p_version_id: "amendment-v2" }));
   });
 
+  it.each([1, 8, 500])("hides a case-insensitive citation array and preserves following prose (%i characters per chunk)", async chunkSize => {
+    const write = vi.fn();
+    const text = 'The amendment governs [1].\n\n[CITATIONS]  \r\n\t[\n' +
+      '{"ref":1,"doc_id":"doc-1","quotes":[{"page":1,"quote":"The amendment requires 47 days of notice."}]}\n' +
+      ']\n\nThe 47-day notice period applies.';
+    streamChatWithTools.mockImplementationOnce(async params => {
+      for (let i = 0; i < text.length; i += chunkSize) params.callbacks.onContentDelta(text.slice(i, i + chunkSize));
+    });
+    const result = await runLLMStream({ ...selection, write, db: sourceDb() as never });
+    const expected = 'The amendment governs [1].\n\n\n\nThe 47-day notice period applies.';
+    const streamed = write.mock.calls.flatMap(([frame]) => frame.includes('"type":"content_delta"') ? [JSON.parse(frame.slice(6)).text] : []);
+    expect(streamed.join('')).toBe(expected);
+    expect(result.events).toContainEqual({ type: 'content', text: expected });
+    expect(result.citations).toMatchObject([{ document_id: 'amendment', version_id: 'amendment-v2', verified: true }]);
+  });
+
   const noticeQuestion = "If the customer ends the agreement, how many days of written notice does the current contract require? Quote the clause that controls.";
 
   it("answers a termination-notice question using the verified replacement passage before calling a provider", async () => {
