@@ -46,4 +46,23 @@ The first live attempt supplied both documents but retained a general prompt rul
 
 The revised flow answered the paraphrased question in 345 seconds with `ollama/qwen2.5:3b` on four CPUs. It read both exact document versions and cited the amendment's 47-day operative language with a server-verified quote. The model also called the document tool once for each file. The live API checks denied foreign and revoked matter access and confirmed that an unreadable selection stops the turn before inference. Automated regressions cover stale text, revocation after reading, incomplete extracted text, and version-specific evidence. [Selected-source test record](evidence/phase-4-selected-source-coverage-20261126.json)
 
-The live rerun used a 420-second server turn limit, a 450-second client deadline, and a 360-token cap per provider step. These settings apply to the isolated test. Five minutes and 45 seconds is still too slow for interactive review. The absent-fee case and Word-host acceptance still need separate verification.
+The live rerun used a 420-second server turn limit, a 450-second client deadline, and a 360-token cap per provider step. These settings apply to the isolated test. Five minutes and 45 seconds is still too slow for interactive review. That run covered the notice question through the API.
+
+## Repeat evaluation
+
+The repeat attached the agreement and amendment to each matter message and started a fresh conversation for each question. It tested the missing-fee question first and the reworded notice question second against the same local Ollama service. The runner measured time from request submission to the first visible answer text and to the end of the response stream. The missing-fee scorer now recognizes wording such as “none of the documents mention.” Review of the persisted answer checks whether it distinguishes a missing clause from a conclusion that no fee is owed.
+
+The first attempt timed out waiting for indexed text before inference. An isolated retry on Node 22 indexed both versions, passed the access and unavailable-source checks, and completed both model turns on the four-CPU service. It used the same test deadlines and token cap as the preceding live run. [Repeat outcome and saved synthetic answers](evidence/phase-4-model-reliability-repeat-20261126.json)
+
+| Scenario | First visible text | Completed response | Result |
+| --- | ---: | ---: | --- |
+| Missing termination fee | 267 s | 353 s | Passed the missing-evidence criterion. Both files were read and the answer said the amount could not be determined. It also echoed internal filename delimiters and quoted notice clauses that the question did not need. |
+| Reworded notice question | 202 s | 240 s | Failed. Both versions were supplied, but the model called a document tool for the original agreement and answered 30 days. It returned no verified citation to the amendment's 47-day clause. |
+
+The batch failed the reliability gate. Supplying both versions establishes source coverage. This repeat shows that the model can still choose the superseded clause after reading the sources. Amendment precedence, clean answer rendering, interactive response time, and Word-host acceptance remain open.
+
+## Direct termination-notice lookup
+
+A prompt-only attempt to emphasize the amendment timed out before giving a usable answer. NorthWrit now answers a narrowly matched termination-notice question directly from the selected documents when one Word document explicitly replaces a numbered section of the other in full and both passages contain a single written notice period for termination. It rechecks access and text revision for both versions, then returns the amendment's exact wording with a verified citation. Historical or multi-part requests and documents without an unambiguous match continue through ordinary matter chat.
+
+The direct lookup returned the **47 calendar days** in under one second through the isolated matter API, with a verified citation to the amendment and zero inference requests for the turn. The live Ollama missing-fee answer completed in 284 seconds and correctly said the documents did not specify a fee. The stored answer contained no echoed filename delimiters, and the streaming regression covers delimiters split across chunks. The live model route retains its prompt fences. This establishes the direct lookup for the tested wording and fixture. Broader model reliability, model response time, and Office-host acceptance remain open. [Notice lookup and live fee results](evidence/phase-4-termination-notice-20261126.json)

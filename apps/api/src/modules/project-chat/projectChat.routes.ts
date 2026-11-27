@@ -260,6 +260,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 docStore,
                 docIndex,
                 selectedSourceIds,
+                selectedSourceQuestion: !lastUser?.workflow && !lastUser?.playbook ? lastUser?.content : null,
                 userId,
                 userEmail,
                 db,

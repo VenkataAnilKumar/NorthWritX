@@ -2,7 +2,9 @@
 
 Updated: November 16, 2026
 
-Status: Phase 1 audit and Phase 3 application integration are complete. Phase 2 is restored as Product and Architecture Foundation; existing evidence is available, but scope/ownership decisions and review closure remain pending. Repository organization, the expanded layout and the root npm workspace are merged. [PR #4](https://github.com/VenkataAnilKumar/NorthWritX/pull/4) verified the application baseline with all seven PR checks passing; merge commit `d7e899526a389cbbe684b18618b32df98ccea237` was verified on remote `main`. See the [configuration record](NorthWrit-Configuration-Verification.md) for compatibility exceptions and release limits. Phase 4 includes matter metadata, Overview and settings, source-context safeguards, saved drafts, source-link revocation, and private draft recovery. Initial live model validation passed on one synthetic matter scenario. Broader model reliability, Office-host acceptance, and reviewer sign-off remain open. See the [Phase 4 Ollama verification](NorthWrit-Phase-4-Ollama-Verification.md). No deployment or pilot release is established by these merges.
+**Status as of November 26, 2026.** Phases 1 and 3 are complete. Phase 2 has documented foundation work, with pilot scope, ownership, and reviewer sign-off open. The repository organization, expanded layout, and root npm workspace are merged. The application baseline passed all seven PR checks and was verified on remote `main` at merge commit `d7e899526a389cbbe684b18618b32df98ccea237`. [PR #4](https://github.com/VenkataAnilKumar/NorthWritX/pull/4) · [Configuration verification](NorthWrit-Configuration-Verification.md)
+
+Phase 4's core matter workflow is implemented and in acceptance. The connected browser workflow without AI passed on fresh and upgraded databases. The direct termination-notice lookup handled the reworded amendment scenario with a verified citation. Broader model reliability, response time, Office-host and desktop acceptance, and reviewer sign-off remain open. Phases 5–7 are planned. Phases 8–11 are conditional post-pilot proposals. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
 
 Application baseline: subsequent GitHub changes through `7c08dba` include [PR #5](https://github.com/VenkataAnilKumar/NorthWritX/pull/5) (configuration/documentation alignment) and [PR #6](https://github.com/VenkataAnilKumar/NorthWritX/pull/6) (reference archive retirement). [ADR 0004](../decisions/0004-retire-source-reference-archive.md) and the [source provenance record](../06-technical/NorthWrit-Source-Provenance.md) govern the retained source history. Earlier verification statements refer to their own revisions.
 
@@ -44,7 +46,7 @@ The active application spans root `apps/` and `packages/`, with [recorded proven
 | Repository organization | Clear entry points, ownership, documentation and verification commands | Phase 3 | Complete; PR #1 merged |
 | Repository structure migration | Separate application surfaces, worker entry point, shared packages and infrastructure | Initial repository organization | Complete; PR #2 merged with all seven checks passing |
 | Root npm workspace | One frozen install graph and NorthWrit package names | Repository structure migration | Complete; PR #3 merged with all seven checks passing |
-| 4. Build the legal workspace | Complete matter-based user journeys | Merged baseline plus Phase 2 decisions needed by the selected increment | Not started |
+| 4. Build the legal workspace | Complete matter-based user journeys | Merged baseline plus Phase 2 decisions needed by the selected increment | Core workflow implemented. Acceptance in progress. |
 | 5. Add NorthWrit capabilities | Canadian legal workflows and enforceable governance | Phase 4 | Planned |
 | 6. Extend integrations | Governed agents, connectors, plugins, and MCP | Phase 5 | Planned |
 | 7. Validate and release | Evidence-backed pilot release and operating procedures | Phase 6 | Planned |
@@ -183,6 +185,8 @@ Work:
 5. Verify the journey with synthetic contracts, two users and two matters. Test authorized access and denied UI, direct API and download requests. Run relevant builds, type checks and regressions without restarting the standalone cloud baseline test.
 
 Canadian source integrations, CiteCheck, Shield and approval workflows remain in their planned later phases.
+
+**Acceptance progress.** The connected browser workflow passed without AI on fresh and upgraded databases, covering upload, draft history and restore, authenticated DOCX export, and access denial after revocation. The direct lookup returned the amendment's 47-day notice period and version-bound citation in under one second. The live missing-fee repeat correctly reported that neither selected file specified an amount. Repeatability across AI workflows, Word-host and desktop acceptance, and product, legal, and security sign-off remain open. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
 
 Deliverables: Workspace UI; matter/access model and migrations; settings map; working matter-to-draft journey.
 
@@ -325,4 +329,4 @@ Selected authority treatment RS10, multi-model comparison RS09, legal hold MT08,
 - [UI specification](../05-design/Northwrit_UI-Spec.md)
 - [NorthWrit and Harvey feature comparison](../03-market/Northwrit_vs_Harvey_Feature-Comparison.md)
 
-**Immediate next action:** Close the outstanding Phase 2 decisions and Phase 4 review gates, then evaluate model reliability across the selected matter workflows and verify behavior in an Office host. The model-free 4A–4E increments already have implementation and isolated verification records in the [phased delivery plan](NorthWrit-Phased-Delivery-Plan.md); do not repeat those increments. No deployment or publication is authorized by this roadmap.
+**Immediate next action.** Close the Phase 2 scope and ownership decisions. Complete Phase 4 acceptance by evaluating reliability across the selected AI workflows, measuring response times against agreed targets, verifying Word-host and desktop behavior, and recording reviewer decisions before starting Phase 5. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md)

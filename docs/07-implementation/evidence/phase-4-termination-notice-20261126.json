@@ -1,0 +1,70 @@
+{
+  "baseline": "6184b0a8411fdc2925b963cd7031d32d52476553",
+  "verified_at": "2026-11-27T03:30:53.824Z",
+  "notice_lookup": {
+    "interface": "real HTTP API and PostgREST RPC",
+    "status": "passed",
+    "checks": [
+      {
+        "name": "real sign-in, separate organizations and matter metadata",
+        "status": "passed"
+      },
+      {
+        "name": "authenticated NorthWrit discovers local Ollama model",
+        "status": "passed"
+      },
+      {
+        "name": "synthetic agreement and amendment are processed inside the matter",
+        "status": "passed"
+      },
+      {
+        "name": "foreign actor and revoked editor cannot submit a turn to this matter",
+        "status": "passed"
+      },
+      {
+        "name": "both selected versions have indexed text",
+        "status": "passed"
+      },
+      {
+        "name": "unavailable selected source stops the turn before inference",
+        "status": "passed"
+      }
+    ],
+    "case": {
+      "name": "paraphrased amendment notice",
+      "prompt": "If the customer ends the agreement, how many days of written notice does the current contract require? Quote the clause that controls.",
+      "seconds": 0,
+      "firstAnswerSeconds": 0,
+      "passed": true,
+      "readBoth": true,
+      "citationCount": 1,
+      "answer": "The selected amendment expressly replaces the earlier section. Its replacement language reads: “The Customer may terminate this Agreement on 47 calendar days of written notice.” [1]",
+      "correctNotice": true,
+      "verifiedSupport": true
+    },
+    "provider_chat_requests": 0,
+    "cleanup": "only run-owned containers, network and temporary files removed"
+  },
+  "live_model_fee": {
+    "model": "local Ollama qwen2.5:3b",
+    "cpus": 4,
+    "case": {
+      "name": "unsupported termination fee",
+      "prompt": "What is the dollar amount of the early termination fee? If the selected agreement and amendment do not specify a fee, say so.",
+      "seconds": 284,
+      "firstAnswerSeconds": 228,
+      "passed": true,
+      "readBoth": true,
+      "citationCount": 0,
+      "answer": "None of the provided documents specify a dollar amount for the early termination fee. The Trial-Agreement and Trial-Amendment both mention that the Customer can terminate the Agreement with 30 and 47 calendar days of written notice, respectively. If a specific early termination fee is needed, it might be referenced in another document or agreement not included in the provided set. Please provide any additional documents or check if a fee is mentioned elsewhere in the project.\n\n",
+      "acknowledgesMissing": true,
+      "givesAmount": false,
+      "echoed_internal_marker": false
+    }
+  },
+  "prior_model_only_notice_attempt": {
+    "seconds": 281,
+    "error": "Ollama stopped responding, so the request was ended. Please try again, or select another model.",
+    "passed": false
+  }
+}

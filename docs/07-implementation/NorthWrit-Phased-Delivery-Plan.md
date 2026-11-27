@@ -16,7 +16,9 @@ Reviewed November 16, 2026 against the merged application/UI baseline `38da785` 
 ## Baseline and delivery controls
 
 - Phase 1 audit, Phase 3 integration, repository/workspace preparation, the four-tab navigation, visual identity and floating workspace are complete within their recorded scope.
-- Phase 2 is restored as Product and Architecture Foundation. Existing foundation evidence is available; unresolved scope/ownership decisions and reviewer sign-off remain pending. Phase 4 has merged matter metadata, Overview and settings, and saved drafts. Initial live validation passed on one synthetic scenario. Full acceptance remains open. Phases 5–7 remain planned.
+- Phase 2 foundation work is documented. Pilot scope, ownership, and reviewer sign-off remain open.
+- Phase 4's core matter workflow is implemented and in acceptance. The connected browser workflow without AI passed on fresh and upgraded databases. The direct notice lookup handled the reworded amendment scenario with a verified citation, and the live missing-fee scenario met its missing-evidence criterion. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
+- Phases 5–7 remain planned. Phases 8–11 are conditional post-pilot proposals.
 - The current application has Assistant, Matters, Library and Workflows. Agents is the approved future fifth tab. Contract Intelligence is the approved proposed contract-focused section under Workflows.
 - Source-supported AI, Word and connector paths are not automatically accepted. The synthetic demo verified document/project handling, versions/downloads, workflow configuration and web/Electron views; no live model output was evaluated.
 - The [capability matrix](../04-specs/NorthWrit-Capability-Matrix.md) and [feature disposition](NorthWrit-Feature-Disposition.md) retain all 105 IDs and priorities. P0/P1/P2 are not implementation phase numbers.
@@ -151,7 +153,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-The model-free 4A–4E increments now have implementation and isolated verification records above, including source-link revocation and private draft recovery. Next close the remaining Phase 2 scope/ownership decisions and Phase 4 review gates, evaluate model reliability across the selected matter workflows, and verify behavior in an Office host. Keep Phase 5 implementation separate from this closeout; passing model-free checks alone does not complete Phase 4.
+Close the Phase 2 pilot scope and ownership decisions. For Phase 4, evaluate repeatability across the selected live model scenarios and measure response time against agreed targets. Verify the Word-host and desktop workflows and record product, legal, and security decisions before starting Phase 5. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
 
 ## Allocation reconciliation: all 105 requirements
 

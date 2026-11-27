@@ -16,7 +16,7 @@ import {
   resolveEffectiveChatModel,
   sameProviderModels,
 } from "../../../lib/modelSelection";
-import { loadSelectedSources } from "./selectedSources";
+import { loadSelectedSources, selectedTerminationNotice } from "./selectedSources";
 import { generateSpotlightNonce, spotlight, spotlightFilename } from "./contextBuilders";
 import { storedDocumentTextCurrent } from "../../documents/documents.service";
 import { UserFacingError } from "../../../lib/userFacingError";
@@ -257,6 +257,7 @@ export async function runLLMStream(params: {
   docStore: DocStore;
   docIndex: DocIndex;
   selectedSourceIds?: string[];
+  selectedSourceQuestion?: string | null;
   userId: string;
   /**
    * The caller's authenticated email. Direct (email-keyed) grants are part of
@@ -526,6 +527,10 @@ export async function runLLMStream(params: {
   let answerModel: string | null = null;
   let answerUsage: { input_tokens: number; output_tokens: number } | null = null;
   const selectedSources = new Map<string, Awaited<ReturnType<typeof loadSelectedSources>>[number]>();
+  let sourceMarkers: string[] = [];
+  let markerTail = 0;
+  const stripSourceMarkers = (text: string) =>
+    sourceMarkers.reduce((clean, marker) => clean.replaceAll(marker, ""), text);
   let fullText = "";
   let iterText = "";
   let iterVisibleText = "";
@@ -543,7 +548,7 @@ export async function runLLMStream(params: {
   let citationSnapshotSeq = 0;
 
   const emitCitationStreamSnapshot = (
-    status: "started" | "partial",
+    status: "started" | "partial" | "final",
     citations: unknown[],
   ) => {
     if (buildCitations) return;
@@ -590,7 +595,7 @@ export async function runLLMStream(params: {
     // The alternate header opens metadata only when followed by an array.
     const markerIdx = combined.indexOf(openTag === CITATIONS_OPEN_TAG ? openTag : `${openTag}[`);
     if (markerIdx >= 0) {
-      const visible = combined.slice(0, markerIdx);
+      const visible = stripSourceMarkers(combined.slice(0, markerIdx));
       if (visible) {
         iterVisibleText += visible;
         write(
@@ -607,9 +612,10 @@ export async function runLLMStream(params: {
       return;
     }
 
-    const keep = Math.min(Math.max(CITATIONS_OPEN_TAG.length, CITATIONS_ARRAY_HEADER.length + 2) - 1, combined.length);
-    const visible = combined.slice(0, combined.length - keep);
-    visibleTailBuffer = combined.slice(combined.length - keep);
+    const clean = stripSourceMarkers(combined);
+    const keep = Math.min(Math.max(CITATIONS_OPEN_TAG.length - 1, CITATIONS_ARRAY_HEADER.length + 1, markerTail), clean.length);
+    const visible = clean.slice(0, clean.length - keep);
+    visibleTailBuffer = clean.slice(clean.length - keep);
     if (visible) {
       iterVisibleText += visible;
       write(
@@ -635,7 +641,7 @@ export async function runLLMStream(params: {
 
   const flushText = (opts: { emit?: boolean } = {}) => {
     if (!iterText) return;
-    fullText += iterText;
+    fullText += stripSourceMarkers(iterText);
     flushVisibleTail(opts);
     if (iterVisibleText) {
       events.push({ type: "content", text: iterVisibleText });
@@ -804,6 +810,10 @@ export async function runLLMStream(params: {
       db, userId, userEmail, documentIds: params.selectedSourceIds ?? [], docIndex, docStore, signal,
     });
     const sourceNonce = nonce ?? (suppliedSources.length ? generateSpotlightNonce(conversationId) : "");
+    if (sourceNonce) {
+      sourceMarkers = [`<untrusted-content nonce="${sourceNonce}">`, `</untrusted-content nonce="${sourceNonce}">`];
+      markerTail = sourceMarkers[1].length - 1;
+    }
     const sourceEvidence = suppliedSources.map(source => {
       selectedSources.set(source.label, source);
       const event: AssistantEvent = {
@@ -817,6 +827,29 @@ export async function runLLMStream(params: {
       write(`data: ${JSON.stringify(event)}\n\n`);
       return `${source.label}: ${spotlightFilename(source.doc.filename, sourceNonce)}\n${spotlight(source.text, sourceNonce)}`;
     });
+    const notice = selectedTerminationNotice(params.selectedSourceQuestion ?? "", suppliedSources);
+    if (notice) {
+      const { original, amendment, quote, replacement } = notice;
+      const [originalCurrent, amendmentCurrent] = await Promise.all(
+        [original, amendment].map(source => storedDocumentTextCurrent(db, { ...source.actor, revision: source.revision })),
+      );
+      throwIfAborted(signal);
+      if (!originalCurrent || !amendmentCurrent) {
+        throw new UserFacingError("A selected source changed or is no longer available. Reopen the documents and try again.");
+      }
+      const annotation = createCitation({
+        kind: "document", ref: 1, doc_id: amendment.label, page: 1, quote,
+        quotes: [{ page: 1, quote }],
+      }, docIndex, undefined, docStore);
+      const citations = await verifyCitations([annotation], async () => amendment.text, async () => []);
+      throwIfAborted(signal);
+      fullText = `The selected amendment expressly replaces the earlier section. Its replacement language reads: “${replacement.trim()}” [1]`;
+      events.push({ type: "content", text: fullText });
+      write(`data: ${JSON.stringify({ type: "content_delta", text: fullText })}\n\n`);
+      emitCitationStreamSnapshot("final", citations);
+      if (params.emitDone !== false) write("data: [DONE]\n\n");
+      return { fullText, events, citations };
+    }
     if (sourceEvidence.length) {
       // Put current evidence next to the question, apart from prior history.
       const question = [...chatMessages].reverse().find(message => message.role === "user");

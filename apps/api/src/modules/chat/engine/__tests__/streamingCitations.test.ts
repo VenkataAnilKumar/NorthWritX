@@ -90,7 +90,7 @@ describe("matter chat with explicitly selected sources", () => {
     write: vi.fn(),
   };
 
-  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean } = {}) {
+  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean; expressReplacement?: boolean } = {}) {
     const rpc = vi.fn(async (operation: string, args: { p_document_id: string }) => {
       if (operation === "document_text_access") return { data: !options.revoked, error: null };
       const agreement = args.p_document_id === "agreement";
@@ -98,7 +98,9 @@ describe("matter chat with explicitly selected sources", () => {
         data: !agreement && options.missing ? null : {
           status: "ready",
           revision: "revision-a",
-          text: agreement ? "Give 30 days of notice." : "The amendment requires 47 days of notice.",
+          text: agreement
+            ? options.expressReplacement ? "Section 4.2. The Customer may terminate this Agreement on 30 calendar days of written notice." : "Give 30 days of notice."
+            : options.expressReplacement ? "This signed amendment replaces Section 4.2 of Agreement in full. The Customer may terminate this Agreement on 47 calendar days of written notice." : "The amendment requires 47 days of notice.",
           textless_page_count: !agreement && options.textless ? 1 : 0,
         },
         error: null,
@@ -125,6 +127,64 @@ describe("matter chat with explicitly selected sources", () => {
     ]);
     expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
     expect(db.rpc).toHaveBeenCalledWith("read_document_text", expect.objectContaining({ p_document_id: "amendment", p_version_id: "amendment-v2" }));
+  });
+
+  const noticeQuestion = "If the customer ends the agreement, how many days of written notice does the current contract require? Quote the clause that controls.";
+
+  it("answers a termination-notice question using the verified replacement passage before calling a provider", async () => {
+    const write = vi.fn();
+    streamChatWithTools.mockClear();
+    const result = await runLLMStream({
+      ...selection, write, db: sourceDb({ expressReplacement: true }) as never, selectedSourceQuestion: noticeQuestion,
+    });
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+    expect(result.events.filter(event => event.type === "content")).toEqual([
+      { type: "content", text: expect.stringContaining("47 calendar days") },
+    ]);
+    expect(write.mock.calls.map(([frame]) => frame)).not.toContainEqual(expect.stringContaining("30 calendar days"));
+    expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+  });
+
+  it("withholds the proposed correction when access to the amendment has changed", async () => {
+    const db = sourceDb({ expressReplacement: true });
+    const read = db.rpc.getMockImplementation()!;
+    let amendmentChecks = 0;
+    db.rpc.mockImplementation((operation, args) => {
+      if (operation === "document_text_access" && args.p_document_id === "amendment" && ++amendmentChecks > 1) {
+        return Promise.resolve({ data: false, error: null });
+      }
+      return read(operation, args);
+    });
+    streamChatWithTools.mockClear();
+    await expect(runLLMStream({ ...selection, db: db as never, selectedSourceQuestion: noticeQuestion }))
+      .rejects.toThrow("A selected source changed or is no longer available");
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "How many days of written notice was required to terminate before the amendment?",
+    "How many days of written notice are required to terminate? Also save a draft.",
+  ])("uses ordinary matter chat for questions outside the direct notice lookup", async selectedSourceQuestion => {
+    streamChatWithTools.mockClear();
+    streamChatWithTools.mockResolvedValueOnce({ fullText: "" });
+    await runLLMStream({
+      ...selection, db: sourceDb({ expressReplacement: true }) as never, selectedSourceQuestion,
+    });
+    expect(streamChatWithTools).toHaveBeenCalledOnce();
+  });
+
+  it("strips echoed filename delimiters across chunks before streaming or persistence", async () => {
+    const write = vi.fn();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      for (const part of ['In <untrus', 'ted-content nonce="turnnonce">', 'Agreement.docx</untrusted-', 'content nonce="turnnonce">, no fee is stated.']) {
+        params.callbacks.onContentDelta(part);
+      }
+    });
+    const result = await runLLMStream({ ...selection, write, db: sourceDb() as never });
+    const streamed = write.mock.calls.flatMap(([frame]) => frame.includes('"type":"content_delta"') ? [JSON.parse(frame.slice(6)).text] : []);
+    expect(streamed.join(""))
+      .toBe("In Agreement.docx, no fee is stated.");
+    expect(result.events).toContainEqual({ type: "content", text: "In Agreement.docx, no fee is stated." });
   });
 
   it.each([{ missing: true }, { textless: true }, { revoked: true }, { stale: true }])(
