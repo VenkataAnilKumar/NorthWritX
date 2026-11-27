@@ -65,6 +65,23 @@ Existing source-file URLs are bearer capabilities valid for up to 3,600 seconds.
 
 Apply the new migration before updated API/worker rollout. No migration was applied to the existing preview or a production database. Run-owned infrastructure is labelled and removed by the runner, with cleanup recorded in evidence; unrelated containers/volumes are preserved.
 
-Live AI remains unconfigured and untested. Legal/citation quality, visual comparison, durable unsaved recovery/universal navigation blocking, Word/Electron acceptance, full cross-service/job coverage, active required-CI integration and named product/legal/security sign-off remain open. Complete Phase 4 acceptance must not be inferred from this selected local journey.
+This November 17 run covered the selected journey without a model. Later work tracks live AI, private recovery, client acceptance, and GitHub CI separately. See the follow-up for current gates.
+
+## Phase 4 acceptance follow-up
+
+Folio History (SO04) now compares two saved draft revisions from Revision history. The comparison shows text changes and both sets of source references when references change. NorthWrit reads both exact revisions through the authenticated, matter-scoped API. The comparison leaves editor text, recovery copies, saved revisions, and approval state untouched. It uses the existing word-diff utility and highlights additions and removals with semantic markup. Filevine documents version history, and Word documents an original-versus-revised comparison that preserves both sources. Those workflows informed the separation between reviewing changes and restoring a revision. [Filevine document management](https://www.filevine.com/platform/document-management/) · [Word document comparison](https://support.microsoft.com/en-us/office/compare-document-differences-using-the-legal-blackline-option-dbfc7351-4022-43a2-a0c4-54d1898702a0)
+
+The matter acceptance workflow now defines separate fresh and pinned-upgrade jobs in root CI. [CI inventory](NorthWrit-CI-Inventory.md)
+
+On November 27, the fresh database and the upgrade from `7fb51fe` each passed 18 isolated acceptance groups. The connected Chromium run verified saved-revision comparison for an editor and a viewer, changed source locators, and denial after revocation. It also verified recovery after reload, browser Back and Forward, and a fresh sign-in, along with concurrent-save conflict and explicit discard. These checks start after the recovery checkpoint is confirmed saved. The separate owner/viewer browser tests covered denied comparison reads, retry, and preservation of unsaved text while comparing. Both passed, as did 28 focused web tests, targeted lint, and the web and browser type checks.
+
+| Remaining gate | Closure evidence |
+| --- | --- |
+| Live AI and legal quality | Repeated, correct answers with verified evidence across the selected legal tasks. Extend coverage beyond the direct notice lookup and recorded citation replay. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) |
+| Response time | Agree on response-time targets and demonstrate them for the intended provider and pilot documents. [CPU benchmark](NorthWrit-Phase-4-CPU-Performance.md) |
+| Native clients | Verify a real Microsoft Word host and the packaged Apple Silicon app. The simulated Office checks and Linux Electron shell passed within their scope. [Client verification](NorthWrit-Phase-4-Client-Verification.md) |
+| Remaining access coverage | Evaluate selected cross-service and queued AI operations and any explicitly selected client-sharing or ethical-wall requirements. |
+| GitHub gate | Verify actual fresh and upgrade jobs after submission. Configure required-check status through the repository's review process. |
+| Pilot scope and sign-off | Close Phase 2 scope and ownership decisions. Select or defer the optional fact sheet, templates and dashboard, client rooms, and ethical walls. Obtain product, legal, and security reviewer sign-off. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md) |
 
 Subsequent [source-link revocation work](NorthWrit-Source-Download-Revocation-Verification.md) replaces newly issued storage links with revocation-checked links. The one-hour direct-storage behaviour above records the earlier candidate; legacy already-issued links retain their original expiry.

@@ -82,3 +82,44 @@ jobs:
           WORD_ADDIN_PUBLIC_URL: https://northwrit.invalid
       - if: matrix.target == 'api'
         run: npm run test:worker
+
+  matter-acceptance:
+    name: Matter acceptance (${{ matrix.schema }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        schema: [fresh, upgrade]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked API, web, and browser dependencies
+        run: npm ci --workspace apps/api --workspace apps/web --workspace tests/browser
+      - name: Install browser and document conversion prerequisites
+        run: |
+          npm exec --workspace tests/browser -- playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer
+      - name: Pull disposable database and authentication images
+        run: |
+          docker pull postgres:17-alpine
+          docker pull supabase/gotrue:v2.189.0
+          docker pull postgrest/postgrest:v14.12
+      - name: Verify the connected matter workflow
+        env:
+          SCHEMA_MODE: ${{ matrix.schema }}
+        run: |
+          schema_args=()
+          if [[ "$SCHEMA_MODE" == upgrade ]]; then
+            schema_args=(--schema-baseline 7fb51fe)
+          fi
+          export NORTHWRIT_CHROMIUM_PATH="$(node -p "require('./tests/browser/node_modules/@playwright/test').chromium.executablePath()")"
+          node apps/api/scripts/verify-source-journey.cjs --acceptance "${schema_args[@]}" \
+            --evidence "$RUNNER_TEMP/northwrit-matter-acceptance.json"

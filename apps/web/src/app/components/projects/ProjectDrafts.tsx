@@ -14,6 +14,7 @@ import { useAuth } from "@/app/contexts/AuthContext";
 import { useMatterDraftRecovery } from "./useMatterDraftRecovery";
 import { useMatterDrafts } from "./useMatterDrafts";
 import { useProjectDocumentState } from "./useProjectDocumentState";
+import { DraftRevisionComparison } from "./DraftRevisionComparison";
 import { notifyError } from "@/app/lib/userFacingError";
 
 const dateLabel = (value: string) => new Date(value).toLocaleString();
@@ -165,6 +166,8 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 <p className="text-sm text-muted-foreground">Historical revisions are read-only. Restoring creates a new revision and rechecks its sources.</p>
                                 <ul className="space-y-2">{state.versions.map(version => <li key={version.id}><button type="button" disabled={busy} aria-pressed={selected.version.id === version.id} className={`w-full rounded-xl p-3 text-left text-sm ${focus} disabled:opacity-60 ${selected.version.id === version.id ? "bg-app-surface-active" : "hover:bg-app-surface-hover"}`} onClick={() => request(() => void state.open(selected.work_product.id, version.id))}><span className="block break-words font-medium [overflow-wrap:anywhere]">Revision {version.revision} · {version.title}</span><span className="mt-1 block break-words text-muted-foreground [overflow-wrap:anywhere]">{version.author_label} · {dateLabel(version.created_at)}</span></button></li>)}</ul>
                                 {state.moreVersions && <PillButtonUI tone="white" disabled={busy} onClick={() => void state.loadMoreVersions()}>More revisions</PillButtonUI>}
+                                {!state.readFailed && <DraftRevisionComparison key={selected.version.id} projectId={project.id}
+                                    draftId={selected.work_product.id} selectedVersionId={selected.version.id} versions={state.versions} />}
                                 {canEdit && state.historical && <PillButtonUI tone="black" disabled={busy || state.conflict || state.readFailed || selected.evidence_status !== "current"} onClick={() => void state.save(true)}>Restore as new revision</PillButtonUI>}
                             </section></GlassCardUI>}
                         </>}

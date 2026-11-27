@@ -16,6 +16,7 @@ for (const role of ["owner", "viewer"] as const) {
         const writes: WorkProductDraftInput[] = [];
         const exports: string[] = [];
         let failNextSave = false;
+        let denyComparisonRead = false;
         let stale = false;
         await page.route("**/api/**", async route => {
             const path = new URL(route.request().url()).pathname;
@@ -48,6 +49,9 @@ for (const role of ["owner", "viewer"] as const) {
                 if (path === base) return route.fulfill({ json: { items: [product] } });
                 if (path.endsWith("/versions")) return route.fulfill({ json: { current_version_id: product.current_version_id, versions } });
                 const id = path.split("/versions/")[1];
+                if (id === "revision-1" && denyComparisonRead) {
+                    return route.fulfill({ status: 403, json: { detail: "Revision unavailable." } });
+                }
                 const version = id ? versions.find(item => item.id === id)! : versions[0];
                 const read: WorkProductReadResponse = { work_product: product, version, evidence_status: stale ? "changed_or_unavailable" : "current" };
                 return route.fulfill({ json: read });
@@ -63,6 +67,16 @@ for (const role of ["owner", "viewer"] as const) {
         if (role === "owner") {
             await page.getByLabel("Draft title", { exact: true }).fill(longTitle);
             await page.getByLabel("Draft text", { exact: true }).fill("Unsaved advice");
+            denyComparisonRead = true;
+            const compare = page.getByLabel("Compare with revision", { exact: true });
+            await compare.selectOption("revision-1");
+            await expect(page.getByText("One or both saved revisions are unavailable.")).toBeVisible();
+            denyComparisonRead = false;
+            await page.getByRole("button", { name: "Retry comparison" }).click();
+            const change = page.getByRole("region", { name: "Revision comparison" });
+            await expect(change.getByRole("heading", { name: "Revision 1 to revision 2" })).toBeVisible();
+            await expect(change).not.toContainText("Unsaved advice");
+            await expect(page.getByLabel("Draft text", { exact: true })).toHaveValue("Unsaved advice");
             await page.getByTitle("Back to Matters", { exact: true }).filter({ visible: true }).click();
             await expect(page.getByRole("dialog", { name: "Discard unsaved draft changes?" })).toBeVisible();
             await page.getByRole("button", { name: "Keep editing", exact: true }).click();
@@ -109,6 +123,10 @@ for (const role of ["owner", "viewer"] as const) {
             await expect(page.getByRole("button", { name: "New draft", exact: true })).toHaveCount(0);
             await expect(page.getByRole("button", { name: "Save revision", exact: true })).toHaveCount(0);
             await expect(page.getByLabel("Draft text", { exact: true })).toHaveAttribute("readonly", "");
+            await page.getByLabel("Compare with revision", { exact: true }).selectOption("revision-1");
+            const change = page.getByRole("region", { name: "Revision comparison" });
+            await expect(change.locator("del")).toContainText(["Original", "1"]);
+            await expect(change.locator("ins")).toContainText(["Advice", "2"]);
             await page.getByRole("region", { name: "Revision history", exact: true }).getByRole("button", { name: /^Revision 1 ·/ }).click();
             await expect(page.getByRole("button", { name: "Restore as new revision", exact: true })).toHaveCount(0);
             const download = page.waitForEvent("download");

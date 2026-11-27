@@ -68,6 +68,8 @@ Word and Tabular Reviews cannot show the required MCP write approval interface a
 
 ## Download and export
 
+In **Matters → Drafts**, open a saved draft and choose **Compare with revision** under **Revision history**. The comparison orders the two saved revisions from earlier to later and shows additions, removals, and changes to source references. Edits in the current editor stay in place while you compare.
+
 Use the relevant document/project export controls for content you are authorized to access. Project manifests can record document-version hashes and accept/reject history. Hashes or optional signatures prove specific integrity properties; they do not certify the document's legal accuracy or approval status. Some older versions have no recorded hash and remain unverifiable. See [export verification](../engineering/tamper-evident-exports.md).
 
 ## Use Word or desktop

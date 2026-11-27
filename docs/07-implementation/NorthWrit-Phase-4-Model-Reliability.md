@@ -66,3 +66,14 @@ The batch failed the reliability gate. Supplying both versions establishes sourc
 A prompt-only attempt to emphasize the amendment timed out before giving a usable answer. NorthWrit now answers a narrowly matched termination-notice question directly from the selected documents when one Word document explicitly replaces a numbered section of the other in full and both passages contain a single written notice period for termination. It rechecks access and text revision for both versions, then returns the amendment's exact wording with a verified citation. Historical or multi-part requests and documents without an unambiguous match continue through ordinary matter chat.
 
 The direct lookup returned the **47 calendar days** in under one second through the isolated matter API, with a verified citation to the amendment and zero inference requests for the turn. The live Ollama missing-fee answer completed in 284 seconds and correctly said the documents did not specify a fee. The stored answer contained no echoed filename delimiters, and the streaming regression covers delimiters split across chunks. The live model route retains its prompt fences. This establishes the direct lookup for the tested wording and fixture. Broader model reliability, model response time, and Office-host acceptance remain open. [Notice lookup and live fee results](evidence/phase-4-termination-notice-20261126.json)
+
+## Cross-document insurance evidence
+
+On November 27, the isolated matter chat API asked for two facts that live in different selected documents. The agreement requires CAD 2,500,000 in general liability coverage per occurrence. The amendment requires the supplier to deliver the certificate at least five business days before starting work. Passing requires both values and a verified quote from the correct version for each. The usual foreign-user, revoked-editor, and unavailable-source checks also ran.
+
+| Trial | Elapsed | Result |
+| --- | ---: | --- |
+| Ordinary matter chat | 302 s | The connection terminated before a completed answer arrived. Ollama stopped generation. |
+| Selected text with 17 function schemas removed by the local proxy | 418 s | Both values appeared, and the first visible text arrived at 96 seconds. The answer also attributed both facts to the agreement before listing the amendment, and it returned zero verified citations. |
+
+Both trials failed the acceptance gate. Other verification processes were active on the same machine, so these times do not provide a controlled comparison with the CPU benchmark. The schema removal applied only to the test. The result leaves multi-source claim attribution and interactive response time open even after the citation parser correction. [Recorded synthetic results](evidence/phase-4-insurance-reliability-20261127.json)
