@@ -329,4 +329,4 @@ Selected authority treatment RS10, multi-model comparison RS09, legal hold MT08,
 - [UI specification](../05-design/Northwrit_UI-Spec.md)
 - [NorthWrit and Harvey feature comparison](../03-market/Northwrit_vs_Harvey_Feature-Comparison.md)
 
-**Immediate next action.** Close the Phase 2 scope and ownership decisions. Complete Phase 4 acceptance by evaluating reliability across the selected AI workflows, measuring response times against agreed targets, verifying a real Word host and the packaged macOS app, and recording reviewer decisions before starting Phase 5. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md)
+**Immediate next action.** Close the Phase 2 scope and ownership decisions. Complete Phase 4 acceptance by evaluating reliability across the selected AI workflows, measuring response times against agreed targets, verifying a real Word host and the packaged macOS app, and recording reviewer decisions before starting Phase 5. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md) · [Local AI performance benchmark](NorthWrit-Phase-4-CPU-Performance.md)
