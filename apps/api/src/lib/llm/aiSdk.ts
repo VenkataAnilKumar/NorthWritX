@@ -566,6 +566,7 @@ export async function streamAiSdk(
         ? { providerOptions }
         : {}),
       tools,
+      ...(params.responseSchema ? { output: sdk.Output.object({ schema: sdk.jsonSchema(params.responseSchema) }) } : {}),
       maxOutputTokens: maxOutputTokensFor(
         config.provider,
         config.defaultMaxOutputTokens?.(params.reasoning),

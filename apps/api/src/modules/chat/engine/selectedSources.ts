@@ -59,6 +59,10 @@ export async function loadSelectedSources({
 
 type SelectedSource = Awaited<ReturnType<typeof loadSelectedSources>>[number];
 
+export function asksForExactAnswerPassages(question: string): boolean {
+  return /^(?:what|when|which|who|where|how) [^?\n;]{1,700}\?\s+cite (?:the )?exact (?:passage|text|clause) for each (?:answer|claim|finding)\.?$/i.test(question.trim());
+}
+
 export function selectedTerminationNotice(question: string, sources: SelectedSource[]) {
   if (sources.length !== 2) return;
   const request = question.trim().match(/^([^?;\n]+)\?(?:\s+(?:cite|quote) [^.!?;\n]+[.!]?)?$/i)?.[1];

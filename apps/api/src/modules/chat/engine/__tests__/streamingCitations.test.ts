@@ -145,6 +145,34 @@ describe("matter chat with explicitly selected sources", () => {
     expect(result.citations).toMatchObject([{ document_id: 'amendment', version_id: 'amendment-v2', verified: true }]);
   });
 
+  it.each([true, false])("publishes only complete, verified evidence for an explicit exact-passage request (%s)", async complete => {
+    const question = "What did the original say and what did the amendment change? Cite the exact passage for each answer.";
+    const write = vi.fn();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.tools).toEqual([]);
+      expect(params.messages).toHaveLength(1);
+      expect(params.messages[0].content).toContain("<untrusted-content nonce=\"turnnonce\">");
+      expect(params.systemPrompt).not.toContain("Base prompt.");
+      return { fullText: JSON.stringify({ citations: [
+        { ref: 8, doc_id: "doc-0", page: 1, quote: "Give 30 days of notice." },
+        { ref: 8, doc_id: "doc-1", page: 1, quote: complete ? "The amendment requires 47 days of notice." : "The amendment requires 99 days of notice." },
+      ] }) };
+    });
+    const result = await runLLMStream({ ...selection, model: "ollama/qwen2.5:3b", write, db: sourceDb() as never, selectedSourceQuestion: question });
+    expect(result.fullText).not.toContain("99 days");
+    expect(write.mock.calls.map(([line]) => line).join("")).not.toContain("99 days");
+    if (complete) {
+      expect(result.fullText).toBe("> Give 30 days of notice. [1]\n\n> The amendment requires 47 days of notice. [2]");
+      expect(result.citations).toMatchObject([
+        { ref: 1, document_id: "agreement", version_id: "agreement-v1", verified: true },
+        { ref: 2, document_id: "amendment", version_id: "amendment-v2", verified: true },
+      ]);
+    } else {
+      expect(result.fullText).toContain("couldn't verify a matching passage");
+      expect(result.citations).toEqual([]);
+    }
+  });
+
   const noticeQuestion = "If the customer ends the agreement, how many days of written notice does the current contract require? Quote the clause that controls.";
 
   it("answers a termination-notice question using the verified replacement passage before calling a provider", async () => {

@@ -36,6 +36,8 @@ Open Assistant or a project's conversation, select an available model and attach
 
 When comparing an agreement and amendments, attach every relevant file to the same message in the matter conversation. For two to six attachments, NorthWrit supplies the exact versions and checks that each has readable indexed text before requesting an answer. If it reports an incomplete comparison, check file access and text processing. Use fewer or shorter files if the selection is too long. Open the cited passage to confirm which clause controls.
 
+With Ollama and web search off, attach the documents, ask one focused question, and add **Cite the exact passage for each answer.** NorthWrit returns quoted evidence when it can verify a matching passage from every selected file. If an attachment does not contain the answer, select only the relevant files or narrow the question.
+
 Supported streams can reconnect while their server-owned run exists. Use the explicit Stop control when you intend to cancel; closing a tab or losing the connection does not necessarily stop generation. Recent activity provides saved conversations and other recent work; it is not the Word conversation list.
 
 Optional web search is controlled under Settings → Features and applies to Assistant/project chats. CourtListener can be connected for US case law. These tools do not establish Canadian legal coverage or the planned Verified/Unverified/Contradicted/Unavailable CiteCheck workflow. See [web search](../engineering/web-search.md) and [CourtListener](../engineering/courtlistener.md).

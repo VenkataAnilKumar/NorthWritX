@@ -123,3 +123,39 @@ jobs:
           export NORTHWRIT_CHROMIUM_PATH="$(node -p "require('./tests/browser/node_modules/@playwright/test').chromium.executablePath()")"
           node apps/api/scripts/verify-source-journey.cjs --acceptance "${schema_args[@]}" \
             --evidence "$RUNNER_TEMP/northwrit-matter-acceptance.json"
+
+  packaged-mac:
+    name: Packaged Apple Silicon acceptance
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - name: Install locked application and desktop dependencies
+        run: |
+          test "$(uname -m)" = arm64
+          npm ci --workspace apps/api --workspace apps/web --workspace apps/desktop
+      - name: Fetch and verify the packaged local database runtime
+        run: |
+          npm --workspace apps/desktop run local:fetch
+          NORTHWRIT_REQUIRE_LOCAL_STACK=1 npm run test:desktop
+      - name: Build the unsigned app for this run
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm --workspace apps/desktop run local:build
+          npm --workspace apps/desktop run local:stage
+          npm --workspace apps/desktop run dist:local -- --arm64 --publish never
+      - name: Verify first launch and returning local workspace
+        run: npm --workspace apps/desktop run e2e:local

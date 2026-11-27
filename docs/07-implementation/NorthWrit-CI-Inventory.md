@@ -11,6 +11,7 @@ Only workflows in the root `.github/workflows/` directory execute in this reposi
 | Web | Frozen install, tests, lint, type check, production build | Root lockfile; selected web workspace |
 | Word | Frozen install, HTTP host tests, type checks and production build | Root lockfile; selected Word workspace; reserved build-only web/add-in URLs |
 | Matter acceptance (fresh and upgrade) | Disposable real Auth/API/database/worker and connected Chromium checks for matter access, source versions, draft history, comparison, recovery, DOCX export, and revocation | Root lockfile, Docker, Chromium, LibreOffice, and the pinned upgrade baseline `7fb51fe` |
+| Packaged Apple Silicon acceptance | Bundled database upgrade, unsigned packaging, first launch, extraction, and workspace persistence across relaunch | Manual workflow run on Apple Silicon with Go, locked workspace dependencies, and pinned native services |
 
 The application jobs run root npm aliases, preserving their exit status. Telemetry is disabled for verification. Change filters include root command/configuration files, repository tooling, documentation and application paths so a renamed entry point cannot silently bypass validation. None of these jobs deploys, publishes images or starts the standalone cloud baseline.
 
@@ -36,7 +37,7 @@ The inactive workflow examples below were retired from the working tree under [A
 | `gitleaks.yml` | Adapt scan scope and baseline policy before enabling a root secret-scan workflow. Keep credentials out of commits meanwhile. |
 | `scorecard.yml` | Review repository identity, scheduled permissions and release settings before enabling. |
 | `mutation.yml` | Retain for optional deeper regression analysis; establish runtime/cost budgets and targets before scheduling. |
-| `desktop.yml` | Defer desktop packaging until macOS/signing/release requirements are in scope. |
+| `desktop.yml` | The manual root workflow builds and exercises an unsigned Apple Silicon app. Signing and release remain separate. |
 | `publish-images.yml` | Do not enable without NorthWrit registry identity, credential permissions, source labels and a reviewed release process. No publication is part of organization. |
 
 ## Verification policy

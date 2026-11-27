@@ -75,6 +75,8 @@ The matter acceptance workflow now defines separate fresh and pinned-upgrade job
 
 On November 27, the fresh database and the upgrade from `7fb51fe` each passed 18 isolated acceptance groups. The connected Chromium run verified saved-revision comparison for an editor and a viewer, changed source locators, and denial after revocation. It also verified recovery after reload, browser Back and Forward, and a fresh sign-in, along with concurrent-save conflict and explicit discard. These checks start after the recovery checkpoint is confirmed saved. The separate owner/viewer browser tests covered denied comparison reads, retry, and preservation of unsaved text while comparing. Both passed, as did 28 focused web tests, targeted lint, and the web and browser type checks.
 
+The matter chat route now rechecks matter access and conversation write permission while a turn runs, before tool batches, before emitting final citations, and before saving the response. The isolated API test paused a provider request, revoked the editor, and observed the turn stop in about 1.6 seconds. It emitted no assistant answer or citations, saved no assistant message, and denied resuming the conversation. Background jobs and actions already in flight have separate access boundaries.
+
 | Remaining gate | Closure evidence |
 | --- | --- |
 | Live AI and legal quality | Repeated, correct answers with verified evidence across the selected legal tasks. Extend coverage beyond the direct notice lookup and recorded citation replay. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) |

@@ -53,7 +53,7 @@ const DOWNLOAD_DIR = path.join(ARTIFACTS, "local-downloads");
 const CAPTURE_FILE = path.join(ARTIFACTS, "local-external-urls.txt");
 const USER_DATA_DIR = path.join(ARTIFACTS, "local-userdata");
 const DOWNLOAD_LOG = path.join(ARTIFACTS, "local-download-log.jsonl");
-const PDF_FIXTURE = path.join(here, "..", "..", "e2e", "fixtures", "test.pdf");
+const PDF_FIXTURE = path.join(here, "..", "..", "..", "tests", "browser", "e2e", "fixtures", "test.pdf");
 const CDP_PORT = 9224;
 // desktop/src/local/config.js PORTS.postgres; secrets.json holds its password.
 const LOCAL_PG_PORT = 42810;
