@@ -8,10 +8,25 @@ async function main() {
   const backend = path.resolve(__dirname, "../../api");
   const { prepareWorkflowCatalog, removePreparedWorkflowCatalog, validateWorkflowCatalogDocument } =
     require(path.join(backend, "dist/lib/workflowCatalogSource.js"));
+  const destination = path.join(backend, "dist/workflow-catalog");
+  if (process.env.NORTHWRIT_DESKTOP_TEST_CATALOG === "1") {
+    if (process.env.GITHUB_ACTIONS !== "true") {
+      throw new Error("The desktop test catalog is for the GitHub packaging smoke test.");
+    }
+    const fixturePath = path.join(__dirname, "../e2e/fixtures/workflow-catalog.json");
+    const fixture = JSON.parse(await fs.readFile(fixturePath, "utf8"));
+    const document = validateWorkflowCatalogDocument({
+      ...fixture,
+      source_commit: process.env.GITHUB_SHA,
+    });
+    await writeBundledWorkflows(document, destination);
+    console.log("Bundled the synthetic desktop acceptance catalog");
+    return;
+  }
   const prepared = await prepareWorkflowCatalog();
   try {
     const document = validateWorkflowCatalogDocument(JSON.parse(await fs.readFile(prepared.catalogPath, "utf8")));
-    await writeBundledWorkflows(document, path.join(backend, "dist/workflow-catalog"));
+    await writeBundledWorkflows(document, destination);
     console.log(`Bundled ${document.workflows.length} workflows at ${document.source_commit}`);
   } finally {
     await removePreparedWorkflowCatalog(prepared);

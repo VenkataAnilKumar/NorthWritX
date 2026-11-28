@@ -153,9 +153,10 @@ jobs:
         run: |
           npm --workspace apps/desktop run local:fetch
           NORTHWRIT_REQUIRE_LOCAL_STACK=1 npm run test:desktop
-      - name: Build the unsigned app for this run
+      - name: Build the unsigned app with the synthetic acceptance catalog
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          NORTHWRIT_DESKTOP_TEST_CATALOG: '1'
         run: |
           npm --workspace apps/desktop run local:build
           npm --workspace apps/desktop run local:stage

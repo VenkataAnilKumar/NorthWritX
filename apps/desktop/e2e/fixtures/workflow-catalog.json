@@ -1,0 +1,15 @@
+{
+  "source_repository": "VenkataAnilKumar/NorthWritX",
+  "source_ref": "desktop-packaging-smoke-fixture",
+  "workflows": [
+    {
+      "workflow_key": "desktop-smoke-summary",
+      "distribution": "default",
+      "type": "assistant",
+      "title": "Desktop Smoke Test Summary",
+      "prompt_md": "Summarize the supplied synthetic document in one sentence.",
+      "content_hash": "f5f7e0fe368f1782bdf0eb6116903c40a81af4854c7502993400013b6d419277",
+      "assets": []
+    }
+  ]
+}
