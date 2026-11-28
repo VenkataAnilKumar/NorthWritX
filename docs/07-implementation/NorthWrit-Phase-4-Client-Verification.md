@@ -10,7 +10,7 @@ Real Word-host acceptance remains open. The available environment is Linux and h
 
 ## Desktop checks
 
-Twenty Electron workspace unit tests passed. The local schema-upgrade test skipped because the packaged macOS PostgreSQL binaries were absent. Packaged Apple Silicon first launch, local data persistence across relaunch, and the packaged upgrade remain separate acceptance items.
+Twenty Electron workspace unit tests passed in Linux. The schema-upgrade test also passed on GitHub's Apple Silicon runner with the bundled PostgreSQL binaries. The configured release workflow catalog returned HTTP 404 during that run. The manual unsigned packaging smoke test uses a validated synthetic catalog to exercise offline startup. Release packaging still requires an accessible approved catalog. [Native upgrade run](https://github.com/VenkataAnilKumar/NorthWritX/actions/runs/46088683368/job/140804195080)
 
 The Linux Electron development shell passed the connected citation-to-DOCX journey against disposable Auth, PostgREST, PostgreSQL, worker, and filesystem-storage services. The test used a private Xvfb display and the container's required `--no-sandbox` launch flag. It used a fresh Electron profile and download directory.
 

@@ -4,7 +4,7 @@
 // network beyond loopback), then drive the real product over CDP: sign up and
 // onboard, create a project, upload a document into the library, download it
 // back, and wait for the background job to extract its text — which
-// round-trips the filesystem storage driver, the blob-token signed-URL route,
+// round-trips the filesystem storage driver, the revocation-checked source download route,
 // AND the isolated parser child.
 //
 // The extraction step reads document_version_texts straight from the local
@@ -79,6 +79,20 @@ const assert = (cond, msg) => {
   if (!cond) throw new Error(msg);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function createMatter(page, name) {
+  await page.goto(`${FRONTEND_URL}/projects`);
+  await page.getByRole("button", { name: "New matter", exact: true }).click({ timeout: 15_000 });
+  await page.getByPlaceholder("Add matter name").fill(name);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  const access = page.getByRole("dialog", { name: /^(Access|People)$/ });
+  await access.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add Documents", exact: true })
+    .getByRole("button", { name: "Create matter", exact: true })
+    .click({ timeout: 15_000 });
+  await page.waitForURL(/\/projects\/[^/]+/, { timeout: 20_000 });
+  await page.getByText(name, { exact: false }).first().waitFor({ timeout: 20_000 });
+}
 
 const readDownloadLog = () => {
   try {
@@ -241,19 +255,8 @@ try {
   // 2b. Dismiss any first-run overlay (welcome / API-key modal).
   await dismissFirstRunOverlay(page);
 
-  // 3. Create a project through the real wizard.
-  await page.goto(`${FRONTEND_URL}/projects`);
-  const createBtn = page.getByRole("button", { name: "New project", exact: true });
-  await createBtn.waitFor({ timeout: 15_000 });
-  await createBtn.click();
-  await page.getByPlaceholder("Add project name").fill(PROJECT_NAME);
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("dialog", { name: "Add Documents", exact: true })
-    .getByRole("button", { name: "Create project", exact: true })
-    .click({ timeout: 15_000 });
-  await page.getByText(PROJECT_NAME, { exact: false }).first().waitFor({ timeout: 20_000 });
+  // 3. Create a matter through the real wizard.
+  await createMatter(page, PROJECT_NAME);
   console.log(`✓ project "${PROJECT_NAME}" created (data in local postgres)`);
   await shot(page, "local-03-project");
 
@@ -290,9 +293,8 @@ try {
   assert(stored.length > 0, "upload produced no file under the fs storage root");
   console.log(`✓ upload landed as plain files under userData/local/storage (${stored.length} object[s])`);
 
-  // 5. Row menu → Download: the backend mints a blob-token signed URL
-  //    (getSignedUrl, fs driver), the browser follows it with no auth
-  //    header, the shell's will-download handler saves it. Waits out
+  // 5. Row menu → Download: the browser follows a source URL that checks
+  //    the issuer's access, and the shell's will-download handler saves it. Waits out
   //    ingestion like flows.e2e.mjs does.
   const rowFor = () =>
     page
@@ -328,10 +330,10 @@ try {
   }
   assert(entry, "download never completed via the shell handler");
   assert(
-    entry.url.includes("/download/signed/"),
-    `expected a blob-token signed URL, got: ${entry.url}`,
+    new URL(entry.url).pathname.includes("/download/source/"),
+    "expected a revocation-checked source download URL",
   );
-  console.log(`✓ downloaded back via blob-token URL: ${path.basename(entry.savePath)}`);
+  console.log(`✓ downloaded via the source route: ${path.basename(entry.savePath)}`);
   await shot(page, "local-04-download");
 
   // 5b. Text extraction: the upload queued a document.extract_text job, which
@@ -409,16 +411,7 @@ try {
   //    are rightly invisible to it — so the guest leaves its own project
   //    behind first, and the signup account's upload is checked on disk.
   const GUEST_PROJECT = `${PROJECT_NAME} (guest)`;
-  await page.goto(`${FRONTEND_URL}/projects`);
-  await page.getByRole("button", { name: "New project", exact: true }).click({ timeout: 15_000 });
-  await page.getByPlaceholder("Add project name").fill(GUEST_PROJECT);
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("dialog", { name: "Add Documents", exact: true })
-    .getByRole("button", { name: "Create project", exact: true })
-    .click({ timeout: 15_000 });
-  await page.getByText(GUEST_PROJECT, { exact: false }).first().waitFor({ timeout: 20_000 });
+  await createMatter(page, GUEST_PROJECT);
   await browser.close();
   await quitApp(app);
   const pgLog = readFileSync(path.join(USER_DATA_DIR, "local", "logs", "postgres.log"), "utf8");
