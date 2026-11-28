@@ -24,10 +24,10 @@ Settings, role-restricted Administration and Account remain at the bottom. In th
 | --- | --- | --- |
 | Assistant | Chat; Research | Research may expose CiteCheck and Beacon when implemented |
 | Matters | Overview; Documents; Conversations; Reviews; Drafts & Approvals; Tasks; Facts & Timeline; Requests | Overview/settings is implemented locally in the [4C subset](../07-implementation/NorthWrit-Phase-4C-Overview-Verification.md); existing Documents/Conversations/Reviews stay available. Other sections and full journey acceptance remain pending |
-| Library | Files; Templates; Playbooks; Firm Knowledge | Firm Knowledge means curated, permission-aware content, not unrestricted access to private matters |
+| Library | Files; Templates; Playbooks; Knowledge | Phase 5 adds authorized source selection. Phase 6 adds governed firm-wide collections and Firm Packs. |
 | Workflows | Saved Workflows; Review Grid; **Contract Intelligence** | Review Grid builds on existing tabular review; Contract Intelligence groups contract-focused workflows |
-| Agents | My Agents; Runs; Schedules; Approvals | Each section is shown only when functional; no empty navigation placeholders |
-| Settings | Account; Models & Provider Keys; Memory; Connectors; Appearance; Security; Advanced | Proposed grouping; current settings labels/routes remain authoritative until changed |
+| Agents | My Agents; Build Agent; Skills; Connected Agents; Runs; Schedules; Approvals | Expose each section when its workflow is functional and verified. |
+| Settings | Account; Models & Provider Keys; Memory; Integrations; Appearance; Security; Advanced | Integrations is the proposed place to administer approved plugins and connectors. Enabled tools appear in their relevant product surfaces. |
 | Administration | Members & Access; Shield Policies; Audit; Insights | Shield and Insights are planned; access follows actual roles and policies |
 
 Folio names the planned version-bound draft/approval capability. CiteCheck names citation verification; Beacon names monitoring; Shield names policy enforcement. Use plain-language labels for navigation and show these capability names where their specific behavior is available.
@@ -38,11 +38,12 @@ These are views of shared resources, not duplicate stores or new permission gran
 
 - **Matter Reviews** lists reviews associated with the selected matter. **Workflows → Review Grid** is the cross-matter entry for review setup and authorized review results. Opening the same review from either place retains its ID, evidence, version and access checks.
 - **Library → Playbooks** owns reusable rule definitions. **Workflows → Contract Intelligence** selects approved rules and sources for a contract workflow; it does not create a second playbook library.
+- **Library → Knowledge** selects authorized matter documents, precedents, playbooks and permitted research sources. Source links resolve to exact versions and passages under current access rules. Firm-wide collections follow in Phase 6.
 - **Workflows → Saved Workflows** owns reusable process definitions. **Agents → Runs** owns the execution view. A workflow invocation should link to the same run, not duplicate its history.
 - **Matter Drafts & Approvals / Folio** reviews a work-product version. **Agents → Approvals** reviews an executable plan/action/payload. One approval does not automatically authorize the other.
 - Matter-scoped runs must preserve the selected matter and authorized resources. Any supported run outside a matter needs an explicit workspace/resource scope; it cannot silently inherit broader access. Schedules recheck scope at execution time and account for owner offboarding.
 
-Do not introduce Tasks, Requests, Facts & Timeline, Firm Knowledge or Insights solely to fill the navigation. Each needs a separately defined functional increment. Settings labels above are group proposals, not instructions to remove current settings or change existing routes.
+Tasks, Requests, Facts & Timeline and Insights each need a separately defined functional increment. The settings labels describe proposed groups.
 
 ## Contract Intelligence
 
@@ -60,9 +61,13 @@ These are not all delivered today. Existing playbook, tabular review, document-v
 
 ## Agents
 
+Assistant is the proposed entry point for the Master Agent. Agents owns the Skills library, specialist configuration and run history. [Agent and workflow design](NorthWrit-Agent-Workflows.md)
+
 In the approved target design, Agents is a separate main destination rather than a subsection of Workflows. It is not yet part of the running navigation.
 
 - **My Agents:** owned and shared definitions the user is authorized to use, with instructions, permitted tools and access.
+- **Build Agent:** guided setup for purpose, inputs, knowledge, tools, output format and approvals, with a sample-data test before activation.
+- **Connected Agents:** approved external agents available for scoped tasks, with run history and approval for external writes or sends. Administrators manage integration permissions in Settings.
 - **Runs:** progress, outputs, failure states and cancellation for authorized runs.
 - **Schedules:** recurring execution with explicit scope, ownership and revocation behavior.
 - **Approvals:** plans/actions that require human authorization under actual policy.

@@ -81,10 +81,12 @@ NorthWrit solves this by pairing cited legal retrieval with **NorthWrit Shield**
 
 ## 5. Core Capabilities & Value Proposition
 
+The proposed Master Agent coordinates five specialist roles covering intake and planning, evidence review, contract review, Canadian research, and drafting. Firms can reuse versioned Skills and authorized Knowledge across prebuilt workflows, test a custom agent, or delegate a scoped task to an approved external agent. Contract Intake & Review is the first proposed agent pilot. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 | Capability | What It Does | Value Proposition |
 |---|---|---|
 | **NorthWrit Assist** | Conversational Q&A grounded exclusively in matter records with pinpoint citations. | Rapid, accurate understanding of large complex record disclosures. |
-| **NorthWrit Research & CiteCheck** | Live synthesis of Canadian law; verifies every assertion against underlying paragraph text. | Eliminates fabricated case citations; automates memo drafting. |
+| **NorthWrit Research & CiteCheck** | Resolve citations and assess whether the referenced passages support each claim. | Lawyers can inspect Verified, Unverified, Contradicted and Unavailable results before approving a memo. |
 | **NorthWrit Review (P1)** | Tabular multi-document extraction grid with cited cell values. | Accelerates due diligence, lease analysis, and disclosure audits. |
 | **NorthWrit Draft & Playbooks (P1)** | Precedent-driven contract drafting, clause checking, and redlining. | Enforces firm negotiation positions and risk standards. |
 | **NorthWrit Shield** | Gateway enforcing Local Only, Hybrid, or Cloud privacy policies per matter. | Preserves solicitor-client privilege and satisfies Canadian privacy laws. |
@@ -114,7 +116,7 @@ Feature IDs are defined in [Northwrit_Feature-Spec.md](../04-specs/Northwrit_Fea
 ## 7. Market Positioning
 
 - **Against US Enterprise Cloud (Harvey, Legora):** Comparable research and review depth, built specifically around Canadian jurisprudence and priced for 10–300 lawyer firms, with verifiable local/hybrid privacy controls.
-- **Against Generalist Research AI (Perplexity, ChatGPT):** Matter isolation, private document synthesis, four-state CiteCheck verification, and zero-training guarantees.
+- **Against Generalist Research AI (Perplexity, ChatGPT):** Matter isolation, private document synthesis, four-state CiteCheck verification, and provider-specific training terms verified for the pilot deployment.
 - **Positioning Hypothesis:** Continuous evidence provenance from public authority and private matter facts to the reviewed deliverable, combined with enforceable processing-location policy.
 
 ---

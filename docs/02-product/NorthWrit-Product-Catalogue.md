@@ -99,4 +99,6 @@ Evidence: [Word guide](../../apps/word-addin/README.md), [desktop guide](../../a
 
 ## Planned legal capabilities
 
+The proposed agent catalog includes seven workflow candidates. The first uses specialist review and drafting to take a matter agreement through a cited exception report to approved export, with external filing available for pilot selection. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 The [implementation plan](../07-implementation/NorthWrit-Implementation-Plan.md) places the coherent legal workspace in Phase 4, Canadian research/CiteCheck/Shield and version-bound approvals in Phase 5, governed integrations in Phase 6, and pilot acceptance in Phase 7. The [feature specification](../04-specs/Northwrit_Feature-Spec.md) defines target behaviour; it is not this catalogue's current-availability list.

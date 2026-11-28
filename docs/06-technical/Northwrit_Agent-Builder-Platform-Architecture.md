@@ -12,6 +12,8 @@
 
 ## 1. Executive Overview & System Purpose
 
+**Phase 6 pilot scope.** Assistant exposes one Master Agent. Built-in and external specialists execute bounded steps under the same run identity. Integration credentials and action approval are enforced at execution, and the run records versioned inputs, results and receipts. The guided builder supports sample-data testing before activation. The richer Studio and visual Flow Builder described below are longer-term architecture options. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 The **NorthWrit Agent Builder Platform** (**Agent Studio**) expands NorthWrit from deterministic linear and DAG pipelines (**Flow Builder**, `@northwrit/flow-*`) into **autonomous, goal-directed multi-agent orchestration**.
 
 While Flow Builder executes fixed sequences (e.g., *Document Ingest $\rightarrow$ Shield Redaction $\rightarrow$ Review Grid Triage $\rightarrow$ Folio Generation*), the Agent Builder Platform enables legal practitioners and firm IT engineers to configure, evaluate, and deploy autonomous agents capable of non-linear reasoning, dynamic tool selection, iterative self-correction, and multi-source evidence synthesis.

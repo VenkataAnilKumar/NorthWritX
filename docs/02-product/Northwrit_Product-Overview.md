@@ -10,6 +10,8 @@ For existing product capabilities, use the [NorthWrit product catalogue](NorthWr
 
 ## What is NorthWrit?
 
+In the proposed agent experience, a lawyer asks Assistant to review an agreement or opens Contract Intake & Review from Workflows. Both routes lead to one matter-scoped run with cited findings and lawyer approval before export. Phase 5 supplies the evidence and approval foundations. Phase 6 coordinates the work through the Master Agent. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 **NorthWrit** is a privacy-first legal AI workspace designed specifically for Canadian law firms and in-house legal departments. It unites Perplexity-style live, cited Canadian legal research with Harvey-class legal matter workflows—while ensuring confidential client work remains governed by strict, enforceable data privacy policies.
 
 ```

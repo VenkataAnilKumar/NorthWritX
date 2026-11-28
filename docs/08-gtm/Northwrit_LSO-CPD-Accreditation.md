@@ -2,19 +2,21 @@
 
 > Delivery status — November 14, 2026: This document describes target behaviour. The [implementation plan](../07-implementation/NorthWrit-Implementation-Plan.md) tracks delivered work; the [current implementation](../06-technical/NorthWrit-Current-Implementation.md) records the working stack and existing surfaces. P0/P1/P2 are product priorities, not implementation phase numbers.
 
-> **Accredited Legal Education & Managed Service Provider (MSP) Distribution Framework**
+> **Proposed Legal Education & Managed Service Provider (MSP) Distribution Framework**
 
 ---
 
-## Part A: Accredited LSO CPD Seminar Syllabus
+## Part A: Proposed CPD Seminar Syllabus
 
 ### Course Title
 **"Artificial Intelligence Competence, Confidentiality, and Ethical Practice under Law Society of Ontario Rules 3.1, 3.3, and 6.1"**
 
-### Accreditation Hours
-- **Substantive CPD Hours:** 1.5 Hours
-- **Professionalism / Ethics CPD Hours:** 1.0 Hour
-- **Total Accredited Hours:** 2.5 Hours
+### Proposed teaching hours
+
+The following figures are planning estimates. Before advertising accredited hours, record the applicable approval reference, covered program, dates, categories and approved hours.
+- **Proposed substantive instruction:** 1.5 Hours
+- **Proposed professionalism and ethics instruction:** 1.0 Hour
+- **Total planned duration:** 2.5 Hours
 
 ---
 

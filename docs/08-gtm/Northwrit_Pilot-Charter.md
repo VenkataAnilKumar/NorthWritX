@@ -95,9 +95,10 @@ The pilot shall be deemed successful and trigger commercial execution upon meeti
 
 ---
 
-## 5. Law Society of Ontario (LSO) Compliance Warranty
+## 5. Proposed data-handling terms
 
-NorthWrit warrants and covenants that:
-- **Zero Model Training on Firm Data:** Customer matter documents, queries, and outputs are never utilized for model fine-tuning or retained in persistent model caches.
-- **Air-Gapped Sovereign Fallback:** In the event of cloud provider connectivity disruptions, the platform gracefully fails closed with structured `blocked_by_policy` codes and never routes unredacted legal text to unauthorized foreign models.
-- **Data Residency Warranty:** All server-side data rest and in-flight transit remains strictly within Canada (`ca-central-1` / `canadaeast`).
+Legal and security reviewers should approve terms for the named deployment and providers before the firm submits real matter data. The proposed terms require the following evidence.
+
+- **Training and retention.** Record each processor’s agreement covering prompts, documents, outputs, caches and retention periods.
+- **Provider outage.** Test a disallowed fallback and verify that the request is blocked before disclosure. Record the routing configuration and test result.
+- **Canadian residency.** If selected under SA12, verify storage, backups, inference, logs, support access and network transit against the promised geographic boundary. Record exceptions and obtain firm approval for the resulting terms. [Phase 2 pilot scope](../07-implementation/NorthWrit-Phase-2A-Pilot-Scope.md)

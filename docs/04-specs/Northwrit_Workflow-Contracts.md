@@ -52,6 +52,8 @@ Acceptance: revoked guests cannot reuse a shared link; queued delivery fails aft
 
 ## Scheduled agents and connector changes — P1/P2
 
+In the proposed agent pilot, manual starts and Routines invoke the same versioned workflow. NorthWrit checks current permissions before delegated execution, external disclosure and filing. Approval binds the actual payload and destination. A change requires renewed approval. Filing retries must recover the original receipt or reconcile the outcome before issuing another write. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 AG06, CN02, CN04, AG12: pin workflow version and intended scope at scheduling, then re-evaluate current actor permissions, source permissions, policy, and budget at each run and before each external action. Pause on revoked credentials, denied access, or unavailable required sources. Notify the owner with the failed step and retry options. Use the existing run and step idempotency contract for retries. General event triggers and connector-directory permission sync remain P2.
 
 Acceptance: revocation between retrieval and delivery prevents delivery; retry does not repeat successful writes; partial completion and missed runs remain visible.
