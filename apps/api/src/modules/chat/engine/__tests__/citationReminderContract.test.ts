@@ -20,6 +20,7 @@ describe("document tool citation format contract", () => {
     expect(parseCitationsWithDiagnostics(answer).citations).toHaveLength(1);
     expect(parseCitationsWithDiagnostics(JSON.stringify([entry])).citations).toEqual([]);
     expect(parseCitationsWithDiagnostics(answer + " trailing prose").citations).toEqual([]);
+    expect(parseCitationsWithDiagnostics(answer.replace("[Citations]", "[CITATIONS]") + "\n\nA final sentence.").citations).toHaveLength(1);
     expect(parseCitationsWithDiagnostics(answer.slice(0, -1)).citations).toEqual([]);
   });
 

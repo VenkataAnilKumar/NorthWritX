@@ -66,7 +66,7 @@ export { updateChatTitle };
 export type { ChatWriteResult };
 
 const PROJECT_SYSTEM_PROMPT_EXTRA = `PROJECT CONTEXT:
-You are operating within a project folder that contains a collection of legal documents the user has organised for a single matter. The user's questions will usually refer to one or more documents in this project — your job is to find the relevant files to work on. Use list_documents to see what is available and fetch_documents / read_document to pull in any documents you need before answering.
+You are operating within a project folder that contains a collection of legal documents the user has organised for a single matter. The user's questions will usually refer to one or more documents in this project — your job is to find the relevant files to work on. For documents whose full text is not supplied in the current turn, use list_documents to see what is available and fetch_documents / read_document to read them before answering.
 
 A document may currently be displayed in the user's side panel; when provided, treat it as context for the user's likely focus, but do NOT assume it is the only or definitive document the user is asking about. If the request could apply to other files in the project, identify and read those as well. Prefer coverage across the relevant project documents over an over-narrow reading of only the displayed one.
 
@@ -129,6 +129,7 @@ export type PreparedProjectChatStream = {
     memoryTurn: MemoryConversationTurn | null;
     docIndex: Awaited<ReturnType<typeof buildProjectDocContext>>["docIndex"];
     docStore: Awaited<ReturnType<typeof buildProjectDocContext>>["docStore"];
+    selectedSourceIds: string[];
     apiMessages: ReturnType<typeof buildMessages>;
     workflowStore: Awaited<ReturnType<typeof buildWorkflowStore>>;
     legalResearchUs: boolean;
@@ -527,6 +528,7 @@ export async function prepareProjectChatStream(
         // knows which docs the user is highlighting *now*, distinct from
         // the broader project doc list.
         let systemPromptExtra = PROJECT_SYSTEM_PROMPT_EXTRA;
+        const selectedSourceIds = [...new Set(attached_documents?.map(document => document.document_id))];
         if (attached_documents?.length) {
             const lines = attached_documents.map((d) => {
                 const document = documentPromptRef(d.document_id, d.filename);
@@ -566,6 +568,7 @@ export async function prepareProjectChatStream(
             nonce,
             "append",
             { timeZone, now: new Date(), userSentAt },
+            selectedSourceIds.length >= 2,
         );
 
         const workflowStore = await buildWorkflowStore(userId, userEmail, db, projectAccess.project.org_id ?? null);
@@ -583,6 +586,7 @@ export async function prepareProjectChatStream(
                 memoryTurn,
                 docIndex,
                 docStore,
+                selectedSourceIds,
                 apiMessages,
                 workflowStore,
                 legalResearchUs,

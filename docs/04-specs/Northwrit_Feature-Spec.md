@@ -153,6 +153,8 @@ Nothing calls a provider directly.
 
 ## Agents and Automate
 
+For the proposed Phase 6 pilot, AG01–AG03 govern the shared run, trail and approval checkpoints. AG04–AG05 cover the library and guided builder. A workflow defines the job, a Skill defines a reusable method, and Knowledge supplies the authorized sources. The run records which versions each specialist used. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 **Purpose:** Bounded, logged, approved multi-step work, then automation.
 
 | ID | Feature | Requirement | Priority | Origin |

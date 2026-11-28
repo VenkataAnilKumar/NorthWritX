@@ -28,9 +28,9 @@ const { Client } = require("pg");
 const schema = require("./schema");
 const { TRANSACTION_BLOCK_ERROR } = require("./sql");
 
-// Same pin as schema-drift.yml, for the same reason: a commit where
-// schema.sql and the migrations were in agreement. Advance both together.
-const BASELINE_REF = "9a1277ba99cbd7dfae77e5b882e5cef8521fca2f";
+// Same pin as the connected matter upgrade job. It predates the queued
+// upload publication and private draft recovery migrations.
+const BASELINE_REF = "7fb51fe";
 
 const REPO = path.resolve(__dirname, "..", "..", "..", "..");
 const BACKEND = path.join(REPO, "apps/api");
@@ -151,9 +151,9 @@ async function fingerprint(withPg) {
     .join("\n");
 }
 
-const baselineSchema = () => git("show", `${BASELINE_REF}:backend/schema.sql`);
+const baselineSchema = () => git("show", `${BASELINE_REF}:apps/api/schema.sql`);
 const baselineMigrations = () =>
-  git("ls-tree", "--name-only", BASELINE_REF, "backend/migrations/")
+  git("ls-tree", "--name-only", BASELINE_REF, "apps/api/migrations/")
     .split("\n").filter((f) => f.endsWith(".sql")).map((f) => path.basename(f)).sort();
 
 // What an installation created at BASELINE_REF looks like on disk: that

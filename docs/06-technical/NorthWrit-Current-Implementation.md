@@ -28,7 +28,9 @@ The older [architecture stack](Northwrit_Architecture-Stack.md) and [v3 reposito
 | Integrations | Existing connector, agent and tool infrastructure; availability depends on configuration | Phase 6: pilot-selected integrations with tested permissions, revocation and external-write approval |
 | Release | Builds, unit/route tests and seven PR checks passed for the merged application baseline | Phase 7: pilot journeys, security/operations evidence and release readiness |
 
-These are source-backed building blocks, not an acceptance claim for the planned NorthWrit workflows. Phase 4 has not started. Canadian residency, provider contracts, Local Only execution, certification and production readiness require separate evidence.
+These are source-backed building blocks, not an acceptance claim for the planned NorthWrit workflows. Canadian residency, provider contracts, Local Only execution, certification and production readiness require separate evidence.
+
+The core Phase 4 matter workflow has since reached acceptance testing. [Phase 4E verification](../07-implementation/NorthWrit-Phase-4E-Acceptance-Verification.md)
 
 ## Current names and configuration
 

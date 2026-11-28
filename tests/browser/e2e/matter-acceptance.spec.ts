@@ -16,10 +16,13 @@ test("connected matter source draft export and two-user revocation", async ({ br
     const viewerContext = await browser.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
     const owner = await ownerContext.newPage(), viewer = await viewerContext.newPage();
     owner.setDefaultTimeout(15_000); viewer.setDefaultTimeout(15_000);
+    owner.setDefaultNavigationTimeout(45_000); viewer.setDefaultNavigationTimeout(45_000);
     const pageErrors: string[] = [];
     for (const page of [owner, viewer]) page.on("pageerror", error => pageErrors.push(error.message));
     async function signIn(page: Page, account: { email: string; password: string }) {
-        await page.goto("/login");
+        const sessionCheck = page.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/session");
+        await page.goto("/login", { waitUntil: "domcontentloaded" });
+        await sessionCheck;
         await page.locator("#email").fill(account.email);
         await page.locator("#password").fill(account.password);
         await page.locator('button[type="submit"]').click();
@@ -38,7 +41,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
     try {
         await signIn(owner, fixture.owner);
         console.log("STEP owner signed in");
-        await owner.goto(`/projects/${fixture.matterId}/overview`);
+        await owner.goto(`/projects/${fixture.matterId}/overview`, { waitUntil: "domcontentloaded" });
         await expect(owner.getByRole("region", { name: "Matter overview" })).toBeVisible();
         await owner.getByRole("button", { name: "Documents", exact: true }).click();
         await owner.getByRole("button", { name: "Upload", exact: true }).filter({ visible: true }).first().click();
@@ -73,8 +76,16 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await expect(owner.getByRole("heading", { name: "Revision 1 · Current when loaded", exact: true })).toBeVisible();
         expect(saved.version.sources[0]).toMatchObject({ document_id: source!.id, version_id: source!.current_version_id, content_sha256: source!.content_sha256 });
         await owner.getByLabel("Draft text", { exact: true }).fill("Revised connected advice.");
+        await owner.getByLabel("Source 1 locator", { exact: true }).fill("Revised source location");
         await owner.getByRole("button", { name: "Save revision", exact: true }).click();
         await expect(owner.getByRole("heading", { name: "Revision 2 · Current when loaded", exact: true })).toBeVisible();
+        await owner.getByLabel("Compare with revision", { exact: true }).selectOption({ label: "Revision 1" });
+        const comparison = owner.getByRole("region", { name: "Revision comparison" });
+        await expect(comparison.getByRole("heading", { name: "Revision 1 to revision 2" })).toBeVisible();
+        await expect(comparison.locator("del").filter({ hasText: "Original" })).toBeVisible();
+        await expect(comparison.locator("ins").filter({ hasText: "Revised" })).toBeVisible();
+        await expect(comparison.getByText(/Opening paragraph/)).toBeVisible();
+        await expect(comparison.getByText(/Revised source location/)).toBeVisible();
         await owner.getByRole("region", { name: "Revision history", exact: true }).getByRole("button", { name: /^Revision 1 ·/ }).click();
         await expect(owner.getByLabel("Draft text", { exact: true })).toHaveAttribute("readonly", "");
         await owner.getByRole("button", { name: "Restore as new revision", exact: true }).click();
@@ -93,11 +104,13 @@ test("connected matter source draft export and two-user revocation", async ({ br
         expect(foreign.status()).toBe(409);
         await signIn(viewer, fixture.viewer);
         console.log("STEP independent viewer signed in");
-        await viewer.goto(`/projects/${fixture.matterId}/drafts`);
+        await viewer.goto(`/projects/${fixture.matterId}/drafts`, { waitUntil: "domcontentloaded" });
         await viewer.getByRole("button", { name: /^Connected advice/ }).click();
         await expect(viewer.getByLabel("Draft text", { exact: true })).toHaveAttribute("readonly", "");
         await expect(viewer.getByRole("button", { name: "New draft", exact: true })).toHaveCount(0);
         await expect(viewer.getByRole("button", { name: "Save revision", exact: true })).toHaveCount(0);
+        await viewer.getByLabel("Compare with revision", { exact: true }).selectOption({ label: "Revision 2" });
+        await expect(viewer.getByRole("region", { name: "Revision comparison" }).getByRole("heading", { name: "Revision 2 to revision 3" })).toBeVisible();
         expect(await downloadXml(viewer, "Export revision 3 DOCX")).toContain("Original connected advice");
         const history = await (await viewer.request.get(`${base}/versions`)).json();
         expect(history.versions.map((item: { revision: number }) => item.revision)).toEqual([3, 2, 1]);
@@ -129,13 +142,14 @@ test("connected matter source draft export and two-user revocation", async ({ br
         const ownerLink = await (await owner.request.get(`/api/single-documents/${source!.id}/url`)).json();
         expect((await owner.request.get(ownerLink.url)).status()).toBe(200);
         console.log("STEP revoked requests and issued-link revocation verified");
-        await viewer.reload();
+        await viewer.reload({ waitUntil: "domcontentloaded" });
         await expect(viewer.getByText("Matter unavailable. Return to Matters to choose an accessible matter.", { exact: true })).toBeVisible();
         await expect(viewer.getByLabel("Draft text", { exact: true })).toHaveCount(0);
+        await expect(viewer.getByRole("region", { name: "Revision comparison" })).toHaveCount(0);
         await owner.getByLabel("Draft text", { exact: true }).fill("Private unsaved edits recovered after reload.");
         await expect(owner.getByRole("status").filter({ hasText: /^Recovery saved$/ })).toBeVisible();
         owner.once("dialog", dialog => dialog.accept());
-        await owner.reload();
+        await owner.reload({ waitUntil: "domcontentloaded" });
         await owner.getByRole("region", { name: "Private recovery copies" }).getByRole("button", { name: "Recover edits", exact: true }).first().click();
         await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue("Private unsaved edits recovered after reload.");
         const current = await (await owner.request.get(base)).json();
@@ -155,6 +169,24 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await owner.getByRole("button", { name: "Drafts", exact: true }).click();
         await expect(owner.getByRole("region", { name: "Private recovery copies" }).getByRole("button", { name: "Recover edits", exact: true })).toHaveCount(0);
         console.log("STEP private recovery reload conflict and discard passed");
+        await owner.getByRole("button", { name: /^Connected advice/ }).click();
+        await owner.getByLabel("Draft text", { exact: true }).fill("Private edits preserved across Back and Forward.");
+        await expect(owner.getByRole("status").filter({ hasText: /^Recovery saved$/ })).toBeVisible();
+        const returningContext = await browser.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+        try {
+            const returning = await returningContext.newPage();
+            await signIn(returning, fixture.owner);
+            const copies = await returning.request.get(`/api/projects/${fixture.matterId}/work-products/recoveries`);
+            expect(copies.ok()).toBe(true);
+            expect((await copies.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ title: "Connected advice" })]));
+        } finally { await returningContext.close(); }
+        await owner.goBack({ waitUntil: "domcontentloaded" });
+        await expect(owner).toHaveURL(new RegExp(`/projects/${fixture.matterId}$`));
+        await owner.goForward({ waitUntil: "domcontentloaded" });
+        await expect(owner).toHaveURL(new RegExp(`/projects/${fixture.matterId}/drafts$`));
+        await owner.getByRole("region", { name: "Private recovery copies" }).getByRole("button", { name: "Recover edits", exact: true }).first().click();
+        await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue("Private edits preserved across Back and Forward.");
+        console.log("STEP private recovery after fresh sign-in and browser history passed");
         expect(pageErrors).toEqual([]);
     } finally { await ownerContext.close(); await viewerContext.close(); }
 });

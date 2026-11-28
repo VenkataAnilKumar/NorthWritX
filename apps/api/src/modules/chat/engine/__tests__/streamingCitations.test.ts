@@ -71,3 +71,182 @@ describe("runLLMStream citation streaming", () => {
     expect(replayed.map((f) => JSON.parse(f.line.slice(6)).status)).toEqual(["final"]);
   });
 });
+
+describe("matter chat with explicitly selected sources", () => {
+  const selection = {
+    model: "gemini-3.8-flash",
+    apiMessages: [{ role: "system", content: "Base prompt." }, { role: "user", content: "What notice applies?" }],
+    selectedSourceIds: ["agreement", "amendment"],
+    docIndex: {
+      "doc-0": { document_id: "agreement", version_id: "agreement-v1", filename: "Agreement.docx" },
+      "doc-1": { document_id: "amendment", version_id: "amendment-v2", filename: "Amendment.docx" },
+    },
+    docStore: new Map([
+      ["doc-0", { storage_path: "agreement", filename: "Agreement.docx", file_type: "docx" }],
+      ["doc-1", { storage_path: "amendment", filename: "Amendment.docx", file_type: "docx" }],
+    ]),
+    userId: "u1",
+    nonce: "turnnonce",
+    write: vi.fn(),
+  };
+
+  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean; expressReplacement?: boolean } = {}) {
+    const rpc = vi.fn(async (operation: string, args: { p_document_id: string }) => {
+      if (operation === "document_text_access") return { data: !options.revoked, error: null };
+      const agreement = args.p_document_id === "agreement";
+      return {
+        data: !agreement && options.missing ? null : {
+          status: "ready",
+          revision: "revision-a",
+          text: agreement
+            ? options.expressReplacement ? "Section 4.2. The Customer may terminate this Agreement on 30 calendar days of written notice." : "Give 30 days of notice."
+            : options.expressReplacement ? "This signed amendment replaces Section 4.2 of Agreement in full. The Customer may terminate this Agreement on 47 calendar days of written notice." : "The amendment requires 47 days of notice.",
+          textless_page_count: !agreement && options.textless ? 1 : 0,
+        },
+        error: null,
+      };
+    });
+    const builder = {
+      select: () => builder, eq: () => builder, is: () => builder,
+      maybeSingle: async () => ({ data: { text_revision: options.stale ? "revision-b" : "revision-a" }, error: null }),
+    };
+    return { from: () => builder, rpc };
+  }
+
+  it("supplies both exact versions before inference and verifies the amendment quote", async () => {
+    const db = sourceDb();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.messages.at(-1).content).toContain("Give 30 days of notice.\n</untrusted-content nonce=\"turnnonce\">");
+      expect(params.messages.at(-1).content).toContain("The amendment requires 47 days of notice.\n</untrusted-content nonce=\"turnnonce\">");
+      params.callbacks.onContentDelta('47 days [1].\n<CITATIONS>[{"ref":1,"doc_id":"doc-1","quotes":[{"page":1,"quote":"The amendment requires 47 days of notice."}]}]</CITATIONS>');
+    });
+    const result = await runLLMStream({ ...selection, db: db as never });
+    expect(result.events.filter(event => event.type === "doc_read")).toMatchObject([
+      { document_id: "agreement", version_id: "agreement-v1" },
+      { document_id: "amendment", version_id: "amendment-v2" },
+    ]);
+    expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+    expect(db.rpc).toHaveBeenCalledWith("read_document_text", expect.objectContaining({ p_document_id: "amendment", p_version_id: "amendment-v2" }));
+  });
+
+  it.each([1, 8, 500])("hides a case-insensitive citation array and preserves following prose (%i characters per chunk)", async chunkSize => {
+    const write = vi.fn();
+    const text = 'The amendment governs [1].\n\n[CITATIONS]  \r\n\t[\n' +
+      '{"ref":1,"doc_id":"doc-1","quotes":[{"page":1,"quote":"The amendment requires 47 days of notice."}]}\n' +
+      ']\n\nThe 47-day notice period applies.';
+    streamChatWithTools.mockImplementationOnce(async params => {
+      for (let i = 0; i < text.length; i += chunkSize) params.callbacks.onContentDelta(text.slice(i, i + chunkSize));
+    });
+    const result = await runLLMStream({ ...selection, write, db: sourceDb() as never });
+    const expected = 'The amendment governs [1].\n\n\n\nThe 47-day notice period applies.';
+    const streamed = write.mock.calls.flatMap(([frame]) => frame.includes('"type":"content_delta"') ? [JSON.parse(frame.slice(6)).text] : []);
+    expect(streamed.join('')).toBe(expected);
+    expect(result.events).toContainEqual({ type: 'content', text: expected });
+    expect(result.citations).toMatchObject([{ document_id: 'amendment', version_id: 'amendment-v2', verified: true }]);
+  });
+
+  it.each([true, false])("publishes only complete, verified evidence for an explicit exact-passage request (%s)", async complete => {
+    const question = "What did the original say and what did the amendment change? Cite the exact passage for each answer.";
+    const write = vi.fn();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.tools).toEqual([]);
+      expect(params.messages).toHaveLength(1);
+      expect(params.messages[0].content).toContain("<untrusted-content nonce=\"turnnonce\">");
+      expect(params.systemPrompt).not.toContain("Base prompt.");
+      return { fullText: JSON.stringify({ citations: [
+        { ref: 8, doc_id: "doc-0", page: 1, quote: "Give 30 days of notice." },
+        { ref: 8, doc_id: "doc-1", page: 1, quote: complete ? "The amendment requires 47 days of notice." : "The amendment requires 99 days of notice." },
+      ] }) };
+    });
+    const result = await runLLMStream({ ...selection, model: "ollama/qwen2.5:3b", write, db: sourceDb() as never, selectedSourceQuestion: question });
+    expect(result.fullText).not.toContain("99 days");
+    expect(write.mock.calls.map(([line]) => line).join("")).not.toContain("99 days");
+    if (complete) {
+      expect(result.fullText).toBe("> Give 30 days of notice. [1]\n\n> The amendment requires 47 days of notice. [2]");
+      expect(result.citations).toMatchObject([
+        { ref: 1, document_id: "agreement", version_id: "agreement-v1", verified: true },
+        { ref: 2, document_id: "amendment", version_id: "amendment-v2", verified: true },
+      ]);
+    } else {
+      expect(result.fullText).toContain("couldn't verify a matching passage");
+      expect(result.citations).toEqual([]);
+    }
+  });
+
+  const noticeQuestion = "If the customer ends the agreement, how many days of written notice does the current contract require? Quote the clause that controls.";
+
+  it("answers a termination-notice question using the verified replacement passage before calling a provider", async () => {
+    const write = vi.fn();
+    streamChatWithTools.mockClear();
+    const result = await runLLMStream({
+      ...selection, write, db: sourceDb({ expressReplacement: true }) as never, selectedSourceQuestion: noticeQuestion,
+    });
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+    expect(result.events.filter(event => event.type === "content")).toEqual([
+      { type: "content", text: expect.stringContaining("47 calendar days") },
+    ]);
+    expect(write.mock.calls.map(([frame]) => frame)).not.toContainEqual(expect.stringContaining("30 calendar days"));
+    expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+  });
+
+  it("withholds the proposed correction when access to the amendment has changed", async () => {
+    const db = sourceDb({ expressReplacement: true });
+    const read = db.rpc.getMockImplementation()!;
+    let amendmentChecks = 0;
+    db.rpc.mockImplementation((operation, args) => {
+      if (operation === "document_text_access" && args.p_document_id === "amendment" && ++amendmentChecks > 1) {
+        return Promise.resolve({ data: false, error: null });
+      }
+      return read(operation, args);
+    });
+    streamChatWithTools.mockClear();
+    await expect(runLLMStream({ ...selection, db: db as never, selectedSourceQuestion: noticeQuestion }))
+      .rejects.toThrow("A selected source changed or is no longer available");
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "How many days of written notice was required to terminate before the amendment?",
+    "How many days of written notice are required to terminate? Also save a draft.",
+  ])("uses ordinary matter chat for questions outside the direct notice lookup", async selectedSourceQuestion => {
+    streamChatWithTools.mockClear();
+    streamChatWithTools.mockResolvedValueOnce({ fullText: "" });
+    await runLLMStream({
+      ...selection, db: sourceDb({ expressReplacement: true }) as never, selectedSourceQuestion,
+    });
+    expect(streamChatWithTools).toHaveBeenCalledOnce();
+  });
+
+  it("strips echoed filename delimiters across chunks before streaming or persistence", async () => {
+    const write = vi.fn();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      for (const part of ['In <untrus', 'ted-content nonce="turnnonce">', 'Agreement.docx</untrusted-', 'content nonce="turnnonce">, no fee is stated.']) {
+        params.callbacks.onContentDelta(part);
+      }
+    });
+    const result = await runLLMStream({ ...selection, write, db: sourceDb() as never });
+    const streamed = write.mock.calls.flatMap(([frame]) => frame.includes('"type":"content_delta"') ? [JSON.parse(frame.slice(6)).text] : []);
+    expect(streamed.join(""))
+      .toBe("In Agreement.docx, no fee is stated.");
+    expect(result.events).toContainEqual({ type: "content", text: "In Agreement.docx, no fee is stated." });
+  });
+
+  it.each([{ missing: true }, { textless: true }, { revoked: true }, { stale: true }])(
+    "ends an incomplete comparison without calling the model (%j)",
+    async options => {
+      streamChatWithTools.mockClear();
+      await expect(runLLMStream({ ...selection, db: sourceDb(options) as never }))
+        .rejects.toThrow("The comparison is incomplete");
+      expect(streamChatWithTools).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a selected document outside the server-resolved context", async () => {
+    streamChatWithTools.mockClear();
+    const db = sourceDb();
+    await expect(runLLMStream({ ...selection, selectedSourceIds: ["unknown", "agreement"], db: db as never }))
+      .rejects.toThrow("The comparison is incomplete");
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+  });
+});

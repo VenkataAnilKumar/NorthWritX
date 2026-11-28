@@ -1,0 +1,101 @@
+{
+  "baseline": "2789c7c495ba36d31b7568dbfd584aef2a3212ab",
+  "verified_at": "2026-11-27T18:21:26.162Z",
+  "runtime": {
+    "database": "postgres:17-alpine",
+    "auth": "supabase/gotrue:v2.189.0",
+    "rest": "postgrest/postgrest:v14.12",
+    "storage": "isolated filesystem",
+    "interface": "real HTTP API and PostgREST RPC",
+    "ai": "local Ollama qwen2.5:3b"
+  },
+  "document_expectations": [
+    "Agreement: CAD 2,500,000 per occurrence",
+    "Amendment: certificate at least five business days before commencing work"
+  ],
+  "ordinary": {
+    "status": "failed",
+    "case": {
+      "name": "cross-document insurance limit and certificate deadline",
+      "passed": false,
+      "error": "terminated",
+      "seconds": 302
+    },
+    "checks": [
+      {
+        "name": "real sign-in, separate organizations and matter metadata",
+        "status": "passed"
+      },
+      {
+        "name": "authenticated NorthWrit discovers local Ollama model",
+        "status": "passed"
+      },
+      {
+        "name": "synthetic agreement and amendment are processed inside the matter",
+        "status": "passed"
+      },
+      {
+        "name": "foreign actor and revoked editor cannot submit a turn to this matter",
+        "status": "passed"
+      },
+      {
+        "name": "both selected versions have indexed text",
+        "status": "passed"
+      },
+      {
+        "name": "unavailable selected source stops the turn before inference",
+        "status": "passed"
+      }
+    ],
+    "cleanup": "only run-owned containers, network and temporary files removed"
+  },
+  "reduced": {
+    "status": "failed",
+    "profile": "Selected source text supplied through the normal API. Function schemas omitted by the local test proxy.",
+    "schemas_omitted": 17,
+    "case": {
+      "name": "cross-document insurance limit and certificate deadline",
+      "prompt": "What liability insurance limit must the supplier carry, and when must the supplier provide the insurance certificate? Cite the exact passage for each answer.",
+      "seconds": 418,
+      "firstAnswerSeconds": 96,
+      "passed": false,
+      "readBoth": true,
+      "limitCorrect": true,
+      "deadlineCorrect": true,
+      "verified": [
+        false,
+        false
+      ],
+      "citationCount": 0,
+      "answer": "To determine the liability insurance limit and the timing for the supplier to provide the insurance certificate, we need to compare the language in the documents provided.\n\nIn **doc-0**:\n- Section 8.1 states that the Supplier must maintain commercial general liability insurance with a limit of CAD 2,500,000 per occurrence.\n\nIn **doc-1**:\n- This document only mentions an amendment and does not provide any additional language regarding the insurance limit or the timing of providing the insurance certificate. It only states that the Supplier must deliver a certificate of insurance at least five business days before commencing work.\n\nGiven the documents available, the controlling text is from **doc-0**.\n\n### Liability Insurance Limit\n- **Supplier must maintain commercial general liability insurance with a limit of CAD 2,500,000 per occurrence.**\n\n### Timing for Providing the Insurance Certificate\n- **The Supplier must deliver a certificate of insurance at least five business days before commencing work.**\n\nBoth of these requirements are from **doc-0**. \n\nSo, the supplier must carry liability insurance with a limit of CAD 2,500,000 per occurrence, and the supplier must provide the insurance certificate at least five business days before commencing work.\n\nCitations:\n1. [1] Section 8.1 of Trial-Agreement.docx.\n2. [2] Delivery of a certificate of insurance must be at least five business days before commencing work, as stated in the amendment in Section 1 of Trial-Amendment.docx."
+    },
+    "review": "Correct numeric and timing values, contradictory source attribution, no verified citations. Internal document labels and plain-text citation labels were visible.",
+    "checks": [
+      {
+        "name": "real sign-in, separate organizations and matter metadata",
+        "status": "passed"
+      },
+      {
+        "name": "authenticated NorthWrit discovers local Ollama model",
+        "status": "passed"
+      },
+      {
+        "name": "synthetic agreement and amendment are processed inside the matter",
+        "status": "passed"
+      },
+      {
+        "name": "foreign actor and revoked editor cannot submit a turn to this matter",
+        "status": "passed"
+      },
+      {
+        "name": "both selected versions have indexed text",
+        "status": "passed"
+      },
+      {
+        "name": "unavailable selected source stops the turn before inference",
+        "status": "passed"
+      }
+    ],
+    "cleanup": "only run-owned containers, network and temporary files removed"
+  }
+}

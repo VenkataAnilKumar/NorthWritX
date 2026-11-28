@@ -31,6 +31,10 @@ SA12 Canadian Residency is a **conditional requirement**: if the selected pilot 
 
 The proposal is therefore **38 P0 + 7 recommended P1**, with additional conditional controls only after the actual data/deployment profile is chosen. Remaining P1/P2 features are not selected by this proposal; existing after-pilot allocations remain unchanged. This is not a claim that all 45 items are already implemented.
 
+### Contract Intake & Review pilot boundary
+
+The proposed baseline uses a prebuilt workflow and ends with lawyer approval and export of the exact report revision. Test the exported content and revision against that approval. Keep guided agent creation (AG05), cloning (AG09), delegation to an external agent, and filing through a document connector (CN02) as separately selectable extensions. Record each decision, owner, destination where applicable, and acceptance evidence at scope review. Selecting filing adds destination-bound approval, queued revocation and recovery after a lost acknowledgement to Phase 6 and Phase 7.
+
 ## First-pilot exclusions and boundaries
 
 Do not assume inclusion of rich Agent Studio, recurring schedules, new intake channels/Requests, a client self-service portal, portfolio benchmarking, full fact graphs, Beacon, native mobile, Outlook, a visual Flow Builder, billing or a public marketplace. They remain in the candidate backlog or existing deferred allocation. The P0 governed run contract still requires AG01–AG03; excluding a rich agent builder does not exclude execution controls.

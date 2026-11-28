@@ -690,6 +690,7 @@ const DOCUMENT_LIST_HEADING = "\n\n---\nAVAILABLE DOCUMENTS:\n";
 function documentListPrompt(
   docs: { doc_id: string; filename: string; folder_path?: string }[],
   nonce?: string,
+  selectedSourcesSupplied = false,
 ): string {
   if (!docs.length) return "";
   let section = DOCUMENT_LIST_HEADING;
@@ -702,8 +703,9 @@ function documentListPrompt(
     const label = spotlightFilename(rawLabel, nonce);
     section += `- ${doc.doc_id}: ${label}\n`;
   }
-  section +=
-    "\nYou do NOT retain document content between conversation turns. You MUST call read_document (or fetch_documents) once at the start of every response that involves a document's content, even if you have read it in a previous turn. Within the same response, do not call read_document or fetch_documents again for a document/version that has already been read; use the prior tool result, find_in_document for targeted checks, or proceed to the next required tool. Failure to read once per turn will result in hallucinated or stale content.\n---\n";
+  section += selectedSourcesSupplied
+    ? "\nThe selected sources are supplied in full for this turn. Use their text directly and call document tools for other sources only when needed. Do not rely on versions from earlier turns.\n---\n"
+    : "\nYou do NOT retain document content between conversation turns. You MUST call read_document (or fetch_documents) once at the start of every response that involves a document's content, even if you have read it in a previous turn. Within the same response, do not call read_document or fetch_documents again for a document/version that has already been read; use the prior tool result, find_in_document for targeted checks, or proceed to the next required tool. Failure to read once per turn will result in hallucinated or stale content.\n---\n";
   return section;
 }
 
@@ -733,6 +735,7 @@ export function buildMessages(
   nonce?: string,
   systemPromptMode: "append" | "replace" = "append",
   time?: MessageTimeContext,
+  selectedSourcesSupplied = false,
 ) {
   const formatted: unknown[] = [];
   let systemContent =
@@ -747,7 +750,7 @@ export function buildMessages(
     systemContent += `\n\n${MESSAGE_TIME_PROMPT}`;
   }
 
-  systemContent += documentListPrompt(docAvailability, nonce);
+  systemContent += documentListPrompt(docAvailability, nonce, selectedSourcesSupplied);
   formatted.push({ role: "system", content: systemContent });
 
   // Map document_id (UUID) → current-turn doc_id slug, so when we

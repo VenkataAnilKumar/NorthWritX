@@ -12,7 +12,7 @@ cd "$(dirname "$0")/../../.."
 echo "==> backend (tsc)"
 (cd apps/api && npx tsc)
 
-echo "==> bundled workflow catalog (downloaded at build, installed offline)"
+echo "==> workflow catalog (bundled at build, installed offline)"
 node apps/desktop/scripts/bundle-workflows.js
 
 echo "==> frontend (next build, standalone, local reporting disabled)"

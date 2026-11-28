@@ -2,7 +2,9 @@
 
 Updated: November 16, 2026
 
-Status: Phase 1 audit and Phase 3 application integration are complete. Phase 2 is restored as Product and Architecture Foundation; existing evidence is available, but scope/ownership decisions and review closure remain pending. Repository organization, the expanded layout and the root npm workspace are merged. [PR #4](https://github.com/VenkataAnilKumar/NorthWritX/pull/4) verified the application baseline with all seven PR checks passing; merge commit `d7e899526a389cbbe684b18618b32df98ccea237` was verified on remote `main`. See the [configuration record](NorthWrit-Configuration-Verification.md) for compatibility exceptions and release limits. Phase 4 includes matter metadata, Overview and settings, source-context safeguards, saved drafts, source-link revocation, and private draft recovery. Initial live model validation passed on one synthetic matter scenario. Broader model reliability, Office-host acceptance, and reviewer sign-off remain open. See the [Phase 4 Ollama verification](NorthWrit-Phase-4-Ollama-Verification.md). No deployment or pilot release is established by these merges.
+**Status as of November 27, 2026.** Phases 1 and 3 are complete. Phase 2 has documented foundation work, with pilot scope, ownership, and reviewer sign-off open. The repository organization, expanded layout, and root npm workspace are merged. The application baseline passed all seven PR checks and was verified on remote `main` at merge commit `d7e899526a389cbbe684b18618b32df98ccea237`. [PR #4](https://github.com/VenkataAnilKumar/NorthWritX/pull/4) · [Configuration verification](NorthWrit-Configuration-Verification.md)
+
+Phase 4's core matter workflow is implemented and in acceptance. Drafts include saved revision comparison, recovery, and checked export. The cited amendment opened and exported to DOCX in Linux Electron. Three focused insurance-question runs returned two verified passages. The unsigned Apple Silicon smoke test passed. Broader model quality and latency, real Word-host testing, a signed Mac build with the approved release catalog, and reviewer sign-off remain open. Phases 5–7 are planned. Phases 8–11 are conditional post-pilot proposals. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-acceptance-follow-up) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) · [Client verification](NorthWrit-Phase-4-Client-Verification.md)
 
 Application baseline: subsequent GitHub changes through `7c08dba` include [PR #5](https://github.com/VenkataAnilKumar/NorthWritX/pull/5) (configuration/documentation alignment) and [PR #6](https://github.com/VenkataAnilKumar/NorthWritX/pull/6) (reference archive retirement). [ADR 0004](../decisions/0004-retire-source-reference-archive.md) and the [source provenance record](../06-technical/NorthWrit-Source-Provenance.md) govern the retained source history. Earlier verification statements refer to their own revisions.
 
@@ -44,10 +46,10 @@ The active application spans root `apps/` and `packages/`, with [recorded proven
 | Repository organization | Clear entry points, ownership, documentation and verification commands | Phase 3 | Complete; PR #1 merged |
 | Repository structure migration | Separate application surfaces, worker entry point, shared packages and infrastructure | Initial repository organization | Complete; PR #2 merged with all seven checks passing |
 | Root npm workspace | One frozen install graph and NorthWrit package names | Repository structure migration | Complete; PR #3 merged with all seven checks passing |
-| 4. Build the legal workspace | Complete matter-based user journeys | Merged baseline plus Phase 2 decisions needed by the selected increment | Not started |
-| 5. Add NorthWrit capabilities | Canadian legal workflows and enforceable governance | Phase 4 | Planned |
-| 6. Extend integrations | Governed agents, connectors, plugins, and MCP | Phase 5 | Planned |
-| 7. Validate and release | Evidence-backed pilot release and operating procedures | Phase 6 | Planned |
+| 4. Build the legal workspace | Complete matter-based user journeys | Merged baseline plus Phase 2 decisions needed by the selected increment | Core workflow implemented. Acceptance in progress. |
+| 5. Add NorthWrit capabilities | Permission-aware Knowledge, Canadian research, cited contract findings and version-bound approvals | Accepted Phase 4 matter boundaries | Planned |
+| 6. Extend integrations | Master Agent, specialist roles, Skills, prebuilt workflows, guided builder and scoped external integrations | Accepted Phase 5 evidence and approval rules | Planned |
+| 7. Validate and release | End-to-end legal and operational acceptance of the selected pilot workflows | Selected Phase 4–6 capabilities | Planned |
 
 Each phase closes with a demonstration, recorded checks, known limitations, and an updated backlog. Engineering owns implementation; product/legal reviewers assess legal workflow quality; security/operations reviewers assess access, data handling, and deployment. Named owners and effort estimates remain to be assigned before implementation of the next phase. These are delivery gates, not calendar commitments.
 
@@ -89,7 +91,7 @@ Use the [current implementation](../06-technical/NorthWrit-Current-Implementatio
 
 ### Gate for Phase 4
 
-The merged repository baseline is ready for Phase 4 planning. Review the [extension map](NorthWrit-Phase-4-Extension-Map.md), assign owners, and define synthetic two-user/two-matter acceptance fixtures before implementing the legal workspace. Keep package boundaries, migration history, attribution and existing stored-format compatibility. macOS packaging, Office-host acceptance, real database/browser journeys and production URL/policy checks remain release work; CI unit/build success does not establish those outcomes.
+The merged repository baseline supported Phase 4 planning. Review the [extension map](NorthWrit-Phase-4-Extension-Map.md), assign owners, and define synthetic two-user/two-matter acceptance fixtures before implementing the legal workspace. Keep package boundaries, migration history, attribution and existing stored-format compatibility. Fresh and upgraded database journeys and unsigned Mac packaging have since passed. Release checks cover the real Word host, signed Mac build with the approved catalog, and production URLs and policies.
 
 ### Conditional growth
 
@@ -150,7 +152,7 @@ Work:
 
 Deliverables: Tracked NorthWrit application; verified configuration; provenance record; developer setup; baseline CI.
 
-Earlier verification: Local Windows builds passed for the web, backend and Word add-in. Web lint and type checking, Word server tests and 197 focused application tests passed. The full frontend run flagged two test files. The telemetry assertions now reflect NorthWrit's default, and the template checksum test handles Windows paths. Both files passed all 22 tests on rerun. Correcting the imported line endings resolved 49 backend test failures. The remaining 25 Windows failures reproduced with identical test names in the unmodified upstream revision under the same test setup. Subsequently, Linux GitHub CI passed all four jobs for organization PR #1. macOS packaging remains unverified.
+Earlier verification: Local Windows builds passed for the web, backend and Word add-in. Web lint and type checking, Word server tests and 197 focused application tests passed. The full frontend run flagged two test files. The telemetry assertions now reflect NorthWrit's default, and the template checksum test handles Windows paths. Both files passed all 22 tests on rerun. Correcting the imported line endings resolved 49 backend test failures. The remaining 25 Windows failures reproduced with identical test names in the unmodified upstream revision under the same test setup. Subsequently, Linux GitHub CI passed all four jobs for organization PR #1. That run covered the repository baseline. The later unsigned Mac package passed its launch and persistence tests.
 
 Latest verification: PR #4 merged on November 14, 2026 with repository, backend, frontend, Word and all three image checks passing. The [configuration verification record](NorthWrit-Configuration-Verification.md) records the follow-up fixes. Attribution, stored formats, existing sessions and protected technical identifiers remain explicitly documented compatibility exceptions.
 
@@ -184,6 +186,8 @@ Work:
 
 Canadian source integrations, CiteCheck, Shield and approval workflows remain in their planned later phases.
 
+**Acceptance progress.** The connected browser workflow passed without AI on fresh and upgraded databases, covering upload, draft history and restore, authenticated DOCX export, and access denial after revocation. The direct lookup returned the amendment's 47-day notice period and version-bound citation in under one second. The live missing-fee repeat correctly reported that neither selected file specified an amount. Repeatability across AI workflows, Word-host and desktop acceptance, and product, legal, and security sign-off remain open. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
+
 Deliverables: Workspace UI; matter/access model and migrations; settings map; working matter-to-draft journey.
 
 **Acceptance:** An authorized user completes the journey without losing matter context. An unauthorized user cannot retrieve another matter's documents, answers, source passages, or exports. Draft revisions remain associated with their evidence and document versions.
@@ -200,7 +204,7 @@ Deliverables: Workspace UI; matter/access model and migrations; settings map; wo
 | CiteCheck and passage/version evidence | Harvey/LOIS cited research | RS05 four claim-support states; licensed authority treatment remains deferred RS10 |
 | Review Grid and bulk document extraction | Harvey Review Tables | Selected RV03; evaluate cited cells and failure states |
 | Contract Intelligence: playbook checks, proposed redlines and reports | Harvey Contract Intelligence; LOIS contract work | Selected DR02–DR04; broader portfolio/obligation products are not implied |
-| Precedent Bank, drafting from precedents and curated firm content | Harvey institutional knowledge | Selected RV06/DR01; installable Firm Packs are Phase 6 |
+| Library → Knowledge, Precedent Bank and drafting from precedents | Harvey institutional knowledge | Phase 5 source selection covers authorized matter documents, approved precedents and playbooks, and permitted legal sources. Selected RV06/DR01. Firm-wide collections and installable Firm Packs follow in Phase 6. |
 | Fact/source timelines | Harvey chronology patterns | Selected SO09; a complete litigation fact graph/witness workspace is an extension |
 | Folio review, lawyer approval and evidence invalidation | Reviewed legal-work-product workflows | SO03 approval bound to exact version/evidence/payload |
 | Shield, provider routing and selected privacy/residency controls | Enterprise legal AI governance | Existing Phase 5 SH/SA/CN allocations; deployment assurances need evidence |
@@ -223,6 +227,8 @@ Deliverables: Canadian research pipeline; citation evaluation set; Review Grid a
 
 ## Phase 6 — Extend integrations
 
+The proposed Master Agent coordinates specialist agents and reusable Skills within one matter-scoped run. The design defines the workflow catalog, external delegation and pilot acceptance scenario. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 **Goal:** Add useful integrations while preserving matter scope and approval controls.
 
 ### Features in this phase
@@ -230,7 +236,9 @@ Deliverables: Canadian research pipeline; citation evaluation set; Review Grid a
 | NorthWrit feature | Benchmark pattern | Scope |
 | --- | --- | --- |
 | Separate Agents tab, governed runs, run trail and checkpoints | Harvey Agents; Filevine LOIS | P0 AG01–AG03; available definitions and Runs first; show accepted sections only |
-| My Agents, agent library/studio and versioning | Harvey Agent Builder; LOIS Skills | Selected AG04–AG05/AG09; rich Studio is not required for the P0 run contract |
+| My Agents and Build Agent | Harvey Agent Builder; LOIS Skills | Guided no-code setup and sample-data testing before activation. Aligns with AG04–AG05. Agent versioning/clone AG09 retains its existing allocation. |
+| Connected Agents | Governed delegation to approved external services | Start with one approved integration. Scope it to authorized tasks and audit requests and results. Apply execution-time permission checks and approval for external writes or sends. |
+| Plugins and integrations | Harvey Connector Library; Filevine/Clio integrations | Admins authorize, scope and revoke plugins from Settings → Integrations. Enabled capabilities surface where relevant in Assistant, Workflows or Agents. |
 | Schedules, triggers and recurring tasks | Harvey scheduled agents; Filevine Routines | Selected AG06/AG12; scope, time zones, revocation and duplicate prevention |
 | Requests, intake, triage and business self-service | Harvey Intake; Filevine/Clio intake | Selected AG08/AG13; richer guest/channel portal requires explicit extension scope |
 | Deadline Watch, digests and confirmed obligations | Filevine/Clio deadlines; Harvey contract obligations | Selected AG07; full contract obligation lifecycle is an extension |
@@ -245,20 +253,21 @@ Full matter task boards, cross-organization guest collaboration and broader orch
 Work:
 
 - Use the Phase 1 inventory to distinguish existing NorthWrit functionality from new implementation.
-- Use **Agents** as a separate primary destination when its governed experience is ready. The approved section names are My Agents, Runs, Schedules and Approvals; define the delivered subset and acceptance criteria for each increment rather than assuming all four ship together. Keep matter-scoped runs matter-linked, define explicit scope for any supported non-matter run, and apply access, revocation and action-approval requirements.
+- Use **Agents** as a separate primary destination when its governed experience is ready. Deliver My Agents, Build Agent, Connected Agents, Runs, Schedules and Approvals as their respective workflows pass acceptance. Keep matter-scoped runs matter-linked, define explicit scope for any supported non-matter run, and apply access, revocation and action-approval requirements.
 - Define agents as governed task runners, connectors as external data access/synchronization, plugins as packaged capabilities, and MCP as a tool/resource protocol. Define configuration, permissions, and lifecycle for each.
 - Add only the integrations needed for the pilot; select initial systems based on firm requirements and verified API access.
 - Implement credential storage, scopes, synchronization status, retries, revocation, and deletion propagation for connectors.
 - Add agent run history, cancellation, budgets, tool permissions, and explicit approval for external writes. Apply the same controls to MCP tools and plugin-provided actions.
 - Validate Word drafting/review workflows and other required document integrations against the NorthWrit evidence and version model.
+- Use the [Contract Intake & Review pilot](NorthWrit-Phased-Delivery-Plan.md#phase-6--governed-agents-and-integrations-planned) to verify approved knowledge, a cited exception report and export of the approved revision. Phase 2 selects guided creation, cloning, external delegation and filing individually. Revisit a visual drag-and-drop builder and public plugin marketplace after pilot feedback.
 
-Deliverables: Capability registry; prioritized integration adapters; agent run history; connector administration; plugin/MCP configuration and audit records.
+**Deliverables.** A matter-scoped run shared across Assistant, Matters and Workflows, a versioned Skills library, starter specialist definitions, and Contract Intake & Review as the first proposed workflow. Selected extensions can add a guided builder with sample-data tests, a capability registry, connector administration, an approved external-agent adapter, and plugin/MCP configuration and audit records.
 
 **Acceptance:** Each enabled integration has a working authorized flow and a denied/revoked flow. Agents cannot exceed their matter, tool, or data permissions. External writes require valid approval for the actual payload; retries do not create duplicate side effects. Unsupported capabilities are clearly labelled.
 
 ## Phase 7 — Validate and release
 
-**Goal:** Release a reproducible pilot with demonstrated user workflows and operating support.
+**Goal:** Prepare a reproducible pilot release candidate with demonstrated user workflows and operating support.
 
 ### Features and journeys to accept
 
@@ -268,13 +277,14 @@ Also validate supported clients, accessibility, capacity, recovery, security/dat
 
 Work:
 
+- Replay Contract Intake & Review from the original agreement and amendment through export of the approved revision. Review the citations, recorded Skill and playbook versions, correction history and approval for the exact revision. If filing is selected, verify destination approval, revocation and retry after a lost acknowledgement.
 - Execute regression journeys for lawyers, reviewers, knowledge managers, and administrators, including upload, research, review, drafting, approval, export, and integration failures.
 - Test tenant/matter isolation, authentication/session behaviour, prompt-injection handling, restricted outbound data, secret handling, and audit completeness.
 - Measure ingestion and response performance using agreed pilot document sizes and concurrency. Set numerical targets from baseline evidence before release approval.
 - Validate accessibility, supported browsers, backup restoration, migrations, rollback, monitoring, and incident procedures.
-- Prepare release notes, deployment configuration, user/admin guides, known limitations, pilot scope, and support ownership. Commit reviewed changes, run CI, and publish through the agreed release process.
+- Prepare release notes, deployment configuration, user/admin guides, known limitations, pilot scope, and support ownership. Record the reviewed candidate revision and CI results. Tagging and publication require a separately authorized release action and target.
 
-Deliverables: Release candidate; acceptance report; deployment and rollback runbooks; pilot documentation; release tag and change record.
+Deliver the tested release candidate, acceptance dossier, deployment and rollback runbooks, pilot documentation and candidate change record.
 
 **Acceptance:** Required pilot journeys pass, no unresolved critical security or data-loss defects remain, recovery has been demonstrated, and product/legal and operations reviewers accept the recorded pilot scope and limitations. Excluded features are visibly deferred rather than represented as delivered.
 
@@ -325,4 +335,4 @@ Selected authority treatment RS10, multi-model comparison RS09, legal hold MT08,
 - [UI specification](../05-design/Northwrit_UI-Spec.md)
 - [NorthWrit and Harvey feature comparison](../03-market/Northwrit_vs_Harvey_Feature-Comparison.md)
 
-**Immediate next action:** Close the outstanding Phase 2 decisions and Phase 4 review gates, then evaluate model reliability across the selected matter workflows and verify behavior in an Office host. The model-free 4A–4E increments already have implementation and isolated verification records in the [phased delivery plan](NorthWrit-Phased-Delivery-Plan.md); do not repeat those increments. No deployment or publication is authorized by this roadmap.
+**Immediate next action.** Close the Phase 2 scope and ownership decisions. Complete Phase 4 acceptance by evaluating reliability across the selected AI workflows, measuring response times against agreed targets, verifying a real Word host and a signed Mac build with the approved release catalog, and recording reviewer decisions before starting Phase 5. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md) · [Local AI performance benchmark](NorthWrit-Phase-4-CPU-Performance.md)

@@ -39,3 +39,11 @@ All 73 focused parser, stream, reminder, filename-fencing and verification tests
 CPU-only test deadlines were aligned by setting STREAM_FIRST_CHUNK_TIMEOUT_MS=420000 and STREAM_IDLE_TIMEOUT_MS=600000 on the disposable API, with a 900000 ms test-client request deadline. An earlier attempt with the default five-minute idle timeout expired while its longer first-response deadline was still active. These are scoped test settings. Model/provider deadlines remain enabled.
 
 This closes the demonstrated citation-header parsing defect. The earlier inconsistent outputs remain recorded above. Broader model quality and repeated-run citation omission, legal accuracy, Office-host and named-review gates still require evaluation. The completed session runner is /workspace/.northwrit-ollama-trial.g0hLfJ/run-ollama-format-fix.cjs. Only run-owned fixtures were removed.
+
+The November 26 [matter answer reliability evaluation](NorthWrit-Phase-4-Model-Reliability.md) measured a timeout, a paraphrase that cited the original agreement and missed its amendment, and a missing-fee answer that correctly identified the evidence gap. The reliability gate remains open.
+
+## Citation arrays followed by an answer
+
+The [November 27 CPU benchmark](NorthWrit-Phase-4-CPU-Performance.md) recorded an Ollama response with an uppercase `[CITATIONS]` heading, a complete JSON array, and more answer text on the next line. The citation reader now accepts the heading case-insensitively, keeps the JSON out of the visible answer, and resumes streaming prose after the array. Standalone JSON, incomplete arrays, and arrays followed by text on the same line still yield no final citations.
+
+The isolated matter API replayed the exact recorded output through the Ollama-compatible streaming adapter in seven-character chunks. The streamed and persisted answers contained the final missing-fee sentence without the raw JSON. Both quoted notice passages passed server verification against their respective document versions. Those quotations establish the source text of the notice clauses. The replay checks parsing and verification of the recorded answer, while broader live model reliability and response time remain open. The 107 focused parser, streaming, quote-verification, architecture, and dependency checks and both API type checks passed.

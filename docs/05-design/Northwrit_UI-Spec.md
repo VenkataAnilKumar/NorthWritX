@@ -28,6 +28,8 @@ The NorthWrit UI follows a structured three-column flexible architecture that ke
 
 ## 2. Screen-by-Screen Behaviour
 
+For the proposed agent pilot, Assistant starts a delegated job and Workflows offers the named preset. Agents displays that run’s steps, sources and approval state. Library owns Knowledge, and Settings owns integration permissions. [Agent and workflow design](NorthWrit-Agent-Workflows.md)
+
 ### 1. Matter Top Bar
 - **Matter Breadcrumb:** `Firm / Litigation / Acme v. Tremblay (M-2026-089)`
 - **Context Pills:** Displays active Jurisdiction (`CA-ON`), Source Scope (`Matter + CanLII`), and the clickable **Shield Pill** (*Local Only*, *Hybrid*, *Cloud*).

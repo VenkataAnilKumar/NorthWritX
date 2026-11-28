@@ -121,6 +121,8 @@ References: [catalogue](../02-product/NorthWrit-Product-Catalogue.md#administrat
 
 ## Agents and automation
 
+The proposed Contract Intake & Review pilot exercises these requirements across Assistant, Workflows and Agents using one run. Phase 5 supplies source-linked review and version-bound approvals. Phase 6 adds specialist delegation and integration controls. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 Reusable workflows, delegated tasks, run streams and operation-specific durable jobs.
 
 References: [catalogue](../02-product/NorthWrit-Product-Catalogue.md#workflows-tools-and-memory), [implementation or guide](../engineering/subagents.md).

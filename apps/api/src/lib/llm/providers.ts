@@ -665,6 +665,7 @@ async function createProviderAdapter(
   const ollama = createOpenAICompatible({
     name: "ollama",
     baseURL: ollamaBaseUrl(),
+    supportsStructuredOutputs: true,
     headers: ollamaAuthHeaders(),
     fetch: aiSdkFetch,
   });

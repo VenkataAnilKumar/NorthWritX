@@ -34,6 +34,10 @@ If processing fails, keep the named error and document context for support. A sc
 
 Open Assistant or a project's conversation, select an available model and attach/select authorized context. Ask a focused question and inspect linked source material in the response. Model output needs review even when it includes a citation.
 
+When comparing an agreement and amendments, attach every relevant file to the same message in the matter conversation. For two to six attachments, NorthWrit supplies the exact versions and checks that each has readable indexed text before requesting an answer. If it reports an incomplete comparison, check file access and text processing. Use fewer or shorter files if the selection is too long. Open the cited passage to confirm which clause controls.
+
+With Ollama and web search off, attach the documents, ask one focused question, and add **Cite the exact passage for each answer.** NorthWrit returns quoted evidence when it can verify a matching passage from every selected file. If an attachment does not contain the answer, select only the relevant files or narrow the question.
+
 Supported streams can reconnect while their server-owned run exists. Use the explicit Stop control when you intend to cancel; closing a tab or losing the connection does not necessarily stop generation. Recent activity provides saved conversations and other recent work; it is not the Word conversation list.
 
 Optional web search is controlled under Settings → Features and applies to Assistant/project chats. CourtListener can be connected for US case law. These tools do not establish Canadian legal coverage or the planned Verified/Unverified/Contradicted/Unavailable CiteCheck workflow. See [web search](../engineering/web-search.md) and [CourtListener](../engineering/courtlistener.md).
@@ -65,6 +69,8 @@ Check read-only and approval settings before allowing writes. When a proposal re
 Word and Tabular Reviews cannot show the required MCP write approval interface and refuse those actions. See [connector controls](../engineering/connectors.md#write-actions-and-approvals) and [Google Workspace](../engineering/google-workspace.md).
 
 ## Download and export
+
+In **Matters → Drafts**, open a saved draft and choose **Compare with revision** under **Revision history**. The comparison orders the two saved revisions from earlier to later and shows additions, removals, and changes to source references. Edits in the current editor stay in place while you compare.
 
 Use the relevant document/project export controls for content you are authorized to access. Project manifests can record document-version hashes and accept/reject history. Hashes or optional signatures prove specific integrity properties; they do not certify the document's legal accuracy or approval status. Some older versions have no recorded hash and remain unverifiable. See [export verification](../engineering/tamper-evident-exports.md).
 

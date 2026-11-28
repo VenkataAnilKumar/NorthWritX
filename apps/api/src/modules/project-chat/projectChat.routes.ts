@@ -50,6 +50,7 @@ import {
     scheduleMemoryConsolidation,
 } from "../../lib/memory/schedule";
 import { sendInternalError } from "../../lib/httpError";
+import { monitorProjectChatAccess } from "./projectChat.turnAccess";
 import {
     insertAssistantMessage,
     prepareProjectChatStream,
@@ -149,6 +150,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         memoryTurn,
         docIndex,
         docStore,
+        selectedSourceIds,
         apiMessages,
         workflowStore,
         legalResearchUs,
@@ -193,13 +195,20 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
             });
         }
         const stream = attachAssistantTurnSse(res, run);
-        const write = stream.write;
+        const access = monitorProjectChatAccess({ db, projectId, chatId, userId, userEmail, allowDocumentMutation });
+        const signal = AbortSignal.any([stream.signal, access.signal]);
+        const write: typeof stream.write = (frame, options) => !access.signal.aborted && stream.write(frame, options);
+        const finishRevokedTurn = () => {
+            stream.write(`data: ${JSON.stringify({ type: "error", message: "Your access to this matter or conversation changed. The response was stopped.", safe_to_display: true })}\n\n`);
+            stream.write("data: [DONE]\n\n");
+        };
 
         let titlePromise: Promise<void> = Promise.resolve();
         // A holder, not a `let`: it is assigned inside the title promise's
         // catch, which TypeScript's flow analysis cannot see.
         const titleOutcome: { failure: { error: unknown } | null } = { failure: null };
         try {
+            await access.check();
             write(
                 `data: ${JSON.stringify({
                     type: "chat_id",
@@ -227,20 +236,21 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 : "";
             titlePromise = shouldGenerateTitle
                 ? generateAssistantChatTitle({
-                      abortSignal: stream.signal,
+                      abortSignal: signal,
                       model: titleModelForChat(selectedModel, titleModel),
                       message: titleMessage,
                       apiKeys,
                   })
                       .then(async (title) => {
-                          if (stream.signal.aborted) return;
+                          if (signal.aborted) return;
+                          await access.check();
                           const saved = await updateChatTitle(db, {
                               chatId,
                               title,
                           });
                           if (!saved.ok) throw saved.error;
                           chatTitle = title;
-                          if (!stream.signal.aborted) {
+                          if (!signal.aborted) {
                               write(
                                   `data: ${JSON.stringify({ type: "chat_title", chatId, title })}\n\n`,
                               );
@@ -249,15 +259,18 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                       .catch((error) => {
                           // Decided once the reply has settled: see the
                           // logChatTitleFailure calls below.
-                          if (!stream.signal.aborted) titleOutcome.failure = { error };
+                          if (!signal.aborted) titleOutcome.failure = { error };
                       })
                 : Promise.resolve();
 
             const { events, citations } = await runLLMStream({
                 onActivity: run?.touch,
+                checkAccess: access.check,
                 apiMessages,
                 docStore,
                 docIndex,
+                selectedSourceIds,
+                selectedSourceQuestion: !lastUser?.workflow && !lastUser?.playbook ? lastUser?.content : null,
                 userId,
                 userEmail,
                 db,
@@ -276,7 +289,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 reasoning: selectedReasoningLevel,
                 apiKeys,
                 orgId,
-                signal: stream.signal,
+                signal,
                 projectId,
                 conversationId: chatId,
                 includeMemory: true,
@@ -287,6 +300,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 emitDone: false,
             });
 
+            await access.check();
             const persistedEvents = stripTransientAssistantEvents(events);
             if (askInputsResponse) {
                 const appended = await appendAssistantEventsToMessage(
@@ -329,7 +343,8 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
             }
             await subagentRuns.flush();
 
-            await abortable(titlePromise, stream.signal).catch(() => {});
+            await abortable(titlePromise, signal).catch(() => {});
+            await access.check();
             if (titleOutcome.failure) {
                 logChatTitleFailure(
                     "[project-chat/stream] failed to generate chat title",
@@ -395,7 +410,8 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         } catch (err) {
             // The title ran in parallel with the reply; only now is it known
             // whether its failure is the reply's failure seen twice.
-            await abortable(titlePromise, stream.signal).catch(() => {});
+            await abortable(titlePromise, signal).catch(() => {});
+            if (access.signal.aborted || !(await access.check().then(() => true, () => false))) return finishRevokedTurn();
             if (titleOutcome.failure) {
                 logChatTitleFailure(
                     "[project-chat/stream] failed to generate chat title",
@@ -508,6 +524,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 /* ignore */
             }
         } finally {
+            access.finish();
             stream.finish();
         }
     } finally {

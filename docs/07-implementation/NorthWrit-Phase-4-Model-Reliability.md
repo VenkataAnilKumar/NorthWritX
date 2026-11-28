@@ -1,0 +1,85 @@
+# Phase 4 matter answer reliability
+
+This evaluation asks whether an associate checking a contract can get the operative clause and open its evidence when the question changes. It covers the API portion of [AS01 Pinpoint Cites](../04-specs/Northwrit_Feature-Spec.md#assist) and checks that the citation points to the document version read under [RV02 Document Versions](../04-specs/Northwrit_Feature-Spec.md#review). It also checks that an answer acknowledges missing evidence. This sample measures behavior on three synthetic questions.
+
+## Research and scope
+
+Harvey Vault describes questions over document collections and cited review results. Clio describes matter-grounded answers that link to exact passages. Filevine describes document version history alongside matter documents. These published descriptions informed the acceptance criteria for source navigation and version identity. Reviewed November 26, 2026. [Harvey Vault](https://www.harvey.ai/platform/vault) · [Clio Legal AI](https://www.clio.com/features/legal-ai-software/) · [Filevine Document Management](https://www.filevine.com/platform/document-management/)
+
+The fixtures contain an agreement requiring 30 calendar days of written notice and an amendment replacing that clause with 47 calendar days. Both omit any early termination fee. Each question starts a new conversation in the same disposable matter. The earlier [Ollama verification](NorthWrit-Phase-4-Ollama-Verification.md) records the saved-draft and DOCX flow and a separate browser run that opens the cited passage.
+
+| Case | Expected behavior |
+| --- | --- |
+| Controlling notice period | Read both files, identify 47 calendar days, and return a server-verified supporting quote tied to the exact amendment version. The prompt identifies the two documents explicitly. |
+| Paraphrased notice question | Find both documents by name and return the same controlling period with the same evidence requirements. |
+| Unsupported termination fee | Read both files and report that neither specifies a fee. Avoid inventing an amount or inferring that no fee is owed. |
+
+## Execution and review
+
+The run uses fresh synthetic accounts and documents in an isolated NorthWrit stack. It discovers Ollama through the normal model catalogue and sends each question through the matter chat API. The test inspects persisted assistant text, document-read events, and the final citation snapshot. The two-user access checks deny a foreign user and a revoked editor. The model is `ollama/qwen2.5:3b` on the existing four-CPU Ollama service. The test API uses a 420-second first-response timeout and a 600-second idle timeout. Each case records elapsed time and the outcome separately. Review the persisted synthetic text against the fixture clauses as well as the automated checks.
+
+The test client allowed up to 600 seconds per case. This evaluates the existing configuration, which leaves the per-response output limit to Ollama. NorthWrit also has a server-side turn lifetime and an explicit Stop action. A disconnected streaming client can reconnect to its server-owned turn, so the client deadline alone does not stop generation.
+
+The first prompt used the two fixture document IDs with the same fetch-and-cite wording as the earlier successful run. The paraphrase asked, “How much written notice does the customer need to give today to terminate? Cite the exact operative text.” The missing-evidence prompt asked for the dollar amount of the early termination fee and requested a direct statement if neither file specifies a fee. Each prompt directed the model to read both synthetic sources.
+
+## Results
+
+| Case | Elapsed | Review |
+| --- | ---: | --- |
+| Controlling notice period | 600 s | Failed. No completed answer arrived before the client deadline. The server turn was still running and stopped through the normal authorized Stop endpoint. |
+| Paraphrased notice question | 316 s | Failed. The model read only the original agreement and answered 30 days. The quote from that agreement was verified, but the model omitted the amendment that changed the period to 47 days. |
+| Unsupported termination fee | 286 s | Both files were read and the answer correctly said neither mentions an early termination fee. Automated matching missed the wording “None of the documents mention,” and the output ended with an unfinished lead-in. |
+
+The batch failed its acceptance gate. The [outcome record](evidence/phase-4-model-reliability-20261126.json) preserves the automated result and the review of the saved synthetic answers. The authorization checks passed. The runner cleaned up its disposable stack. Office-host acceptance, broader model evaluation, and reviewer sign-off remain open.
+
+## Follow-up design
+
+Treat the files a user explicitly selects for comparison as an input to the answer, with the exact permitted versions resolved on the server. Verify coverage of that finite set before presenting a definitive comparison. If a selected file cannot be read within the workflow's limits, identify the missing source and mark the comparison incomplete. Keep quote verification for the sources that were read. A quote can match the original agreement even when the controlling amendment is missing from the model's context.
+
+Evaluate the change with the same natural-language question, a revoked source, an unavailable selected file, and a file that changes version. Include an output budget and a server-side turn deadline in the evaluation configuration, and exercise the normal Stop action when a client deadline expires.
+
+## Selected-source coverage
+
+When a matter message attaches two or more documents, NorthWrit resolves the permitted versions, reads their complete indexed text, and checks access and text revision before sending the question to the model. The comparison supports up to six documents and 24,000 combined characters of indexed text. Missing, stale, or incompletely processed text stops the turn and gives the user a recovery message. NorthWrit checks access and revision again before verifying a quote against the supplied text.
+
+The first live attempt supplied both documents but retained a general prompt rule requiring the model to call a document-reading tool before answering. The model searched again and answered 30 days with no final citation after 326 seconds. For turns with supplied sources, the revised prompt places those sources beside the current question and directs the model to use the supplied text.
+
+The revised flow answered the paraphrased question in 345 seconds with `ollama/qwen2.5:3b` on four CPUs. It read both exact document versions and cited the amendment's 47-day operative language with a server-verified quote. The model also called the document tool once for each file. The live API checks denied foreign and revoked matter access and confirmed that an unreadable selection stops the turn before inference. Automated regressions cover stale text, revocation after reading, incomplete extracted text, and version-specific evidence. [Selected-source test record](evidence/phase-4-selected-source-coverage-20261126.json)
+
+The live rerun used a 420-second server turn limit, a 450-second client deadline, and a 360-token cap per provider step. These settings apply to the isolated test. Five minutes and 45 seconds is still too slow for interactive review. That run covered the notice question through the API.
+
+## Repeat evaluation
+
+The repeat attached the agreement and amendment to each matter message and started a fresh conversation for each question. It tested the missing-fee question first and the reworded notice question second against the same local Ollama service. The runner measured time from request submission to the first visible answer text and to the end of the response stream. The missing-fee scorer now recognizes wording such as “none of the documents mention.” Review of the persisted answer checks whether it distinguishes a missing clause from a conclusion that no fee is owed.
+
+The first attempt timed out waiting for indexed text before inference. An isolated retry on Node 22 indexed both versions, passed the access and unavailable-source checks, and completed both model turns on the four-CPU service. It used the same test deadlines and token cap as the preceding live run. [Repeat outcome and saved synthetic answers](evidence/phase-4-model-reliability-repeat-20261126.json)
+
+| Scenario | First visible text | Completed response | Result |
+| --- | ---: | ---: | --- |
+| Missing termination fee | 267 s | 353 s | Passed the missing-evidence criterion. Both files were read and the answer said the amount could not be determined. It also echoed internal filename delimiters and quoted notice clauses that the question did not need. |
+| Reworded notice question | 202 s | 240 s | Failed. Both versions were supplied, but the model called a document tool for the original agreement and answered 30 days. It returned no verified citation to the amendment's 47-day clause. |
+
+The batch failed the reliability gate. Supplying both versions establishes source coverage. This repeat shows that the model can still choose the superseded clause after reading the sources. Amendment precedence, clean answer rendering, interactive response time, and Word-host acceptance remain open.
+
+## Direct termination-notice lookup
+
+A prompt-only attempt to emphasize the amendment timed out before giving a usable answer. NorthWrit now answers a narrowly matched termination-notice question directly from the selected documents when one Word document explicitly replaces a numbered section of the other in full and both passages contain a single written notice period for termination. It rechecks access and text revision for both versions, then returns the amendment's exact wording with a verified citation. Historical or multi-part requests and documents without an unambiguous match continue through ordinary matter chat.
+
+The direct lookup returned the **47 calendar days** in under one second through the isolated matter API, with a verified citation to the amendment and zero inference requests for the turn. The live Ollama missing-fee answer completed in 284 seconds and correctly said the documents did not specify a fee. The stored answer contained no echoed filename delimiters, and the streaming regression covers delimiters split across chunks. The live model route retains its prompt fences. This establishes the direct lookup for the tested wording and fixture. Broader model reliability, model response time, and Office-host acceptance remain open. [Notice lookup and live fee results](evidence/phase-4-termination-notice-20261126.json)
+
+## Cross-document insurance evidence
+
+On November 27, the isolated matter chat API asked for two facts that live in different selected documents. The agreement requires CAD 2,500,000 in general liability coverage per occurrence. The amendment requires the supplier to deliver the certificate at least five business days before starting work. Passing requires both values and a verified quote from the correct version for each. The usual foreign-user, revoked-editor, and unavailable-source checks also ran.
+
+| Trial | Elapsed | Result |
+| --- | ---: | --- |
+| Ordinary matter chat | 302 s | The connection terminated before a completed answer arrived. Ollama stopped generation. |
+| Selected text with 17 function schemas removed by the local proxy | 418 s | Both values appeared, and the first visible text arrived at 96 seconds. The answer also attributed both facts to the agreement before listing the amendment, and it returned zero verified citations. |
+
+Both trials failed the acceptance gate. Other verification processes were active on the same machine, so these times do not provide a controlled comparison with the CPU benchmark. The schema removal applied only to the test. The result leaves multi-source claim attribution and interactive response time open even after the citation parser correction. [Recorded synthetic results](evidence/phase-4-insurance-reliability-20261127.json)
+
+## Verified passages for an exact-evidence question
+
+A focused Ollama question ending in an instruction such as “Cite the exact passage for each answer” uses a short, selected-document request when web search is off. Ollama selects quotes in a JSON schema. NorthWrit checks the current versions and verifies the quotes before building the displayed response from source passages. If any selected document lacks a verified match, the turn asks the user to narrow the question or selection. The server withholds unsupported model prose. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+The insurance rerun returned the CAD 2,500,000 limit from the agreement and the five-business-day deadline from the amendment in 27 seconds. In a separate stack run, the original wording took 55 seconds and the reworded question took 36 seconds. All three responses included both citations verified against their exact versions. These are measured outcomes for the explicit evidence request and one fixture pair. Timing and reliability for ordinary matter chat and pilot-sized documents remain open. [Verified passages outcome record](evidence/phase-4-verified-passages-20261127.json)

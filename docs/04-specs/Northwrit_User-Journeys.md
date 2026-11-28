@@ -68,6 +68,8 @@
 
 ## Journey 2: Contract Counsel Playbook Review (P1)
 
+The proposed agent-assisted version lets Marc open the same review from Assistant, the matter or Workflows. He confirms the agreement, amendments and playbook, inspects each finding against its source, and approves the final report revision for export. If the pilot includes external filing, he also approves the destination. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 **Persona:** Marc (General Counsel)  
 **Goal:** Review an incoming supplier Master Services Agreement against the corporate risk playbook.
 

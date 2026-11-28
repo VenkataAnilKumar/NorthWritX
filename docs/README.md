@@ -1,6 +1,6 @@
 # NorthWrit documentation
 
-NorthWrit is a legal AI workspace being developed for Canadian law firms and in-house teams. The application baseline, repository migration and npm workspace are merged. Phase 4 has not started; the planned Canadian research, CiteCheck, Shield and approval workflows remain future delivery work.
+NorthWrit is a legal AI workspace being developed for Canadian law firms and in-house teams. The application baseline, repository migration and npm workspace are merged. The core Phase 4 matter workflow is in acceptance. The planned Canadian research, CiteCheck, Shield and approval workflows remain future delivery work.
 
 ## Start here
 
@@ -13,11 +13,11 @@ NorthWrit is a legal AI workspace being developed for Canadian law firms and in-
 | Find code/document ownership | [Ownership map](06-technical/NorthWrit-Repository-Ownership.md), [ADRs](#architecture-decisions) |
 | Assess checks and limits | [CI inventory](07-implementation/NorthWrit-CI-Inventory.md), [configuration verification](07-implementation/NorthWrit-Configuration-Verification.md) |
 | Compare existing capabilities with requirements | [105-feature capability matrix](04-specs/NorthWrit-Capability-Matrix.md), [documentation coverage](07-implementation/NorthWrit-Documentation-Coverage.md) |
-| Review intended legal workflows | [Product overview](02-product/Northwrit_Product-Overview.md), [workflow contracts](04-specs/Northwrit_Workflow-Contracts.md) |
+| Review intended legal workflows | [Proposed agent and workflow design](05-design/NorthWrit-Agent-Workflows.md), [Product overview](02-product/Northwrit_Product-Overview.md), [workflow contracts](04-specs/Northwrit_Workflow-Contracts.md) |
 
 The [isolated model-free source journey](07-implementation/NorthWrit-Phase-4-Source-Journey-Verification.md) records real Auth/API/worker/storage/database verification and its remaining acceptance limits.
 
-The [4D draft contract](07-implementation/NorthWrit-Phase-4D-Draft-Contract.md) and [backend verification](07-implementation/NorthWrit-Phase-4D-Backend-Verification.md) cover saved revisions, source integrity and draft DOCX export; editor/compare UI remains pending.
+The [4D draft contract](07-implementation/NorthWrit-Phase-4D-Draft-Contract.md) and [backend verification](07-implementation/NorthWrit-Phase-4D-Backend-Verification.md) cover saved revisions, source integrity and draft DOCX export. The [Phase 4E acceptance record](07-implementation/NorthWrit-Phase-4E-Acceptance-Verification.md) covers subsequent editor and revision comparison checks.
 
 ## How to read these documents
 

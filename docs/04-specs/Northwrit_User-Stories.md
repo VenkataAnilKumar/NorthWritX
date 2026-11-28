@@ -220,6 +220,8 @@
 
 ## Module AG: Agents & Automate (AG01–AG14)
 
+**Pilot acceptance example.** Given an agreement with 30 days’ notice, an amendment replacing it with 47 days, and a playbook ceiling of 45 days, the lawyer receives a cited two-day deviation. An absent schedule is flagged as missing evidence. A clause outside the playbook is referred for lawyer judgment. The lawyer can reopen the same run from the matter and inspect the sources. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
+
 ### US-AG01: Bounded Research-to-Memo Workflow, Run Trail & Checkpoints (AG01, AG02, AG03, P0)
 **As a** lawyer running multi-step research and drafting,  
 **I want** a bounded workflow with persisted steps, cancellation, and resume (AG01), a full Run Trail (AG02), and lawyer Checkpoints before key steps or external writes (AG03),  

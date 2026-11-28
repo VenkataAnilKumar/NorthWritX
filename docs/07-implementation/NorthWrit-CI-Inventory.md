@@ -10,6 +10,8 @@ Only workflows in the root `.github/workflows/` directory execute in this reposi
 | API | Frozen install, backend tests, production/test/contract type checks, build | Root lockfile; selected API workspace |
 | Web | Frozen install, tests, lint, type check, production build | Root lockfile; selected web workspace |
 | Word | Frozen install, HTTP host tests, type checks and production build | Root lockfile; selected Word workspace; reserved build-only web/add-in URLs |
+| Matter acceptance (fresh and upgrade) | Disposable real Auth/API/database/worker and connected Chromium checks for matter access, source versions, draft history, comparison, recovery, DOCX export, and revocation | Root lockfile, Docker, Chromium, LibreOffice, and the pinned upgrade baseline `7fb51fe` |
+| Packaged Apple Silicon acceptance | Bundled database upgrade, unsigned packaging, first launch, extraction, and workspace persistence across relaunch | Manual workflow run on Apple Silicon with Go, locked workspace dependencies, pinned native services, and a synthetic workflow catalog |
 
 The application jobs run root npm aliases, preserving their exit status. Telemetry is disabled for verification. Change filters include root command/configuration files, repository tooling, documentation and application paths so a renamed entry point cannot silently bypass validation. None of these jobs deploys, publishes images or starts the standalone cloud baseline.
 
@@ -26,16 +28,16 @@ The inactive workflow examples below were retired from the working tree under [A
 | `ci.yml` | Root NorthWrit CI covers builds and ordinary tests. Coverage thresholds and additional upstream script checks are not yet adopted as root gates. |
 | `word-addin.yml` | Root CI covers Word host tests, types and build. Browser/WebKit and Office-host validation require explicit integration. |
 | `docker-images.yml` | Adopt when image verification is required for a build-context/import change. The adapted root `container-builds.yml` now validates affected images from the expanded repository root with pushes disabled. |
-| `e2e.yml` | Adapt for Phase 4 workflow verification with isolated synthetic data and explicit model/stub outcomes. No live browser workflow is established by the root unit jobs. |
-| `stack-tests.yml` | Adapt for real database/auth/access tests when their services and scoped lifecycle are configured. Not run during this repository organization. |
-| `schema-drift.yml` | Adopt alongside schema changes to compare fresh and upgraded databases, with updated migration paths and pinned prerequisites. |
+| `e2e.yml` | The root CI workflow includes the connected Phase 4 matter journey with synthetic data and real services. Broader application and live model acceptance remains separate. |
+| `stack-tests.yml` | The selected matter checks run on a disposable stack. Wider cross-service and background-job coverage remains open. |
+| `schema-drift.yml` | The matter acceptance jobs exercise a fresh database and an upgrade from `7fb51fe`. This covers the selected journey across both schema paths. |
 | `stack-script.yml` | Adopt if lifecycle/cleanup scripts change; its fixture tests require scoped Docker resources. No cleanup sweep is invoked by root setup or test commands. |
 | `security.yml` | Review audit tooling, lockfile paths and exception policy before adding a root dependency-security gate. |
 | `codeql.yml` | Review supported languages, build mode, permissions and paths before enabling code scanning. |
 | `gitleaks.yml` | Adapt scan scope and baseline policy before enabling a root secret-scan workflow. Keep credentials out of commits meanwhile. |
 | `scorecard.yml` | Review repository identity, scheduled permissions and release settings before enabling. |
 | `mutation.yml` | Retain for optional deeper regression analysis; establish runtime/cost budgets and targets before scheduling. |
-| `desktop.yml` | Defer desktop packaging until macOS/signing/release requirements are in scope. |
+| `desktop.yml` | The manual root workflow builds and exercises an unsigned Apple Silicon app. Signing and release remain separate. |
 | `publish-images.yml` | Do not enable without NorthWrit registry identity, credential permissions, source labels and a reviewed release process. No publication is part of organization. |
 
 ## Verification policy
@@ -44,10 +46,10 @@ Run the smallest checks that can catch the change, as required by [application i
 
 Browser/database acceptance tests must state their environment, synthetic fixtures and authorization outcomes. Root CI does not replace the Phase 4 two-user/two-matter checks. Record known inherited failures separately from failures introduced by a change.
 
-The [isolated source-journey runner](NorthWrit-Phase-4-Source-Journey-Verification.md) now supplies a manual, fresh-stack model-free integration check. Its optional `--work-products` and `--schema-baseline <ref>` modes now cover the [4D saved-draft backend](NorthWrit-Phase-4D-Backend-Verification.md) on fresh and pinned-upgrade schemas. It is not an adopted required GitHub job or a substitute for the remaining browser, full upgrade and security acceptance gates.
+The [isolated source-journey runner](NorthWrit-Phase-4-Source-Journey-Verification.md) supplies the manual fresh-stack check and the matter acceptance CI jobs. Its `--work-products` and `--schema-baseline <ref>` modes cover the [4D saved-draft backend](NorthWrit-Phase-4D-Backend-Verification.md) on fresh and pinned-upgrade schemas.
 
 ## Root workspace installation
 
 Application jobs cache `package-lock.json` and run targeted frozen installs from the root. Container contexts include root manifests, `.npmrc` and every workspace manifest before selecting an application with `npm ci --workspace <path> --include-workspace-root=false`. Root override policy applies consistently. Check names remain unchanged. Audit tooling selects the requested workspace dependency closure from the root lock; root dependency paths cannot inherit a child-path exception.
 
-The opt-in `--acceptance` mode adds the [4E connected-browser and queued-revocation package](NorthWrit-Phase-4E-Acceptance-Verification.md), with an isolated real backend and a private `isolated-matter` Playwright fixture. This is manual evidence; no required GitHub job or branch-protection setting was changed.
+The acceptance jobs run `--acceptance` with the private `isolated-matter` Playwright fixture. The workflow defines both jobs for pull requests, pushes to `main`, and manual runs. GitHub execution and branch-protection status must be verified after the workflow is pushed. [4E connected-browser and queued-revocation package](NorthWrit-Phase-4E-Acceptance-Verification.md)

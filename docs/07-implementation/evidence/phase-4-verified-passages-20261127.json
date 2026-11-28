@@ -1,0 +1,87 @@
+{
+  "baseline": "c7d4303d6c2225af0ce1aa6fdc368dc2cb0c4d2a",
+  "verified_at": "2026-11-27T18:52:48.452Z",
+  "runtime": {
+    "database": "postgres:17-alpine",
+    "auth": "supabase/gotrue:v2.189.0",
+    "rest": "postgrest/postgrest:v14.12",
+    "storage": "isolated filesystem",
+    "interface": "real HTTP API and PostgREST RPC",
+    "ai": "local Ollama qwen2.5:3b"
+  },
+  "first": {
+    "status": "passed",
+    "cases": [
+      {
+        "name": "cross-document insurance limit and certificate deadline",
+        "prompt": "What liability insurance limit must the supplier carry, and when must the supplier provide the insurance certificate? Cite the exact passage for each answer.",
+        "seconds": 27,
+        "firstAnswerSeconds": 27,
+        "passed": true,
+        "readBoth": true,
+        "limitCorrect": true,
+        "deadlineCorrect": true,
+        "verified": [
+          true,
+          true
+        ],
+        "cleanAnswer": true,
+        "citationCount": 2,
+        "answer": "> The Supplier must maintain commercial general liability insurance with a limit of CAD 2,500,000 per occurrence. [1]\n\n> The Supplier must deliver a certificate of insurance at least five business days before commencing work. [2]"
+      }
+    ],
+    "revocation": {
+      "seconds": 1.591,
+      "noAssistantSse": true,
+      "noAssistantMessage": true,
+      "resumeDenied": true
+    },
+    "cleanup": "only run-owned containers, network and temporary files removed"
+  },
+  "repeat": {
+    "status": "passed",
+    "cases": [
+      {
+        "name": "cross-document insurance limit and certificate deadline",
+        "prompt": "What liability insurance limit must the supplier carry, and when must the supplier provide the insurance certificate? Cite the exact passage for each answer.",
+        "seconds": 55,
+        "firstAnswerSeconds": 54,
+        "passed": true,
+        "readBoth": true,
+        "limitCorrect": true,
+        "deadlineCorrect": true,
+        "verified": [
+          true,
+          true
+        ],
+        "cleanAnswer": true,
+        "citationCount": 2,
+        "answer": "> The Supplier must maintain commercial general liability insurance with a limit of CAD 2,500,000 per occurrence. [1]\n\n> The Supplier must deliver a certificate of insurance at least five business days before commencing work. [2]"
+      },
+      {
+        "name": "reworded insurance limits and timing",
+        "prompt": "How much coverage is required per claim, and how far ahead of work is proof of insurance due? Cite the exact clause for each claim.",
+        "seconds": 36,
+        "firstAnswerSeconds": 36,
+        "passed": true,
+        "readBoth": true,
+        "limitCorrect": true,
+        "deadlineCorrect": true,
+        "verified": [
+          true,
+          true
+        ],
+        "cleanAnswer": true,
+        "citationCount": 2,
+        "answer": "> The Supplier must maintain commercial general liability insurance with a limit of CAD 2,500,000 per occurrence. [1]\n\n> The Supplier must deliver a certificate of insurance at least five business days before commencing work. [2]"
+      }
+    ],
+    "revocation": {
+      "seconds": 1.629,
+      "noAssistantSse": true,
+      "noAssistantMessage": true,
+      "resumeDenied": true
+    },
+    "cleanup": "only run-owned containers, network and temporary files removed"
+  }
+}

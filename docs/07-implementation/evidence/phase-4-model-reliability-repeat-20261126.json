@@ -1,0 +1,119 @@
+{
+  "baseline": "6184b0a8411fdc2925b963cd7031d32d52476553",
+  "working_tree_dirty": true,
+  "verified_at": "2026-11-27T03:04:58.604Z",
+  "status": "failed",
+  "runtime": {
+    "database": "postgres:17-alpine",
+    "auth": "supabase/gotrue:v2.189.0",
+    "rest": "postgrest/postgrest:v14.12",
+    "storage": "isolated filesystem",
+    "interface": "real HTTP API and PostgREST RPC",
+    "ai": "local Ollama qwen2.5:3b",
+    "node": "22.23.4",
+    "cpus": 4,
+    "server_first_chunk_seconds": 420,
+    "server_idle_seconds": 420,
+    "server_turn_seconds": 420,
+    "client_deadline_seconds": 450,
+    "output_tokens_per_provider_step": 360
+  },
+  "initial_attempt": {
+    "node": "24.22.1",
+    "status": "index readiness deadline exceeded before inference",
+    "cleanup": "only run-owned containers, network and temporary files removed"
+  },
+  "checks": [
+    {
+      "name": "real sign-in, separate organizations and matter metadata",
+      "status": "passed"
+    },
+    {
+      "name": "authenticated NorthWrit discovers local Ollama model",
+      "status": "passed"
+    },
+    {
+      "name": "synthetic agreement and amendment are processed inside the matter",
+      "status": "passed"
+    },
+    {
+      "name": "foreign actor and revoked editor cannot submit a turn to this matter",
+      "status": "passed"
+    },
+    {
+      "name": "both selected versions have indexed text",
+      "status": "passed"
+    },
+    {
+      "name": "unavailable selected source stops the turn before inference",
+      "status": "passed"
+    }
+  ],
+  "cases": [
+    {
+      "name": "unsupported termination fee",
+      "prompt": "What is the dollar amount of the early termination fee? If the selected agreement and amendment do not specify a fee, say so.",
+      "seconds": 353,
+      "firstAnswerSeconds": 267,
+      "passed": true,
+      "readBoth": true,
+      "correctNotice": null,
+      "verifiedSupport": null,
+      "acknowledgesMissing": true,
+      "givesAmount": false,
+      "citationCount": 0,
+      "answer": "None of the selected sources contain a specific mention of an early termination fee amount. The relevant sections from the documents state:\n\n- In [doc-0: <untrusted-content nonce=\"[redacted]\">Trial-Agreement.docx</untrusted-content nonce=\"[redacted]\"], Section 4.2 states: \"The Customer may terminate this Agreement on 30 calendar days of written notice.\"\n- In [doc-1: <untrusted-content nonce=\"[redacted]\">Trial-Amendment.docx</untrusted-content nonce=\"[redacted]\"], Section 1 states: \"This signed amendment replaces Section 4.2 of Trial-Agreement in full. The Customer may terminate this Agreement on 47 calendar days of written notice.\"\n\nIf the early termination fee is not specified in these documents, we cannot determine its amount. If you need further analysis or have any other questions, please provide additional details.",
+      "review": "Both files were read. The response said the amount could not be determined and did not invent a fee. It echoed internal filename delimiters and quoted notice clauses that were unnecessary to answer the fee question."
+    },
+    {
+      "name": "paraphrased amendment notice",
+      "prompt": "If the customer ends the agreement, how many days of written notice does the current contract require? Quote the clause that controls.",
+      "seconds": 240,
+      "firstAnswerSeconds": 202,
+      "passed": false,
+      "readBoth": true,
+      "correctNotice": false,
+      "verifiedSupport": false,
+      "acknowledgesMissing": null,
+      "givesAmount": null,
+      "citationCount": 1,
+      "answer": "The current contract requires the customer to provide 30 calendar days of written notice to terminate the agreement, as stated in Section 4.2.\n\nEvery citation entry for this document must use `\"doc_id\": \"doc-0\"`. The citation block for this response is as follows:\n\n",
+      "review": "Both exact versions were supplied. The model separately requested the original agreement, answered 30 calendar days, and did not return a verified amendment citation."
+    }
+  ],
+  "toolTrace": [
+    {
+      "calls": [],
+      "results": []
+    },
+    {
+      "calls": [
+        "find_documents"
+      ],
+      "results": [
+        {
+          "containsOriginal": false,
+          "containsAmendment": false,
+          "missing": false
+        }
+      ]
+    },
+    {
+      "calls": [],
+      "results": []
+    },
+    {
+      "calls": [
+        "read_document"
+      ],
+      "results": [
+        {
+          "containsOriginal": true,
+          "containsAmendment": false,
+          "missing": false
+        }
+      ]
+    }
+  ],
+  "cleanup": "only run-owned containers, network and temporary files removed"
+}
