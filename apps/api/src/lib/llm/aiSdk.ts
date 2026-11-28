@@ -1,5 +1,5 @@
 import { normalizeReasoningLevelForModel } from "./models";
-import type { LanguageModel, ToolSet } from "ai" with {
+import type { JSONSchema7, LanguageModel, ToolSet } from "ai" with {
   "resolution-mode": "import",
 };
 import type * as AiSdk from "ai" with { "resolution-mode": "import" };
@@ -566,7 +566,7 @@ export async function streamAiSdk(
         ? { providerOptions }
         : {}),
       tools,
-      ...(params.responseSchema ? { output: sdk.Output.object({ schema: sdk.jsonSchema(params.responseSchema) }) } : {}),
+      ...(params.responseSchema ? { output: sdk.Output.object({ schema: sdk.jsonSchema(params.responseSchema as JSONSchema7) }) } : {}),
       maxOutputTokens: maxOutputTokensFor(
         config.provider,
         config.defaultMaxOutputTokens?.(params.reasoning),

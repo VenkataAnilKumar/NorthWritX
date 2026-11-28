@@ -3,7 +3,6 @@
 // provider translates internally.
 
 import type { WebSource } from "@northwrit/contracts";
-import type { JSONSchema7 } from "ai" with { "resolution-mode": "import" };
 
 export type Provider =
     | "claude"
@@ -148,7 +147,7 @@ export type StreamChatParams = {
     systemPrompt: string;
     messages: LlmMessage[];
     tools?: OpenAIToolSchema[];
-    responseSchema?: JSONSchema7;
+    responseSchema?: Record<string, unknown>;
     maxIterations?: number;
     callbacks?: StreamCallbacks;
     runTools?: (calls: NormalizedToolCall[]) => Promise<NormalizedToolResult[]>;
