@@ -2,6 +2,17 @@
 
 Verification ran on November 27, 2026 against `ca36888`. The scope is the selected matter citation and draft export workflow in the Electron shell, plus Word task-pane regression checks.
 
+## Windows browser acceptance
+
+Run the connected matter workflow from a supported browser on Windows against a reachable test instance with disposable data. Record the Windows build, browser and version, candidate commit, and test instance. Use separate browser profiles for a matter owner and a second synthetic account.
+
+1. As owner, upload a synthetic agreement and amendment. Wait for processing, select the amendment’s exact version, and open its supporting passage.
+2. Save a draft with that source, revise it, compare revisions, and export the selected revision. Open the DOCX and check its text and source reference against the selected revision.
+3. Edit the draft and wait for **Recovery saved**. Navigate Back and Forward, recover the copy if prompted, and compare the text. Repeat after a fresh sign-in to confirm persistence.
+4. Give the second account viewer access. Confirm it can read and export, while a save fails. Revoke its access and confirm both the draft and previously issued source link are denied. Confirm the owner can still retrieve the source.
+
+Capture pass or fail for each step and preserve synthetic evidence. The connected Linux Chromium run passed 21 acceptance checks on fresh and upgraded databases. On December 1, 35 focused web tests passed for the matter workspace, drafts and recovery. Web and browser-suite type checks passed. On December 1, Microsoft Edge 158.0.4370.45 on Linux passed all 21 checks against a fresh disposable stack on candidate `d019353`, including the connected browser workflow. The run cleaned up its disposable services. Windows-host evidence is pending. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md)
+
 ## Word task pane
 
 The add-in application and end-to-end test type checks passed. Three server tests verified task-pane serving, authenticated API proxying, and backend-origin validation. Seven Chromium tests passed with the Office.js shim and intercepted API responses. They cover citation chips, selecting exact text, declining to select a missing quote, case-insensitive matching, document structure, and applying a tracked edit to a heading.
