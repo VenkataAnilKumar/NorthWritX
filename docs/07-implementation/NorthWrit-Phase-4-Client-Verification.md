@@ -6,7 +6,7 @@ Verification ran on November 27, 2026 against `ca36888`. The scope is the select
 
 The add-in application and end-to-end test type checks passed. Three server tests verified task-pane serving, authenticated API proxying, and backend-origin validation. Seven Chromium tests passed with the Office.js shim and intercepted API responses. They cover citation chips, selecting exact text, declining to select a missing quote, case-insensitive matching, document structure, and applying a tracked edit to a heading.
 
-Real Word-host acceptance remains open. The available environment is Linux and had no authenticated Microsoft Word for the web test session. The real-host run needs a supported Word installation or an authenticated Word for the web session that permits sideloading the manifest.
+The current pilot targets Windows and web. The connected browser checks in Linux provide baseline evidence. Run the matter workflow on a supported Windows browser for Windows acceptance. If Word is selected, run the citation and editing workflow in Word on Windows or an authenticated Word for the web session that permits sideloading. This Linux environment has no such authenticated session.
 
 ## Desktop checks
 
@@ -21,4 +21,4 @@ The Linux Electron development shell passed the connected citation-to-DOCX journ
 3. A fresh Electron window signed in through the UI, opened the persisted answer and its citation, and fetched the expected amendment version. The draft editor displayed the saved answer.
 4. The **Export revision 1 DOCX** action reached the authenticated export endpoint. Electron's native download handler reported completion and saved the file to the isolated download directory. Inspection of `word/document.xml` in the saved file confirmed the 47-day notice period and the amendment version identifier.
 
-The run used the direct document lookup for the notice answer. It exercised this citation, source navigation, and export flow in the Linux development shell. Signed packaging with the release catalog and real Word-host acceptance remain open. Cleanup removed the run-owned stack and fixtures.
+The run used the direct document lookup for the notice answer. It exercised this citation, source navigation, and export flow in the Linux development shell. macOS signing, packaging and release catalog access are deferred from the Windows and web pilot. Cleanup removed the run-owned stack and fixtures.

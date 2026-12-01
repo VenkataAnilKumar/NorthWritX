@@ -85,12 +85,13 @@ The Chromium diagnostics traced the Back/Forward failure to HTTP 429. The checkp
 
 ## Phase 4 closeout checklist
 
+Current client scope is Windows and web. The Apple Silicon smoke test remains recorded as historical evidence. macOS signing, packaging and release catalog access are deferred.
+
 | Remaining gate | Closure evidence |
 | --- | --- |
 | Live AI quality and speed | Repeat the selected legal tasks on pilot-sized documents. Verify answer and citation accuracy against exact source versions and measure the intended provider against agreed response-time targets. The direct notice lookup and focused two-document exact-evidence request passed on synthetic examples. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) · [CPU benchmark](NorthWrit-Phase-4-CPU-Performance.md) |
 | Authorization | Main CI passed connected fresh and upgraded database runs, including queued upload revocation. The local runner also covers active-turn cancellation, queued matter memory revocation before inference and denial of an in-flight memory write after revocation. On December 1, 82 focused API tests passed across five files covering active turns, citation handling, memory, source downloads and job handlers. Exercise additional cross-service operations selected for the pilot, including client sharing and ethical walls if selected. |
-| Microsoft Word | Run the citation and editing workflow inside a real Word host with the add-in sideloaded. The simulated Office checks passed. [Client verification](NorthWrit-Phase-4-Client-Verification.md) |
-| Mac release | Verify a signed Mac build with the approved release workflow catalog. The unsigned Apple Silicon smoke test passed with a synthetic catalog. On December 1, the configured catalog still returned HTTP 404 to this session. [Client verification](NorthWrit-Phase-4-Client-Verification.md) |
+| Windows and web clients | Run the connected matter workflow on a supported Windows browser. The isolated Chromium run passed on Linux. If Word is selected, run citation and editing with the add-in sideloaded in Word on Windows or Word for the web. The simulated Office checks passed. [Client verification](NorthWrit-Phase-4-Client-Verification.md) |
 | Pilot scope and sign-off | Close Phase 2 scope and ownership decisions. Select or defer the optional fact sheet, templates and dashboard, client rooms, and ethical walls. Obtain product, legal, and security reviewer sign-off. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md) |
 | GitHub checks required on main | PR #17 merged as `aba40bb`. NorthWrit CI and the container build workflow both passed on the merged commit. On December 1, GitHub reported no active protection rules for `main`. Repository admin configuration of required checks remains open. [PR #17](https://github.com/VenkataAnilKumar/NorthWritX/pull/17) · [Main CI](https://github.com/VenkataAnilKumar/NorthWritX/actions/runs/46155600497) · [Container builds](https://github.com/VenkataAnilKumar/NorthWritX/actions/runs/46155600472) |
 
