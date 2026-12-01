@@ -109,6 +109,21 @@ Use reusable legal workflow content here; installable Firm Packs and their distr
 
 Use the contract fixture in 5C–5F. A 47-day amendment supersedes the original 30-day term and exceeds the approved 45-day ceiling by two days. Require citations to the amendment and the playbook. Score missing evidence and clauses outside the playbook separately. Editing findings or changing source versions must reopen review.
 
+### Contract Intake & Review evaluation fixture
+
+Use a synthetic supplier agreement with a 30-day notice clause, an executed amendment that expressly replaces it with 47 days, and an approved playbook with a 45-day ceiling. Include a reference to an absent insurance schedule and an audit-right clause the playbook leaves to counsel. Record expected outcomes before running the evaluation.
+
+| Case | Expected outcome |
+| --- | --- |
+| Operative notice term | Flag a two-day deviation. Cite the exact amendment passage and approved playbook version. |
+| Absent schedule | Mark the evidence missing and identify the schedule the reviewer needs. |
+| Playbook silent | Refer the audit-right clause for lawyer judgment. |
+| Report or source changes after approval | Reopen review and deny export against the superseded approval. |
+| Access changes before export | Deny a revoked editor and keep the report and sources inaccessible to an unrelated user. |
+| Approved export | Compare the exported contents and revision identity against the exact revision the lawyer approved. |
+
+Collect correctness, evidence support, denied access outcomes, and elapsed time per case. The named legal and operations reviewers set the pilot thresholds before scoring live runs. Keep the approved-export workflow as the proposed baseline. [Pilot scope](NorthWrit-Phase-2A-Pilot-Scope.md)
+
 **Owners:** research/document/domain engineering, legal evaluators and policy/security reviewers. **Exit:** source-grounded outputs, meaningful citation states, enforceable routing and durable approval pass the selected rubric. Data residency and no-training claims require deployment/provider evidence, not only code settings.
 
 ## Phase 6 — Governed Agents and integrations (planned)

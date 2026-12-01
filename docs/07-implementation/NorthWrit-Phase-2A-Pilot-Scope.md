@@ -63,9 +63,11 @@ Numeric quality, latency, cost and capacity thresholds must be set before their 
 | Participant/use-case and named reviewers | Unassigned | Confirm before final scope acceptance |
 | Seven recommended P1 inclusions | Proposed | Product/domain scope review |
 | Real-data classification, residency and processor terms | Not selected | Before real-data/provider or deployment acceptance |
-| Model/provider and legal-source access | AI verification deliberately deferred | Before model-dependent legal acceptance; model-free 2B/4A planning can proceed |
+| Model/provider and legal-source access | Synthetic local model evidence exists. Pilot provider, permitted data route, legal sources and numerical thresholds await selection. | Before model-dependent pilot acceptance. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) |
 | Supported client/installer profile | Web/Electron recommendation; native distribution unresolved | Before client/release acceptance |
 | Named owners and effort estimates | Role ownership exists; people/estimates pending | Before each implementation increment |
+
+The proposed initial participant is contract counsel reviewing a supplier agreement in a Matter. Assign a product owner to confirm the workflow and client scope, a legal reviewer to score the findings and approve the exact report revision, a security reviewer to validate source access and revocation, and an operations owner to agree on the provider, document sizes and response-time thresholds. Record a named assignee and decision for each gate at scope review.
 
 ## Requirement register
 

@@ -4,7 +4,7 @@
 // Usage: node apps/api/scripts/verify-source-journey.cjs --work-root /dev/shm
 // Add --work-products for saved draft/export checks; --schema-baseline <ref>
 // exercises the supported incremental migration path on a disposable database.
-// --acceptance adds connected Chromium and deterministic queued-revocation checks.
+// --acceptance adds connected Chromium and deterministic upload and turn revocation checks.
 // Docker, Node 22+, existing API workspace dependencies and LibreOffice required.
 // The JSON evidence contains outcomes only; credentials remain in private temp files.
 const fs = require('node:fs');
@@ -150,7 +150,48 @@ alter role supabase_auth_admin set search_path=auth;`);
         PGRST_DB_URI:`postgres://authenticator:${dbPassword}@${db}:5432/postgres`,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:jwtSecret,
     },['-p',`127.0.0.1:${restPort}:3000`]);
     await until('disposable PostgREST',async()=>{try{return (await fetch(`http://127.0.0.1:${restPort}/`)).ok;}catch{return false;}});
+    let heldTurns = 0;
+    let cancelledTurns = 0;
+    let completedFixtureTurns = 0;
+    let completeFixtureTurn = false;
+    let memoryProvider;
+    const finishFixture = (res, delta, finishReason) => {
+        const chunk = {id:'fixture-turn', object:'chat.completion.chunk', created:1, model:'revocation-fixture'};
+        res.write(`data: ${JSON.stringify({...chunk, choices:[{index:0, delta:{role:'assistant', ...delta}, finish_reason:null}]})}\n\n`);
+        res.end(`data: ${JSON.stringify({...chunk, choices:[{index:0, delta:{}, finish_reason:finishReason}]})}\n\ndata: [DONE]\n\n`);
+    };
     gateway = http.createServer((req,res)=>{
+        if (acceptance && req.method === 'POST' && req.url === '/model/v1/chat/completions') {
+            req.resume();
+            req.once('end', () => {
+                if (completeFixtureTurn) {
+                    completedFixtureTurns++;
+                    res.writeHead(200, {'Content-Type':'text/event-stream'});
+                    finishFixture(res, {content:'Synthetic agreement applies.'}, 'stop');
+                    return;
+                }
+                if (memoryProvider) {
+                    res.writeHead(200, {'Content-Type':'text/event-stream'});
+                    if (memoryProvider.started) {
+                        finishFixture(res, {content:'Synthetic memory step finished.'}, 'stop');
+                    } else {
+                        res.flushHeaders();
+                        memoryProvider.started = true;
+                        memoryProvider.release = () => finishFixture(res, {
+                            tool_calls:[{index:0,id:'fixture-memory-write',type:'function',function:{
+                                name:'write_memory_file',arguments:JSON.stringify(memoryProvider.input),
+                            }}],
+                        }, 'tool_calls');
+                    }
+                    return;
+                }
+                heldTurns++;
+                res.once('close', () => { cancelledTurns++; });
+                res.writeHead(200, {'Content-Type':'text/event-stream'});
+                res.flushHeaders();
+            });
+            return;
+        }
         const auth = req.url.startsWith('/auth/v1/'), rest = req.url.startsWith('/rest/v1/');
         if (!auth&&!rest) {res.writeHead(404).end();return;}
         const upstream=http.request({hostname:'127.0.0.1',port:auth?authPort:restPort,path:req.url.replace(auth?'/auth/v1':'/rest/v1',''),method:req.method,headers:req.headers},reply=>{res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);});
@@ -163,6 +204,13 @@ alter role supabase_auth_admin set search_path=auth;`);
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
         WORKERS_MODE:acceptance?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
+    if (acceptance) {
+        apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
+        apiEnv.MEMORY_INACTIVITY_SECONDS = '1';
+        // The disposable API sees fixture setup and both browser sessions on
+        // one loopback IP within the same window.
+        apiEnv.RATE_LIMIT_GENERAL_MAX = '1000';
+    }
     fs.mkdirSync(apiEnv.UPLOAD_PROCESSING_TEMP_DIR,{recursive:true});
     const log=fs.openSync(path.join(work,'api.log'),'a',0o600);
     api=spawn(process.execPath,['--import',path.join(repo,'apps/api/node_modules/tsx/dist/loader.mjs'),path.join(repo,'apps/api/src/index.ts')],{cwd:work,env:apiEnv,stdio:['ignore',log,log]});
@@ -337,6 +385,95 @@ alter role supabase_auth_admin set search_path=auth;`);
         });
     }
     if(acceptance) {
+        const submitEditorTurn = async (project, chatId, content = 'Summarize this matter.') => {
+            const response = await fetch(apiUrl + `/projects/${project.id}/chat`, {
+                method:'POST',
+                headers:{Authorization:`Bearer ${b.token}`, 'Content-Type':'application/json'},
+                body:JSON.stringify({chat_id:chatId, model:'ollama/revocation-fixture', messages:[{role:'user', content}]}),
+                signal:AbortSignal.any([cancellation.signal, AbortSignal.timeout(20000)]),
+            });
+            assert.equal(response.status, 200);
+            return response;
+        };
+        await check('active matter turn stops and saves no output after editor revocation', async () => {
+            const project = await call(a, '/projects', {name:'Synthetic active turn access check', memory_enabled:false});
+            await call(a, `/projects/${project.id}/access`, {email:b.email, role:'editor'});
+            const {id} = await call(a, '/chat/create', {project_id:project.id});
+            await call(a, `/chat/${id}`, {title:'Synthetic revocation fixture'}, 'PATCH');
+            const response = await submitEditorTurn(project, id);
+            await until('provider started an active turn', () => heldTurns === 1, 10000);
+            await call(a, `/projects/${project.id}/access/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+            const frames = (await response.text()).split(/\r?\n/).filter(line => line.startsWith('data: {')).map(line => JSON.parse(line.slice(6)));
+            assert(frames.some(frame => frame.type === 'error' && frame.message.includes('access to this matter or conversation changed')));
+            assert(!frames.some(frame => frame.type === 'content_delta' || frame.type === 'citations'));
+            await until('provider request cancelled', () => cancelledTurns === 1, 5000);
+            assert.deepEqual(await rest(`/chat_messages?chat_id=eq.${id}&role=eq.assistant&select=id`), []);
+            await call(b, `/chat/${id}`, undefined, 'GET', [404]);
+            await call(a, `/projects/${project.id}`, undefined, 'DELETE');
+        });
+        const queueMatterMemory = async () => {
+            await stopWorker();
+            const project = await call(a, '/projects', {name:'Synthetic matter memory access check', memory_enabled:true});
+            await call(a, `/projects/${project.id}/access`, {email:b.email, role:'editor'});
+            const {id} = await call(a, '/chat/create', {project_id:project.id});
+            await call(a, `/chat/${id}`, {title:'Synthetic queued memory fixture'}, 'PATCH');
+            completeFixtureTurn = true;
+            try {
+                const response = await submitEditorTurn(project, id, 'The parties agreed that Ontario law governs this synthetic agreement.');
+                assert((await response.text()).includes('Synthetic agreement applies.'));
+            } finally {
+                completeFixtureTurn = false;
+            }
+            const [state] = await rest(`/memory_consolidation_states?conversation_id=eq.${id}&actor_user_id=eq.${b.id}`);
+            assert(state, 'Completed turn must schedule memory for the editor');
+            const queued = await rest(`/db_jobs?kind=eq.memory.consolidate&payload->>stateId=eq.${state.id}&status=eq.pending`);
+            assert.equal(queued.length, 1);
+            assert.equal(typeof queued[0].payload.projectEpoch, 'number');
+            const memory = () => rest(`/memory_files?scope=eq.project&project_id=eq.${project.id}&select=revision,content`);
+            const before = await memory();
+            assert.equal(before.length, 1);
+            return {project, jobId:queued[0].id, memory, before};
+        };
+        const finishedMemoryJob = jobId => until('memory worker completes queued job', async () => {
+            const [row] = await rest(`/db_jobs?id=eq.${jobId}`);
+            return row && ['done','failed'].includes(row.status) ? row : false;
+        }, 25000);
+        const revokeEditor = project => call(a, `/projects/${project.id}/access/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+        await check('queued matter memory skips a revoked editor before inference or publication', async () => {
+            const {project, jobId, memory, before} = await queueMatterMemory();
+            const callsBefore = heldTurns + completedFixtureTurns;
+            await revokeEditor(project);
+            await startWorker();
+            const job = await finishedMemoryJob(jobId);
+            assert.equal(job.status, 'done');
+            assert.deepEqual(job.result, {skipped:'inaccessible'});
+            assert.equal(heldTurns + completedFixtureTurns, callsBefore);
+            assert.deepEqual(await memory(), before);
+            await call(a, `/projects/${project.id}`, undefined, 'DELETE');
+        });
+        await check('in-flight matter memory writes only while the editor retains access', async () => {
+            for (const revoke of [false, true]) {
+                const {project, jobId, memory, before} = await queueMatterMemory();
+                const markdown = 'Ontario law governs this synthetic agreement.';
+                memoryProvider = {started:false, input:{
+                    expectedRevision:before[0].revision, markdown, changeSummary:'Record governing law.',
+                }};
+                try {
+                    await startWorker();
+                    await until('curator inference starts', () => memoryProvider.started, 10000);
+                    if (revoke) await revokeEditor(project);
+                    memoryProvider.release();
+                    const job = await finishedMemoryJob(jobId);
+                    assert.equal(job.status, 'done');
+                    assert.equal(job.result?.outcomes?.project, revoke ? 'access_revoked' : 'updated');
+                    assert.deepEqual(await memory(), revoke ? before : [{revision:before[0].revision + 1, content:markdown}]);
+                } finally {
+                    memoryProvider = undefined;
+                }
+                await call(a, `/projects/${project.id}`, undefined, 'DELETE');
+            }
+        });
+        evidence.runtime.ai = 'loopback provider fixtures for authorization checks; no model inference';
         await check('queued upload rechecks a revoked editor before publishing any result',async()=>{
             const project=await call(a,'/projects',{name:'Synthetic queued access check',memory_enabled:false});
             await call(a,`/projects/${project.id}/access`,{email:b.email,role:'editor'});
