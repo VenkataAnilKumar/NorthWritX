@@ -55,7 +55,11 @@ node apps/api/scripts/verify-source-journey.cjs --acceptance \
   --evidence /tmp/northwrit-phase4e-fresh.json
 node apps/api/scripts/verify-source-journey.cjs --acceptance \
   --schema-baseline 7fb51fe --evidence /tmp/northwrit-phase4e-upgrade.json
+node apps/api/scripts/verify-source-journey.cjs --acceptance --production-web \
+  --evidence /tmp/northwrit-phase4e-production-web.json
 ```
+
+`--production-web` builds the web candidate in the same disposable layout and runs Chromium against `next start`. The normal acceptance run uses `next dev`. Both connect to the run's real API and database.
 
 `--api-port`, `--gateway-port` and `--web-port` select unused unprivileged ports. `NORTHWRIT_CHROMIUM_PATH` selects an installed browser; the default is `/usr/bin/chromium`. The opt-in Playwright project is `isolated-matter`, provisioned only by the runner's private fixture. It is excluded from ordinary account-backed/synthetic projects. This remains manual acceptance evidence, not an adopted required GitHub job.
 

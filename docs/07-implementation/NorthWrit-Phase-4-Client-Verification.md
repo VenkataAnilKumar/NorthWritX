@@ -13,6 +13,10 @@ Run the connected matter workflow from a supported browser on Windows against a 
 
 Capture pass or fail for each step and preserve synthetic evidence. The connected Linux Chromium run passed 21 acceptance checks on fresh and upgraded databases. On December 1, 35 focused web tests passed for the matter workspace, drafts and recovery. Web and browser-suite type checks passed. On December 1, Microsoft Edge 158.0.4370.45 on Linux passed all 21 checks against a fresh disposable stack on candidate `d019353`, including the connected browser workflow. The run cleaned up its disposable services. Windows-host evidence is pending. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md)
 
+## Production web acceptance
+
+On December 1, the disposable Next.js production build passed and served the connected matter workflow through `next start`. On Node 22, the acceptance runner passed all 21 checks on a fresh database and again after upgrading from `7fb51fe`. Both runs used Chromium for the connected browser journey. The journey covered sign-in, upload and source selection, draft revision comparison, DOCX export, exact-text recovery after Back/Forward navigation, and viewer access revocation. The fixture used a loopback response for AI authorization checks. The run cleaned up its disposable resources. [Reproduction command](NorthWrit-Phase-4E-Acceptance-Verification.md#reproduction)
+
 ## Word task pane
 
 The add-in application and end-to-end test type checks passed. Three server tests verified task-pane serving, authenticated API proxying, and backend-origin validation. Seven Chromium tests passed with the Office.js shim and intercepted API responses. They cover citation chips, selecting exact text, declining to select a missing quote, case-insensitive matching, document structure, and applying a tracked edit to a heading.

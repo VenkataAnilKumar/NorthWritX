@@ -19,6 +19,7 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
+const productionWeb = args.includes('--production-web');
 const option = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args[at + 1]; };
 const repo = path.resolve(option('--repo', process.cwd()));
 const cancellation = new AbortController();
@@ -104,6 +105,7 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
+    assert(!productionWeb || acceptance, '--production-web requires --acceptance');
     for(const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance?[webPort]:[])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
     const disk=fs.statfsSync(repo);
     assert(disk.bavail*disk.bsize>=2*1024**3,'At least 2 GiB of free disk is required before creating the isolated Docker stack');
@@ -568,7 +570,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx('connectedjourneyneedle synthetic contract source. Governing law is Ontario.'));
         await check('connected Chromium owner/viewer source draft history DOCX and revocation journey',async()=>{
             const { runConnectedMatter }=require(path.join(repo,'tests/browser/run-isolated-matter.cjs'));
-            await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,fixture:{
+            await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
                 matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,
                 owner:{email:a.email,password:a.password},viewer:{email:b.email,password:b.password},
             }});
@@ -582,6 +584,7 @@ alter role supabase_auth_admin set search_path=auth;`);
             assert.equal(result.matches.length,0);
         });
         evidence.runtime.browser='Chromium connected through candidate Next.js gateway; no mocked API responses';
+        evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
         evidence.runtime.workers='separate disposable worker, paused only for deterministic queued revocation';
         evidence.download_limit='New source URLs recheck the issuing account and exact source identity at redemption; original links are denied after revocation. Legacy object-store URLs retain their original expiry.';
     }
