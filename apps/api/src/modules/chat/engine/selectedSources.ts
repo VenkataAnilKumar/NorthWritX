@@ -63,6 +63,35 @@ export function asksForExactAnswerPassages(question: string): boolean {
   return /^(?:what|when|which|who|where|how) [^?\n;]{1,700}\?\s+cite (?:the )?exact (?:passage|text|clause) for each (?:answer|claim|finding)\.?$/i.test(question.trim());
 }
 
+export function selectedSourceTerm(question: string): string | undefined {
+  const term = question.match(
+    /^Do the selected (?:documents|files|agreement and amendment) (?:specify|state|include) (?:an? |the )?([\p{L}][\p{L}\p{N} -]{2,79})\?(?:\s+Cite the exact passage\.)?$/iu,
+  )?.[1].trim();
+  return term && !/\b(?:and|or|but|with|without|except|then)\b/i.test(term) ? term : undefined;
+}
+
+export function mentionsSelectedSourceTerm(quote: string, term: string): boolean {
+  const words = (value: string) => value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
+  return ` ${words(quote)} `.includes(` ${words(term)} `);
+}
+
+export function selectedTermExcerpts(text: string, term: string): { excerpts: string; matchingLines: string[] } {
+  if (!mentionsSelectedSourceTerm(text, term)) return { excerpts: "", matchingLines: [] };
+  const lines = text.split("\n");
+  const nearby = new Set<number>();
+  const matchingLines: string[] = [];
+  lines.forEach((line, index) => {
+    if (!mentionsSelectedSourceTerm(line, term)) return;
+    matchingLines.push(line.trim());
+    if (index > 0) nearby.add(index - 1);
+    nearby.add(index);
+    if (index + 1 < lines.length) nearby.add(index + 1);
+  });
+  // A term can wrap across indexed lines. Keep the complete text in that case.
+  const excerpts = lines.filter((_, index) => nearby.has(index)).join("\n");
+  return { excerpts: excerpts || text, matchingLines };
+}
+
 export function selectedTerminationNotice(question: string, sources: SelectedSource[]) {
   if (sources.length !== 2) return;
   const request = question.trim().match(/^([^?;\n]+)\?(?:\s+(?:cite|quote) [^.!?;\n]+[.!]?)?$/i)?.[1];
