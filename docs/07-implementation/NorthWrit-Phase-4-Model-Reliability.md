@@ -167,3 +167,14 @@ A focused rerun on the fee-present pair explicitly requested the standard citati
 A quote-first trial asked Ollama for one labeled verbatim passage or an empty array and excluded model-authored prose. The disposable proxy formatted the returned passage as the answer and supplied the citation block to the real Matter API. NorthWrit returned the CAD 17,500 fee and its termination condition with one verified citation to the exact amendment version in 108 seconds.
 
 The same quote-first setup failed on the pair with no fee clause. After 110 seconds it returned an unrelated quality-review paragraph with a citation. The experiment establishes that a verified quote can still be irrelevant to the question. Before promoting this path, require a check that the passage supports the requested term and verify it before showing the answer. Both quote-first trials passed the unavailable-source and live revocation checks and cleaned up their isolated stacks. The implementation remained confined to the test proxy.
+
+#### Larger local model comparison
+
+On December 3, a temporary Ollama instance reran both quote-first cases with `qwen2.5:7b` (7.6B parameters, Q4_K_M). It used a four-CPU limit and the same 16,384-token context, prompts, output schema, synthetic documents, and application verification as the `qwen2.5:3b` trial. The larger model and its temporary store were isolated from the existing Ollama cache.
+
+| Case | Qwen2.5 3B | Qwen2.5 7B |
+| --- | --- | --- |
+| Fee stated in the amendment | 108 s. Correct amount and condition with one verified exact-version citation. | 253 s. Correct amount and condition with one verified exact-version citation. |
+| Fee absent from both selected versions | 110 s. Cited an unrelated quality-review paragraph. | 216 s. Returned an empty citation array and reported that it could not verify a matching passage. |
+
+The 7B model passed both synthetic cases and both access and revocation checks. The first 7B timing includes a cold model load. The results measure this CPU setup and two fixtures. The quote-first path remains a test prototype, and pilot acceptance still requires representative documents, a relevance check before publication, and agreed latency targets.
