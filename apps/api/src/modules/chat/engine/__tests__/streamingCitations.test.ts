@@ -90,7 +90,7 @@ describe("matter chat with explicitly selected sources", () => {
     write: vi.fn(),
   };
 
-  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean; expressReplacement?: boolean } = {}) {
+  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean; expressReplacement?: boolean; amendmentText?: string } = {}) {
     const rpc = vi.fn(async (operation: string, args: { p_document_id: string }) => {
       if (operation === "document_text_access") return { data: !options.revoked, error: null };
       const agreement = args.p_document_id === "agreement";
@@ -100,7 +100,7 @@ describe("matter chat with explicitly selected sources", () => {
           revision: "revision-a",
           text: agreement
             ? options.expressReplacement ? "Section 4.2. The Customer may terminate this Agreement on 30 calendar days of written notice." : "Give 30 days of notice."
-            : options.expressReplacement ? "This signed amendment replaces Section 4.2 of Agreement in full. The Customer may terminate this Agreement on 47 calendar days of written notice." : "The amendment requires 47 days of notice.",
+            : options.amendmentText ?? (options.expressReplacement ? "This signed amendment replaces Section 4.2 of Agreement in full. The Customer may terminate this Agreement on 47 calendar days of written notice." : "The amendment requires 47 days of notice."),
           textless_page_count: !agreement && options.textless ? 1 : 0,
         },
         error: null,
@@ -171,6 +171,82 @@ describe("matter chat with explicitly selected sources", () => {
       expect(result.fullText).toContain("couldn't verify a matching passage");
       expect(result.citations).toEqual([]);
     }
+  });
+
+  it.each(["supported", "irrelevant", "indirect", "fabricated", "malformed", "revoked", "missing"] as const)(
+    "publishes a single-term passage only after source and relevance checks (%s)", async scenario => {
+      const question = "Do the selected agreement and amendment specify an early termination fee?";
+      const feeClause = "The Customer must pay an early termination fee of CAD 17,500 to terminate for convenience.";
+      const quote = scenario === "irrelevant" ? "The amendment requires 47 days of notice."
+        : scenario === "indirect" ? "See the separate schedule for the early termination fee." : feeClause;
+      const amendmentText = scenario === "fabricated" ? quote.replace("17,500", "21,000")
+        : scenario === "irrelevant" ? `${quote}\n${feeClause}` : quote;
+      const db = sourceDb({ amendmentText: `${amendmentText}\nEarly termination fee definitions are in the main agreement.` });
+      const write = vi.fn();
+      streamChatWithTools.mockClear();
+      streamChatWithTools.mockImplementationOnce(async params => {
+        expect(params.messages[0].content).toContain("early termination fee");
+        expect(params.messages[0].content).not.toContain("Give 30 days of notice.");
+        return { fullText: JSON.stringify({ citations: scenario === "missing" ? [] : [
+          { doc_id: "doc-1", page: 1, quote },
+        ] }) };
+      });
+      const requiresAssessment = scenario !== "irrelevant" && scenario !== "missing" && scenario !== "fabricated";
+      if (requiresAssessment) {
+        streamChatWithTools.mockImplementationOnce(async params => {
+          expect(params.messages[0].content).toContain(quote);
+          expect(params.messages[0].content).not.toContain("Give 30 days of notice.");
+          expect(write.mock.calls.some(([frame]) => frame.includes('"type":"content_delta"'))).toBe(false);
+          if (scenario === "revoked") {
+            const read = db.rpc.getMockImplementation()!;
+            db.rpc.mockImplementation((operation, args) => operation === "document_text_access" && args.p_document_id === "amendment"
+              ? Promise.resolve({ data: false, error: null }) : read(operation, args));
+          }
+          return { fullText: scenario === "malformed" ? "yes" : JSON.stringify({ supported: scenario !== "indirect" }) };
+        });
+      }
+      const result = await runLLMStream({
+        ...selection, model: "ollama/qwen2.5:3b", db: db as never, write, selectedSourceQuestion: question,
+      });
+      expect(streamChatWithTools).toHaveBeenCalledTimes(requiresAssessment ? 2 : 1);
+      if (scenario === "supported") {
+        expect(result.fullText).toBe(`> ${feeClause} [1]`);
+        expect(result.citations).toMatchObject([{ ref: 1, document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+      } else {
+        expect(result.fullText).toContain("couldn't verify a matching passage");
+        expect(result.citations).toEqual([]);
+        expect(write.mock.calls.map(([frame]) => frame).join("")).not.toContain(quote);
+      }
+    },
+  );
+
+  it("assesses a single indexed paragraph directly and verifies its exact version", async () => {
+    const clause = "The early termination fee for convenience is CAD 17,500.";
+    streamChatWithTools.mockClear();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.responseSchema.properties).toHaveProperty("supported");
+      expect(params.messages[0].content).toContain(clause);
+      return { fullText: '{"supported":true}' };
+    });
+    const result = await runLLMStream({
+      ...selection, model: "ollama/qwen2.5:3b", db: sourceDb({ amendmentText: clause }) as never,
+      selectedSourceQuestion: "Do the selected documents specify an early termination fee?",
+    });
+    expect(streamChatWithTools).toHaveBeenCalledOnce();
+    expect(result.fullText).toBe(`> ${clause} [1]`);
+    expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+  });
+
+  it("checks both indexed versions and withholds a missing exact term before inference", async () => {
+    streamChatWithTools.mockClear();
+    const result = await runLLMStream({
+      ...selection, model: "ollama/qwen2.5:3b", db: sourceDb() as never,
+      selectedSourceQuestion: "Do the selected documents specify an early termination fee?",
+    });
+    expect(result.events.filter(event => event.type === "doc_read")).toHaveLength(2);
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+    expect(result.fullText).toContain("couldn't verify a matching passage");
+    expect(result.citations).toEqual([]);
   });
 
   it.each(["unique", "fabricated", "revoked"] as const)(

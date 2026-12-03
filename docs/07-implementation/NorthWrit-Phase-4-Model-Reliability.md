@@ -151,3 +151,42 @@ NorthWrit can correct a repeated source label for an exact-evidence answer when 
 The live Qwen2.5 rerun recovered from the 24,001-character rejection in the same conversation, then returned both expected facts with exact-version citations at 24,000 characters in 159 seconds. The provider supplied distinct labels in that run. Pilot response-time validation still requires representative documents and agreed targets.
 
 A separate API run replayed the earlier synthetic provider response with both quotes labeled as the agreement. NorthWrit verified and returned the CAD 2,500,000 limit against the agreement and the five-business-day deadline against the amendment. The run also passed the size safeguard and revocation checks. Focused regression tests cover ambiguous, fabricated, and revoked sources. Both runs cleaned up their disposable stacks.
+
+### Missing-clause benchmark on the larger pair
+
+On December 3, an ordinary Matter Chat question asked whether the full 19,473-character agreement and amendment specified an early termination fee. The initial client connection ended at 302 seconds. A direct HTTP retry reached the isolated API's 420-second turn limit without producing an answer. Both runs used local `ollama/qwen2.5:3b` on CPU. Access and revocation checks passed. [Closeout PR](https://github.com/VenkataAnilKumar/NorthWritX/pull/18)
+
+A disposable proxy retained both complete selected versions and the same question, shortened the system prompt, and removed 17 tool definitions for this test request. The model correctly said the fee amount could not be determined from the selected documents. First visible text arrived at 106 seconds and the response completed at 108 seconds. The run also passed the authorization checks. The prompt changes lived in the disposable proxy.
+
+A control added an amendment clause that specified a CAD 17,500 fee for termination for convenience before the first anniversary. The focused request read the complete 19,639-character pair and returned the correct amount and condition in 106 seconds. The model named the amendment section in its answer. The API returned zero verified citations. Both trials used the application code from PR #18 and cleaned up their isolated stacks. Pilot acceptance still requires the selected provider, representative documents, agreed targets, and source-version verification for affirmative findings.
+
+#### Citation and answer agreement
+
+A focused rerun on the fee-present pair explicitly requested the standard citation block. The 143-second response included a verified quote of the fee clause and an unrelated insurance quote. Its visible answer claimed the documents specified no fee and omitted the citation marker. This failed the answer and evidence checks. The source verifier had established that the passages existed in their respective versions. The visible claim still contradicted the amendment.
+
+A quote-first trial asked Ollama for one labeled verbatim passage or an empty array and excluded model-authored prose. The disposable proxy formatted the returned passage as the answer and supplied the citation block to the real Matter API. NorthWrit returned the CAD 17,500 fee and its termination condition with one verified citation to the exact amendment version in 108 seconds.
+
+The same quote-first setup failed on the pair with no fee clause. After 110 seconds it returned an unrelated quality-review paragraph with a citation. The experiment establishes that a verified quote can still be irrelevant to the question. Before promoting this path, require a check that the passage supports the requested term and verify it before showing the answer. Both quote-first trials passed the unavailable-source and live revocation checks and cleaned up their isolated stacks. The implementation remained confined to the test proxy.
+
+#### Larger local model comparison
+
+On December 3, a temporary Ollama instance reran both quote-first cases with `qwen2.5:7b` (7.6B parameters, Q4_K_M). It used a four-CPU limit and the same 16,384-token context, prompts, output schema, synthetic documents, and application verification as the `qwen2.5:3b` trial. The larger model and its temporary store were isolated from the existing Ollama cache.
+
+| Case | Qwen2.5 3B | Qwen2.5 7B |
+| --- | --- | --- |
+| Fee stated in the amendment | 108 s. Correct amount and condition with one verified exact-version citation. | 253 s. Correct amount and condition with one verified exact-version citation. |
+| Fee absent from both selected versions | 110 s. Cited an unrelated quality-review paragraph. | 216 s. Returned an empty citation array and reported that it could not verify a matching passage. |
+
+The 7B model passed both synthetic cases and both access and revocation checks. The first 7B timing includes a cold model load. The results measure this CPU setup and two fixtures. The quote-first path remains a test prototype, and pilot acceptance still requires representative documents, a relevance check before publication, and agreed latency targets.
+
+#### Relevance checks for an explicitly selected term
+
+Matter Chat now has a bounded Ollama path for prompts such as “Do the selected documents specify an early termination fee?” with two or more selected sources and web search off. It scans the complete authorized indexed versions for the literal term. For multiple candidate lines, it gives the model the matching lines with neighboring context. When the term wraps across indexed lines, it can supply the complete version. The server withholds an answer before inference when there is no literal match. The response describes the evidence gap. A synonymous clause can still require a different query.
+
+For a candidate passage, the server checks a verbatim match against the selected version and requires the requested term. A separate structured model response must affirm that the passage itself states the term or explicitly says it does not apply. The API rechecks access and text revisions before emitting the passage and exact-version citation. The scope covers direct questions about the presence of one stated term. It leaves interpretation of which provision governs to the reviewer.
+
+On December 3, the initial version returned the CAD 17,500 fee and its condition with one verified amendment citation in 38 seconds using `ollama/qwen2.5:3b` on CPU. A repeat returned an empty selection even though the fee was present. For a single matching DOCX line of at most 900 characters, the server now passes that exact line directly to the relevance assessment. It uses the model to select among multiple candidates. This removes the intermittent selection step from the single-line case.
+
+In the final API rerun, the fee-present answer completed in 8 seconds with one live Qwen2.5 3B relevance call and one verified exact-version citation. The fee-absent turn completed in 2 seconds after checking both indexed versions, with zero provider calls and zero citations. A third fixture mentioned the fee only in a reference to an unavailable schedule. The live assessor returned `supported: false`, and the API withheld the answer and citation in 11 seconds. All three ran through normal authenticated Matter routes and passed access and revocation checks. Pilot provider, representative documents, and agreed latency targets remain open.
+
+A connected Chromium run on the production web build reopened the persisted fee answer, followed its citation to the exact amendment version, and verified that the saved draft's DOCX export contained the fee and both selected version identifiers. All eight checks in that disposable run passed.
