@@ -173,7 +173,58 @@ describe("matter chat with explicitly selected sources", () => {
     }
   });
 
+  it.each(["unique", "fabricated", "revoked"] as const)(
+    "corrects a repeated DOCX label only for a current, verbatim source (%s)", async scenario => {
+      const db = sourceDb();
+      streamChatWithTools.mockImplementationOnce(async () => {
+        if (scenario === "revoked") {
+          const read = db.rpc.getMockImplementation()!;
+          db.rpc.mockImplementation((operation, args) => operation === "document_text_access" && args.p_document_id === "amendment"
+            ? Promise.resolve({ data: false, error: null }) : read(operation, args));
+        }
+        return { fullText: JSON.stringify({ citations: [
+          { doc_id: "doc-0", page: 1, quote: "Give 30 days of notice." },
+          { doc_id: "doc-0", page: 34, quote: scenario === "fabricated" ? "The amendment requires 99 days of notice." : "The amendment requires 47 days of notice." },
+        ] }) };
+      });
+      const result = await runLLMStream({
+        ...selection, model: "ollama/qwen2.5:3b", db: db as never,
+        selectedSourceQuestion: "What did each version require? Cite the exact passage for each answer.",
+      });
+      if (scenario === "unique") {
+        expect(result.fullText).toBe("> Give 30 days of notice. [1]\n\n> The amendment requires 47 days of notice. [2]");
+        expect(result.citations).toMatchObject([
+          { document_id: "agreement", version_id: "agreement-v1", verified: true },
+          { document_id: "amendment", version_id: "amendment-v2", page: 1, verified: true },
+        ]);
+      } else {
+        expect(result.fullText).toContain("couldn't verify a matching passage");
+        expect(result.citations).toEqual([]);
+      }
+    },
+  );
+
   const noticeQuestion = "If the customer ends the agreement, how many days of written notice does the current contract require? Quote the clause that controls.";
+
+  it("withholds a repeated label when the quote occurs in two other selected versions", async () => {
+    const alternate = { document_id: "alternate", version_id: "alternate-v1", filename: "Alternate.docx" };
+    // This fixture uses the same indexed passage in both non-agreement documents.
+    const repeatedQuote = "The amendment requires 47 days of notice.";
+    streamChatWithTools.mockResolvedValueOnce({ fullText: JSON.stringify({ citations: [
+      { doc_id: "doc-0", page: 1, quote: "Give 30 days of notice." },
+      { doc_id: "doc-0", page: 1, quote: repeatedQuote },
+      { doc_id: "doc-2", page: 1, quote: repeatedQuote },
+    ] }) });
+    const result = await runLLMStream({
+      ...selection, model: "ollama/qwen2.5:3b", db: sourceDb() as never,
+      selectedSourceIds: [...selection.selectedSourceIds, alternate.document_id],
+      docIndex: { ...selection.docIndex, "doc-2": alternate },
+      docStore: new Map([...selection.docStore, ["doc-2", { storage_path: "alternate", filename: alternate.filename, file_type: "docx" }]]),
+      selectedSourceQuestion: "What did each version require? Cite the exact passage for each answer.",
+    });
+    expect(result.fullText).toContain("couldn't verify a matching passage");
+    expect(result.citations).toEqual([]);
+  });
 
   it("answers a termination-notice question using the verified replacement passage before calling a provider", async () => {
     const write = vi.fn();

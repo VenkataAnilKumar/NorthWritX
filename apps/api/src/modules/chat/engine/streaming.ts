@@ -96,7 +96,7 @@ import {
   type TurnEditState,
   type TurnReadState,
 } from "./tools/documentOps";
-import { verifyCitations } from "./verifyCitations";
+import { verifyCitations, verifyQuoteAgainstSource } from "./verifyCitations";
 import { buildMemoryTurn } from "../../../lib/memory/prompt";
 
 export type { AssistantEvent } from "@northwrit/contracts";
@@ -888,9 +888,30 @@ export async function runLLMStream(params: {
         const response = JSON.parse(result.fullText) as { citations?: unknown } | null;
         if (Array.isArray(response?.citations)) rows = response.citations.filter(row => row && typeof row === "object" && !Array.isArray(row));
       } catch { /* malformed or truncated provider output has no verified passages */ }
-      const parsed = rows.map((row, index) => normalizeCitation({ ...row, ref: index + 1 }));
-      const byLabel = new Map(parsed.flatMap(citation => citation?.kind === "document" && citation.quote.length <= 900
-        ? [[citation.doc_id, citation] as const] : []));
+      const parsed = rows.flatMap((row, index) => {
+        const citation = normalizeCitation({ ...row, ref: index + 1 });
+        return citation?.kind === "document" && citation.quote.length <= 900 ? [citation] : [];
+      });
+      const labels = parsed.map(citation => citation.doc_id);
+      const canRepairLabels = parsed.length === suppliedSources.length && new Set(labels).size < labels.length &&
+        suppliedSources.every(source => /\.docx$/i.test(source.doc.filename));
+      const byLabel = new Map(parsed.map(citation => {
+        const declared = selectedSources.get(citation.doc_id);
+        if (!canRepairLabels || !declared || labels.indexOf(citation.doc_id) === labels.lastIndexOf(citation.doc_id) ||
+            verifyQuoteAgainstSource(declared.text, citation.quote).verified) {
+          return [citation.doc_id, citation] as const;
+        }
+        // Repair a duplicate DOCX label only with one literal match across the
+        // selection. Indexed DOCX text has no stable page locator.
+        const matches = suppliedSources.filter(source => source.text.includes(citation.quote));
+        if (matches.length !== 1 || labels.includes(matches[0].label)) return [citation.doc_id, citation] as const;
+        const [match] = matches;
+        const corrected: typeof citation = {
+          kind: "document", ref: citation.ref, doc_id: match.label, page: 1, quote: citation.quote,
+          quotes: [{ page: 1, quote: citation.quote }],
+        };
+        return [match.label, corrected] as const;
+      }));
       const annotations = suppliedSources.flatMap((source, index) => {
         const cite = byLabel.get(source.label);
         return cite ? [createCitation({ ...cite, ref: index + 1, quotes: [cite.quotes[0]] }, docIndex, undefined, docStore)] : [];
