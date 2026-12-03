@@ -60,7 +60,7 @@ Numeric quality, latency, cost and capacity thresholds must be set before their 
 
 | Decision | Current state | Gate |
 | --- | --- | --- |
-| Participant/use-case and named reviewers | Unassigned | Confirm before final scope acceptance |
+| Participant/use-case and named reviewers | Venkata owns Phase 4 sign-off. Pilot participants and remaining reviewer assignments are pending. | Confirm before final scope acceptance |
 | Seven recommended P1 inclusions | Proposed | Product/domain scope review |
 | Real-data classification, residency and processor terms | Not selected | Before real-data/provider or deployment acceptance |
 | Model/provider and legal-source access | Synthetic local model evidence exists. Pilot provider, permitted data route, legal sources and numerical thresholds await selection. | Before model-dependent pilot acceptance. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) |
