@@ -83,3 +83,71 @@ Both trials failed the acceptance gate. Other verification processes were active
 A focused Ollama question ending in an instruction such as “Cite the exact passage for each answer” uses a short, selected-document request when web search is off. Ollama selects quotes in a JSON schema. NorthWrit checks the current versions and verifies the quotes before building the displayed response from source passages. If any selected document lacks a verified match, the turn asks the user to narrow the question or selection. The server withholds unsupported model prose. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
 
 The insurance rerun returned the CAD 2,500,000 limit from the agreement and the five-business-day deadline from the amendment in 27 seconds. In a separate stack run, the original wording took 55 seconds and the reworded question took 36 seconds. All three responses included both citations verified against their exact versions. These are measured outcomes for the explicit evidence request and one fixture pair. Timing and reliability for ordinary matter chat and pilot-sized documents remain open. [Verified passages outcome record](evidence/phase-4-verified-passages-20261127.json)
+
+On December 1, a disposable Node 22 stack repeated the two explicit-evidence questions with `ollama/qwen2.5:3b`. The original question completed in 64 seconds and the reworded question in 107 seconds. Both returned two verified citations with the correct limit and deadline. The run also denied an unavailable source before inference and stopped a held provider request after editor revocation in about 1.7 seconds, with no assistant output or saved answer. Other acceptance work ran concurrently. These elapsed times record repeatability on the synthetic example. Pilot-sized documents and agreed latency targets remain to be evaluated.
+
+## Expanded synthetic contract pair
+
+On December 1, the same explicit-evidence questions ran through the matter API on a disposable Node 22 stack with local Ollama `qwen2.5:3b`. The indexed agreement contained 9,687 characters and the amendment contained 9,786, for 19,473 combined. The fixture placed the relevant passages among unrelated contract terms, a separate CAD 500,000 equipment warranty and a ten-business-day site access notice.
+
+| Question | First visible answer | Completed | Evidence |
+| --- | ---: | ---: | --- |
+| Insurance limit and certificate deadline | 138 s | 138 s | Both exact-version citations verified |
+| Reworded coverage and timing question | 129 s | 129 s | Both exact-version citations verified |
+
+Both answers stated CAD 2,500,000 per occurrence and five business days before work. The test also denied unavailable source text before inference and stopped a held provider request about 1.7 seconds after revocation without saving an assistant answer. The runner cleaned up its disposable stack.
+
+The short-fixture production web run returned its answers in 27 and 32 seconds. The expanded result shows similar citation accuracy on a larger synthetic selection and substantially longer waits. These measurements cover one contract pair and one local CPU model. Representative pilot documents, agreed thresholds and ordinary matter chat still need evaluation. [Short-fixture production web run](NorthWrit-Phase-4-Ollama-Verification.md#production-web-with-a-live-answer)
+
+### Ranked passage experiment
+
+A disposable proxy ranked paragraphs by question-term overlap, kept up to four matches and their neighbors per document, and sent 2,702 of the 19,473 indexed characters to Ollama. NorthWrit still verified quotes against the complete indexed versions.
+
+| Question | Full selected text | Ranked passages | Result with ranked passages |
+| --- | ---: | ---: | --- |
+| Insurance limit and certificate deadline | 138 s | 56 s | Both exact-version citations verified. |
+| Reworded coverage and timing | 129 s | 43 s | Ollama returned two citations for the amendment and none for the agreement. NorthWrit withheld the answer and citations. |
+
+The experiment failed the two-question acceptance check. The successful run shows the potential latency gain. The duplicate-label failure shows that the current loosely constrained citation array needs closer evaluation under shorter context. Before promoting retrieval into the web workflow, evaluate source coverage, paraphrases, relevant exceptions and conflicting clauses. The prototype existed only in the disposable runner.
+
+### Required field per source experiment
+
+A follow-up candidate replaced the citation array with a required response field for each selected document. The server still derived the source label from the field and verified the quote against the complete indexed version. Focused tests covered missing labels, unexpected labels, empty quotes and fabricated passages.
+
+| Input with required source fields | Original question | Reworded question |
+| --- | --- | --- |
+| Ranked passages | Passed in 87 s with two verified citations | Withheld in 24 s after the model returned two empty quotes |
+| Complete selected text | Withheld in 101 s with zero verified citations | Withheld in 110 s after the model returned two empty quotes |
+
+Both disposable runs preserved the authorization checks. The structural change eliminated the observed duplicate-label response in the ranked rerun, but evidence coverage stayed unreliable and regressed with full text. The candidate was reverted after verification. The prior full-text and citation-array behavior remains the baseline. All 47 focused citation and streaming tests passed after the revert.
+
+### Qwen3 comparison on complete documents
+
+On December 2, the disposable Node 22 stack ran the same questions and 19,473 indexed characters with local `ollama/qwen3:4b` on CPU. Both runs used the complete selected text, citation array, exact-version checks, and 360-token output cap. The model used its default settings through the existing Ollama adapter.
+
+| Question | Qwen2.5 3B | Qwen3 4B |
+| --- | --- | --- |
+| Insurance limit and certificate deadline | 138 s, two verified citations | Response connection ended after 302 s without a completed answer |
+| Reworded coverage and timing | 129 s, two verified citations | After 299 s, NorthWrit withheld the answer because it could not verify a passage from every selected document |
+
+Ollama reported 360 generated tokens for each Qwen3 request. The second response contained no answer text from the provider and yielded zero verified citations. The cause of the first connection termination remains undetermined. Access checks passed, including rejection of unavailable text before inference and interruption of a held request about 1.6 seconds after revocation, with no assistant output or saved answer.
+
+Keep Qwen2.5 3B as the benchmark baseline for this workflow. Phase 4 still needs agreed latency thresholds and verification on representative pilot documents. This comparison used one synthetic contract pair and made no application code changes.
+
+### Selected-text limit and recovery
+
+On December 2, the disposable Node 22 stack uploaded and indexed a synthetic 9,687-character supplier agreement and two amendments containing the same insurance deadline. An operational schedule brought the amendments to 14,313 and 14,314 indexed characters. The two agreement-and-amendment selections tested the 24,000-character comparison limit through the matter chat API.
+
+At 24,001 characters, the API displayed and saved the instruction to select fewer or shorter documents. It sent no document text or comparison request to Ollama and saved no answer content or citations. The untitled conversation still made an auxiliary title request using the question without the indexed contract text.
+
+The retry at exactly 24,000 characters used the same conversation and reached `ollama/qwen2.5:3b` with both complete versions. The model returned the relevant text from each file but labeled both passages as coming from the agreement. After 212 seconds, NorthWrit withheld the answer and returned zero verified citations. The retry failed the citation criterion. The earlier 19,473-character run passed both questions, so the input limit alone cannot establish reliable answers at that size.
+
+The foreign-user, unavailable-source, and live revocation checks passed. Revocation stopped the held request in about 1.6 seconds without streaming or saving an answer. The runner cleaned up its disposable stack. This test used synthetic documents through the matter API. The pilot provider, document sizes, and latency targets still require approval.
+
+### Correcting duplicate labels in exact-evidence answers
+
+NorthWrit can correct a repeated source label for an exact-evidence answer when all selected files are Word documents. The correction requires a verbatim match in exactly one selected file, a missing label for that file, and a quote that fails verification against its declared source. The server rechecks the matched version and text revision before emitting any citation. It withholds the answer if any selected document still lacks verified evidence. Citation verification covers the indexed passage and version. Printed pagination requires separate evidence.
+
+The live Qwen2.5 rerun recovered from the 24,001-character rejection in the same conversation, then returned both expected facts with exact-version citations at 24,000 characters in 159 seconds. The provider supplied distinct labels in that run. Pilot response-time validation still requires representative documents and agreed targets.
+
+A separate API run replayed the earlier synthetic provider response with both quotes labeled as the agreement. NorthWrit verified and returned the CAD 2,500,000 limit against the agreement and the five-business-day deadline against the amendment. The run also passed the size safeguard and revocation checks. Focused regression tests cover ambiguous, fabricated, and revoked sources. Both runs cleaned up their disposable stacks.

@@ -1,4 +1,4 @@
-// Opt-in connected test. The isolated runner provides a previously verified AI answer in disposable persisted fixtures.
+// Opt-in connected test for a persisted, verified answer in disposable fixtures.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -9,8 +9,10 @@ test("persisted AI answer opens its source and exports its saved draft", async (
     const fixture = JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8")) as {
         matterId: string; chatId: string; draftId: string; answer: string;
         sourceId: string; sourceVersionId: string; captureDirectory?: string;
+        answerMarker?: string; draftTitle?: string; exportSourceVersionIds?: string[];
         owner: { email: string; password: string };
     };
+    const answerMarker = fixture.answerMarker ?? /47 (calendar )?days/i;
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, baseURL, extraHTTPHeaders: { Origin: baseURL! } });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
@@ -38,7 +40,7 @@ test("persisted AI answer opens its source and exports its saved draft", async (
             await capture("02-matter-documents");
         }
         await page.goto(`/projects/${fixture.matterId}/assistant/chat/${fixture.chatId}`);
-        await expect(page.getByText(/47 calendar days/).first()).toBeVisible();
+        await expect(page.getByText(answerMarker).first()).toBeVisible();
         await expect(page.getByRole("heading", { name: "Citations", exact: true })).toBeVisible();
         const citation = page.getByRole("button", { name: /^Citation \d+$/ }).first();
         await expect(citation).toBeVisible();
@@ -47,7 +49,7 @@ test("persisted AI answer opens its source and exports its saved draft", async (
         await page.getByRole("button", { name: "Trial-Amendment.docx", exact: true }).first().click();
         const openedSource = await (await sourceRead).json();
         expect(openedSource.current_version_id).toBe(fixture.sourceVersionId);
-        await expect(page.getByText(/47 calendar days/).first()).toBeVisible();
+        await expect(page.getByText(answerMarker).first()).toBeVisible();
         if (fixture.captureDirectory) {
             await expect(page.getByRole("status", { name: "Loading document", exact: true })).toBeHidden({ timeout: 60_000 });
             await page.getByRole("button", { name: /^Citation \d+$/ }).last().click();
@@ -55,7 +57,7 @@ test("persisted AI answer opens its source and exports its saved draft", async (
         await capture("04-cited-amendment");
         console.log("STEP persisted AI answer and amendment source opened");
         await page.goto(`/projects/${fixture.matterId}/drafts`);
-        await page.getByRole("button", { name: /Notice period finding/ }).click();
+        await page.getByRole("button", { name: fixture.draftTitle ?? /Notice period finding/ }).click();
         await expect(page.getByLabel("Draft text", { exact: true })).toHaveValue(fixture.answer);
         await capture("05-saved-ai-draft");
         const pending = page.waitForEvent("download");
@@ -65,8 +67,10 @@ test("persisted AI answer opens its source and exports its saved draft", async (
         await capture("06-docx-export");
         const zip = await JSZip.loadAsync(await fs.readFile((await download.path())!));
         const xml = await zip.file("word/document.xml")!.async("string");
-        expect(xml).toMatch(/47 (calendar )?days/);
-        expect(xml).toContain(fixture.sourceVersionId);
+        expect(xml).toMatch(answerMarker);
+        for (const versionId of fixture.exportSourceVersionIds ?? [fixture.sourceVersionId]) {
+            expect(xml).toContain(versionId);
+        }
         if (fixture.captureDirectory) {
             await page.getByLabel("Draft text", { exact: true }).fill(fixture.answer + "\n\nReviewer note: confirm the notice delivery date before acting.");
             await page.getByRole("button", { name: "Save revision", exact: true }).click();

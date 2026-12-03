@@ -11,7 +11,7 @@ async function stop(child) {
     if (child.exitCode === null) await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 5000))]);
     try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
 }
-exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false }) {
+exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, production = false }) {
     const app = path.join(repo, 'apps/web');
     const shadowRepo = path.join(work, 'candidate');
     const shadow = path.join(shadowRepo, 'apps/web'); fs.mkdirSync(shadow,{recursive:true});
@@ -47,26 +47,44 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     // Chromium SingletonSocket paths must fit the Linux Unix-socket limit.
     const browserTmp = fs.mkdtempSync(path.join(os.tmpdir(), "nw-pw-"));
     fs.chmodSync(browserTmp, 0o700);
-    let server, browser;
+    let build, server, browser;
     const webUrl = `http://127.0.0.1:${webPort}`;
-    const childEnv = { PATH: process.env.PATH, NODE_ENV:'development', API_BASE_URL:apiUrl, SENTRY_DISABLED:'true', NEXT_PUBLIC_SENTRY_DISABLED:'true', NEXT_TELEMETRY_DISABLED:'1', TMPDIR:work };
-    try {
+    const childEnv = { PATH: process.env.PATH, NODE_ENV:production ? 'production' : 'development', API_BASE_URL:apiUrl, SENTRY_DISABLED:'true', NEXT_PUBLIC_SENTRY_DISABLED:'true', NEXT_TELEMETRY_DISABLED:'1', TMPDIR:work };
+    const next = path.join(app, 'node_modules/next/dist/bin/next');
+    const spawnNext = args => {
         const log = fs.openSync(logFile, 'a', 0o600);
-        server = spawn(process.execPath, [path.join(app,'node_modules/next/dist/bin/next'),'dev',shadow,'--webpack','--port',String(webPort),'--hostname','127.0.0.1'], { cwd:shadow, env:childEnv, detached:true, stdio:['ignore',log,log] }); fs.closeSync(log);
-        const onAbort = () => { void stop(server); void stop(browser); };
-        signal.addEventListener('abort', onAbort, { once:true });
         try {
-            const aiRoutes = ai ? [`/projects/${fixture.matterId}/assistant/chat/${fixture.chatId}`] : [];
-            for (const route of [...aiRoutes, '/login', '/assistant', `/projects/${fixture.matterId}`, `/projects/${fixture.matterId}/overview`, `/projects/${fixture.matterId}/drafts`, '/api/auth/session']) {
-                await until('candidate web '+route, async () => {
-                    if (server.exitCode !== null) throw new Error('Candidate web boot failed: '+fs.readFileSync(logFile,'utf8').slice(-2200));
-                    try { const response=await fetch(webUrl+route,{signal:AbortSignal.any([signal,AbortSignal.timeout(150000)])}); await response.arrayBuffer(); return response.status<500; } catch(error) { if(signal.aborted) throw error; return false; }
-                },180000);
-            }
-            const log = fs.openSync(browserLog,'a',0o600);
-            browser = spawn(process.execPath,[path.join(repo,'tests/browser/node_modules/@playwright/test/cli.js'),'test','--config',configPath,`--project=${browserProject}`,'--workers=1','--retries=0','--reporter=list','--output',path.join(work,'browser-output')], { cwd:repo, env:{...childEnv,TMPDIR:browserTmp,CI:'1',PLAYWRIGHT_BASE_URL:webUrl,NORTHWRIT_ACCEPTANCE_MANIFEST:manifest},detached:true,stdio:['ignore',log,log] }); fs.closeSync(log);
-            const code = await new Promise((resolve,reject) => {browser.once('error',reject); browser.once('exit',resolve);});
-            if (code !== 0) throw new Error('Connected browser acceptance failed: '+fs.readFileSync(browserLog,'utf8').slice(-3800));
-        } finally { signal.removeEventListener('abort',onAbort); }
-    } finally { await stop(browser); await stop(server); await fs.promises.rm(browserTmp, {recursive:true,force:true}); }
+            return spawn(process.execPath, [next, ...args], { cwd:shadow, env:childEnv, detached:true, stdio:['ignore',log,log] });
+        } finally { fs.closeSync(log); }
+    };
+    const onAbort = () => { void stop(build); void stop(server); void stop(browser); };
+    signal.addEventListener('abort', onAbort, { once:true });
+    try {
+        signal.throwIfAborted();
+        if (production) {
+            build = spawnNext(['build', shadow, '--webpack']);
+            const code = await new Promise((resolve,reject) => { build.once('error',reject); build.once('exit',resolve); });
+            if (code !== 0) throw new Error('Candidate production build failed: '+fs.readFileSync(logFile,'utf8').slice(-2800));
+            console.log('Isolated production web build passed');
+        }
+        signal.throwIfAborted();
+        server = spawnNext([...(production ? ['start', shadow] : ['dev', shadow, '--webpack']), '--port',String(webPort),'--hostname','127.0.0.1']);
+        const aiRoutes = ai ? [`/projects/${fixture.matterId}/assistant/chat/${fixture.chatId}`] : [];
+        for (const route of [...aiRoutes, '/login', '/assistant', `/projects/${fixture.matterId}`, `/projects/${fixture.matterId}/overview`, `/projects/${fixture.matterId}/drafts`, '/api/auth/session']) {
+            await until('candidate web '+route, async () => {
+                if (server.exitCode !== null) throw new Error('Candidate web boot failed: '+fs.readFileSync(logFile,'utf8').slice(-2200));
+                try { const response=await fetch(webUrl+route,{signal:AbortSignal.any([signal,AbortSignal.timeout(150000)])}); await response.arrayBuffer(); return response.status<500; } catch(error) { if(signal.aborted) throw error; return false; }
+            },180000);
+        }
+        const log = fs.openSync(browserLog,'a',0o600);
+        browser = spawn(process.execPath,[path.join(repo,'tests/browser/node_modules/@playwright/test/cli.js'),'test','--config',configPath,`--project=${browserProject}`,'--workers=1','--retries=0','--reporter=list','--output',path.join(work,'browser-output')], { cwd:repo, env:{...childEnv,TMPDIR:browserTmp,CI:'1',PLAYWRIGHT_BASE_URL:webUrl,NORTHWRIT_ACCEPTANCE_MANIFEST:manifest},detached:true,stdio:['ignore',log,log] }); fs.closeSync(log);
+        const code = await new Promise((resolve,reject) => {browser.once('error',reject); browser.once('exit',resolve);});
+        if (code !== 0) throw new Error('Connected browser acceptance failed: '+fs.readFileSync(browserLog,'utf8').slice(-3800));
+    } finally {
+        signal.removeEventListener('abort', onAbort);
+        await stop(browser);
+        await stop(server);
+        await stop(build);
+        await fs.promises.rm(browserTmp, {recursive:true,force:true});
+    }
 };

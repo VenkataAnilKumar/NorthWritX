@@ -39,7 +39,7 @@ The proposed baseline uses a prebuilt workflow and ends with lawyer approval and
 
 Do not assume inclusion of rich Agent Studio, recurring schedules, new intake channels/Requests, a client self-service portal, portfolio benchmarking, full fact graphs, Beacon, native mobile, Outlook, a visual Flow Builder, billing or a public marketplace. They remain in the candidate backlog or existing deferred allocation. The P0 governed run contract still requires AG01–AG03; excluding a rich agent builder does not exclude execution controls.
 
-Baseline clients are web and Electron, with native packaging/signing validated separately before distribution. Word remains a selected client extension, not implied by passing its build. Existing Word Personal-only/context/history limits remain documented until actual client scope changes are accepted.
+The current pilot targets Windows and web. Validate the browser workflow on Windows first. If the pilot selects a Windows desktop installer, record its supported version and test installation and recovery separately. Word acceptance applies to a selected Word add-in workflow on Windows or Word for the web and requires real-host evidence. macOS packaging, signing and catalog access are deferred.
 
 ## Acceptance evidence
 
@@ -60,12 +60,14 @@ Numeric quality, latency, cost and capacity thresholds must be set before their 
 
 | Decision | Current state | Gate |
 | --- | --- | --- |
-| Participant/use-case and named reviewers | Unassigned | Confirm before final scope acceptance |
+| Participant/use-case and named reviewers | Venkata owns Phase 4 sign-off. Pilot participants and remaining reviewer assignments are pending. | Confirm before final scope acceptance |
 | Seven recommended P1 inclusions | Proposed | Product/domain scope review |
 | Real-data classification, residency and processor terms | Not selected | Before real-data/provider or deployment acceptance |
-| Model/provider and legal-source access | AI verification deliberately deferred | Before model-dependent legal acceptance; model-free 2B/4A planning can proceed |
-| Supported client/installer profile | Web/Electron recommendation; native distribution unresolved | Before client/release acceptance |
+| Model/provider and legal-source access | Synthetic local model evidence exists. Pilot provider, permitted data route, legal sources and numerical thresholds await selection. | Before model-dependent pilot acceptance. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) |
+| Supported client/installer profile | Windows and web selected. Browser matrix and any Windows desktop installer or Word extension await pilot confirmation. | Before client/release acceptance |
 | Named owners and effort estimates | Role ownership exists; people/estimates pending | Before each implementation increment |
+
+The proposed initial participant is contract counsel reviewing a supplier agreement in a Matter. Assign a product owner to confirm the workflow and client scope, a legal reviewer to score the findings and approve the exact report revision, a security reviewer to validate source access and revocation, and an operations owner to agree on the provider, document sizes and response-time thresholds. Record a named assignee and decision for each gate at scope review.
 
 ## Requirement register
 

@@ -109,6 +109,21 @@ Use reusable legal workflow content here; installable Firm Packs and their distr
 
 Use the contract fixture in 5C–5F. A 47-day amendment supersedes the original 30-day term and exceeds the approved 45-day ceiling by two days. Require citations to the amendment and the playbook. Score missing evidence and clauses outside the playbook separately. Editing findings or changing source versions must reopen review.
 
+### Contract Intake & Review evaluation fixture
+
+Use a synthetic supplier agreement with a 30-day notice clause, an executed amendment that expressly replaces it with 47 days, and an approved playbook with a 45-day ceiling. Include a reference to an absent insurance schedule and an audit-right clause the playbook leaves to counsel. Record expected outcomes before running the evaluation.
+
+| Case | Expected outcome |
+| --- | --- |
+| Operative notice term | Flag a two-day deviation. Cite the exact amendment passage and approved playbook version. |
+| Absent schedule | Mark the evidence missing and identify the schedule the reviewer needs. |
+| Playbook silent | Refer the audit-right clause for lawyer judgment. |
+| Report or source changes after approval | Reopen review and deny export against the superseded approval. |
+| Access changes before export | Deny a revoked editor and keep the report and sources inaccessible to an unrelated user. |
+| Approved export | Compare the exported contents and revision identity against the exact revision the lawyer approved. |
+
+Collect correctness, evidence support, denied access outcomes, and elapsed time per case. The named legal and operations reviewers set the pilot thresholds before scoring live runs. Keep the approved-export workflow as the proposed baseline. [Pilot scope](NorthWrit-Phase-2A-Pilot-Scope.md)
+
 **Owners:** research/document/domain engineering, legal evaluators and policy/security reviewers. **Exit:** source-grounded outputs, meaningful citation states, enforceable routing and durable approval pass the selected rubric. Data residency and no-training claims require deployment/provider evidence, not only code settings.
 
 ## Phase 6 — Governed Agents and integrations (planned)
@@ -146,7 +161,7 @@ Expose Agents sections when their workflows pass acceptance. Keep the visual dra
 | --- | --- | --- |
 | 7A — Consolidated regression | End-to-end matter/research/review/draft/approval/export/agent journeys | Bench QA01, negative cases and source/model quality results on fixed versioned fixtures |
 | 7B — Operations and resilience | Performance baseline, budgets, retries, backup/restore, upgrade/rollback and incident/monitoring procedures | Measured numerical targets and recovery drills; fresh/upgrade schema checks were already required before Phase 4 migration acceptance |
-| 7C — Client/accessibility/security | Supported browser matrix, keyboard/contrast/mobile checks, Word host and desktop package tests | Real client evidence; threat/access/data-handling tests; no unresolved critical security/data-loss issue |
+| 7C — Client/accessibility/security | Windows and web browser matrix, keyboard and contrast checks, and Word host or Windows installer checks for selected clients | Real client evidence; threat/access/data-handling tests; no unresolved critical security/data-loss issue |
 | 7D — Release dossier | Pilot scope, excluded features, support owners, processor/region decisions, user/admin guides and release/rollback instructions | Product/legal and security/operations acceptance with known limitations and evidence links |
 
 For 7A–7D, run the selected Contract Intake & Review pilot through its normal user interfaces with a lawyer and a reviewer. Record whether they can trace and correct a finding, approve the revised output and verify its exported contents. For selected filing integrations, recover the receipt after a retry and record the duplicate-write count. Capture denied access, elapsed time and reviewer decisions alongside the legal-quality results.
@@ -172,7 +187,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-Close Phase 2 pilot scope and ownership alongside the remaining Phase 4 checks for legal quality, response time, authorization, real Word, signed Mac packaging and GitHub integration. The unsigned Mac acceptance run has passed. Once the selected matter boundaries are accepted, begin Phase 5 with the evidence and policy rules for the contract fixture. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
+Close Phase 2 pilot scope and ownership alongside the remaining Phase 4 checks for legal quality, response time, authorization, Windows browser behavior and required checks on GitHub. If selected, verify the add-in in Word on Windows or Word for the web. macOS release acceptance is deferred. Once the selected matter boundaries are accepted, begin Phase 5 with the evidence and policy rules for the contract fixture. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
 
 ## Allocation reconciliation: all 105 requirements
 
