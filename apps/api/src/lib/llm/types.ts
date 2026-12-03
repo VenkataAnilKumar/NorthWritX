@@ -148,6 +148,7 @@ export type StreamChatParams = {
     messages: LlmMessage[];
     tools?: OpenAIToolSchema[];
     responseSchema?: Record<string, unknown>;
+    temperature?: number;
     maxIterations?: number;
     callbacks?: StreamCallbacks;
     runTools?: (calls: NormalizedToolCall[]) => Promise<NormalizedToolResult[]>;

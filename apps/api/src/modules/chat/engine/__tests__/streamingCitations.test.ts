@@ -178,7 +178,7 @@ describe("matter chat with explicitly selected sources", () => {
       const question = "Do the selected agreement and amendment specify an early termination fee?";
       const feeClause = "The Customer must pay an early termination fee of CAD 17,500 to terminate for convenience.";
       const quote = scenario === "irrelevant" ? "The amendment requires 47 days of notice."
-        : scenario === "indirect" ? "See the separate schedule for the early termination fee." : feeClause;
+        : scenario === "indirect" ? "The early termination fee is described in a separate schedule." : feeClause;
       const amendmentText = scenario === "fabricated" ? quote.replace("17,500", "21,000")
         : scenario === "irrelevant" ? `${quote}\n${feeClause}` : quote;
       const db = sourceDb({ amendmentText: `${amendmentText}\nEarly termination fee definitions are in the main agreement.` });
@@ -207,6 +207,8 @@ describe("matter chat with explicitly selected sources", () => {
       }
       const result = await runLLMStream({
         ...selection, model: "ollama/qwen2.5:3b", db: db as never, write, selectedSourceQuestion: question,
+        docIndex: { ...selection.docIndex, "doc-1": { ...selection.docIndex["doc-1"], filename: "Amendment.pdf" } },
+        docStore: new Map(selection.docStore).set("doc-1", { storage_path: "amendment", filename: "Amendment.pdf", file_type: "pdf" }),
       });
       expect(streamChatWithTools).toHaveBeenCalledTimes(requiresAssessment ? 2 : 1);
       if (scenario === "supported") {
@@ -235,6 +237,51 @@ describe("matter chat with explicitly selected sources", () => {
     expect(streamChatWithTools).toHaveBeenCalledOnce();
     expect(result.fullText).toBe(`> ${clause} [1]`);
     expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+  });
+
+  it.each([1, 2, 0, 3, "1"])("verifies the relevance of the selected indexed paragraph (%s)", async passage => {
+    const clause = "The early termination fee for convenience is CAD 17,500.";
+    const reference = "The parties will agree the early termination fee in a future schedule.";
+    streamChatWithTools.mockClear();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.responseSchema.properties.passage).toMatchObject({ minimum: 0, maximum: 2 });
+      expect(params.messages[0].content).toContain(clause);
+      expect(params.messages[0].content).toContain(reference);
+      return { fullText: JSON.stringify({ passage }) };
+    });
+    if (passage === 1 || passage === 2) {
+      streamChatWithTools.mockResolvedValueOnce({ fullText: JSON.stringify({ supported: passage === 1 }) });
+    }
+    const result = await runLLMStream({
+      ...selection, model: "ollama/qwen2.5:3b", db: sourceDb({ amendmentText: `${clause}\n${reference}` }) as never,
+      selectedSourceQuestion: "Do the selected documents specify an early termination fee?",
+    });
+    expect(streamChatWithTools).toHaveBeenCalledTimes(passage === 1 || passage === 2 ? 2 : 1);
+    if (passage === 1) {
+      expect(result.fullText).toBe(`> ${clause} [1]`);
+      expect(result.citations).toMatchObject([{ document_id: "amendment", version_id: "amendment-v2", verified: true }]);
+    } else {
+      expect(result.fullText).toContain("couldn't verify a matching passage");
+      expect(result.citations).toEqual([]);
+    }
+  });
+
+  it("excludes a bare cross-reference before assessing a quoted term", async () => {
+    const clause = "The early termination fee for convenience is CAD 17,500.";
+    const reference = "Section 22. See the amendment for the early termination fee.";
+    streamChatWithTools.mockClear();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.responseSchema.properties).toHaveProperty("supported");
+      expect(params.messages[0].content).toContain(clause);
+      expect(params.messages[0].content).not.toContain(reference);
+      return { fullText: '{"supported":true}' };
+    });
+    const result = await runLLMStream({
+      ...selection, model: "ollama/qwen2.5:3b", db: sourceDb({ amendmentText: `${reference}\n${clause}` }) as never,
+      selectedSourceQuestion: "Do the selected documents specify an early termination fee?",
+    });
+    expect(streamChatWithTools).toHaveBeenCalledOnce();
+    expect(result.fullText).toBe(`> ${clause} [1]`);
   });
 
   it("checks both indexed versions and withholds a missing exact term before inference", async () => {

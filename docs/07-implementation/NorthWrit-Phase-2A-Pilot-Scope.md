@@ -63,7 +63,7 @@ Numeric quality, latency, cost and capacity thresholds must be set before their 
 | Participant/use-case and named reviewers | Venkata owns Phase 4 sign-off. Pilot participants and remaining reviewer assignments are pending. | Confirm before final scope acceptance |
 | Seven recommended P1 inclusions | Proposed | Product/domain scope review |
 | Real-data classification, residency and processor terms | Not selected | Before real-data/provider or deployment acceptance |
-| Model/provider and legal-source access | Synthetic local model evidence exists. Pilot provider, permitted data route, legal sources and numerical thresholds await selection. | Before model-dependent pilot acceptance. [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) |
+| Model/provider and legal-source access | Venkata approved local Ollama Qwen2.5 3B and a 30-second target for Phase 4 bounded single-term lookup on synthetic contract pairs up to 24,000 indexed characters. Providers, permitted data routes and legal sources for broader pilot workflows await selection. | Before model-dependent pilot acceptance. [Approved evaluation profile](NorthWrit-Phase-4-Model-Reliability.md#approved-phase-4-evaluation-profile) |
 | Supported client/installer profile | Windows and web selected. Browser matrix and any Windows desktop installer or Word extension await pilot confirmation. | Before client/release acceptance |
 | Named owners and effort estimates | Role ownership exists; people/estimates pending | Before each implementation increment |
 
