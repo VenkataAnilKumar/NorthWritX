@@ -70,9 +70,19 @@ export function selectedSourceTerm(question: string): string | undefined {
   return term && !/\b(?:and|or|but|with|without|except|then)\b/i.test(term) ? term : undefined;
 }
 
+function normalizedWords(value: string): string {
+  return value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
+}
+
 export function mentionsSelectedSourceTerm(quote: string, term: string): boolean {
-  const words = (value: string) => value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
-  return ` ${words(quote)} `.includes(` ${words(term)} `);
+  return ` ${normalizedWords(quote)} `.includes(` ${normalizedWords(term)} `);
+}
+
+export function isStandaloneTermReference(quote: string, term: string): boolean {
+  const text = normalizedWords(quote);
+  if (!/^(?:(?:section|article|clause|paragraph) (?:\d+ )+)?(?:see|refer to) /.test(text)) return false;
+  const phrase = normalizedWords(term);
+  return ["", "the ", "a ", "an "].some(article => text.endsWith(` for ${article}${phrase}`));
 }
 
 export function selectedTermExcerpts(text: string, term: string): { excerpts: string; matchingLines: string[] } {

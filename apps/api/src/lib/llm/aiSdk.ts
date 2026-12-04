@@ -567,6 +567,7 @@ export async function streamAiSdk(
         : {}),
       tools,
       ...(params.responseSchema ? { output: sdk.Output.object({ schema: sdk.jsonSchema(params.responseSchema as JSONSchema7) }) } : {}),
+      ...(params.temperature !== undefined ? { temperature: params.temperature } : {}),
       maxOutputTokens: maxOutputTokensFor(
         config.provider,
         config.defaultMaxOutputTokens?.(params.reasoning),

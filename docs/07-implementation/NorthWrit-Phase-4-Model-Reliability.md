@@ -187,6 +187,22 @@ For a candidate passage, the server checks a verbatim match against the selected
 
 On December 3, the initial version returned the CAD 17,500 fee and its condition with one verified amendment citation in 38 seconds using `ollama/qwen2.5:3b` on CPU. A repeat returned an empty selection even though the fee was present. For a single matching DOCX line of at most 900 characters, the server now passes that exact line directly to the relevance assessment. It uses the model to select among multiple candidates. This removes the intermittent selection step from the single-line case.
 
-In the final API rerun, the fee-present answer completed in 8 seconds with one live Qwen2.5 3B relevance call and one verified exact-version citation. The fee-absent turn completed in 2 seconds after checking both indexed versions, with zero provider calls and zero citations. A third fixture mentioned the fee only in a reference to an unavailable schedule. The live assessor returned `supported: false`, and the API withheld the answer and citation in 11 seconds. All three ran through normal authenticated Matter routes and passed access and revocation checks. Pilot provider, representative documents, and agreed latency targets remain open.
+In the first application rerun, the fee-present answer completed in 8 seconds with one live Qwen2.5 3B relevance call and one verified exact-version citation. The fee-absent turn completed in 2 seconds after checking both indexed versions, with zero provider calls and zero citations. A third fixture mentioned the fee only in a reference to an unavailable schedule. The live assessor returned `supported: false`, and the API withheld the answer and citation in 11 seconds. All three ran through normal authenticated Matter routes and passed access and revocation checks. These runs preceded approval of the evaluation profile.
 
 A connected Chromium run on the production web build reopened the persisted fee answer, followed its citation to the exact amendment version, and verified that the saved draft's DOCX export contained the fee and both selected version identifiers. All eight checks in that disposable run passed.
+
+#### Approved Phase 4 evaluation profile
+
+Venkata approved local Ollama `qwen2.5:3b`, synthetic contract pairs up to 24,000 indexed characters, and a 30-second maximum response time for bounded single-term lookup. Measure elapsed time from sending the authenticated Matter request through closure of its response stream. An affirmative result needs the correct condition and an exact-version citation. A missing or insufficient term requires a withheld answer with zero citations.
+
+The competing-reference fixture has a cross-reference in the agreement and the 180-day data retention period in the amendment. The initial two-call path returned the correct citation at 45 seconds and failed the approved time target. A single decision over numbered paragraphs returned the right clause in 9.1 seconds, then incorrectly chose the cross-reference on repeat. The revised path excludes standalone references and separately checks whether the candidate states the requested term. When several short DOCX paragraphs remain, Ollama selects a server-owned paragraph by number before that check. The relevance checks use temperature zero and explicitly accept conditional rules that state the condition. The API verifies the verbatim passage and current access before emitting it.
+
+| Synthetic Matter API case | Elapsed | Result |
+| --- | ---: | --- |
+| Early termination fee present | 6.3 s | Exact-version citation to the fee and its condition |
+| Early termination fee absent | 0.4 s | Withheld, zero model calls and citations |
+| Reference to an unavailable fee schedule | 5.8 s | Withheld, zero citations |
+| Conditional service credit at 24,000 indexed characters | 6.3 s and 6.5 s on repeat | Both runs cited the exact amendment version |
+| Data retention term with a competing cross-reference | 7.2 s | Exact-version citation to the 180-day provision |
+
+All evaluations passed the approved 30-second target with live Ollama access where a model call was required. The runs also verified foreign-access denial, unavailable sources, and revocation during a held provider request. Each isolated stack removed its own resources. The evaluation used synthetic Word documents for the bounded Phase 4 question format.
