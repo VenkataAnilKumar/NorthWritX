@@ -4,7 +4,7 @@ Updated: November 16, 2026
 
 **Status as of November 27, 2026.** Phases 1 and 3 are complete. Phase 2 has documented foundation work, with pilot scope, ownership, and reviewer sign-off open. The repository organization, expanded layout, and root npm workspace are merged. The application baseline passed all seven PR checks and was verified on remote `main` at merge commit `d7e899526a389cbbe684b18618b32df98ccea237`. [PR #4](https://github.com/VenkataAnilKumar/NorthWritX/pull/4) · [Configuration verification](NorthWrit-Configuration-Verification.md)
 
-Phase 4's core matter workflow is implemented and in acceptance. Drafts include saved revision comparison, recovery, and checked export. The cited amendment opened and exported to DOCX in Linux Electron. Three focused insurance-question runs returned two verified passages. The unsigned Apple Silicon smoke test passed. Broader model quality and latency, Windows browser acceptance, real Word-host testing if selected, and reviewer sign-off remain open. macOS release validation is deferred. Phases 5–7 are planned. Phases 8–11 are conditional post-pilot proposals. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-acceptance-follow-up) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) · [Client verification](NorthWrit-Phase-4-Client-Verification.md)
+Phase 4's core matter workflow is implemented. The production web checks and approved bounded AI evaluation passed. Venkata approved web scope for Phase 4 and deferred Windows browser acceptance to Phase 7 client validation. GitHub required-check enforcement, selected scope decisions, and final reviewer sign-off remain open. Real Word-host verification applies if the add-in is selected. Phases 5–7 are planned. Phases 8–11 are conditional post-pilot proposals. [Closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) · [Client verification](NorthWrit-Phase-4-Client-Verification.md)
 
 Application baseline: subsequent GitHub changes through `7c08dba` include [PR #5](https://github.com/VenkataAnilKumar/NorthWritX/pull/5) (configuration/documentation alignment) and [PR #6](https://github.com/VenkataAnilKumar/NorthWritX/pull/6) (reference archive retirement). [ADR 0004](../decisions/0004-retire-source-reference-archive.md) and the [source provenance record](../06-technical/NorthWrit-Source-Provenance.md) govern the retained source history. Earlier verification statements refer to their own revisions.
 
@@ -91,7 +91,7 @@ Use the [current implementation](../06-technical/NorthWrit-Current-Implementatio
 
 ### Gate for Phase 4
 
-The merged repository baseline supported Phase 4 planning. Review the [extension map](NorthWrit-Phase-4-Extension-Map.md), assign owners, and define synthetic two-user/two-matter acceptance fixtures before implementing the legal workspace. Keep package boundaries, migration history, attribution and existing stored-format compatibility. Fresh and upgraded database journeys and unsigned Mac packaging have since passed. Current release checks cover Windows and web, the real Word host if selected, and production URLs and policies.
+The merged repository baseline supported Phase 4 planning. Review the extension map, assign owners, and define synthetic two-user/two-matter acceptance fixtures before implementing the legal workspace. Keep package boundaries, migration history, attribution and existing stored-format compatibility. Fresh and upgraded database journeys and unsigned Mac packaging have since passed. Release checks include Windows browser evidence in Phase 7, a real Word host if selected, and production URLs and policies. [Extension map](NorthWrit-Phase-4-Extension-Map.md)
 
 ### Conditional growth
 
@@ -186,7 +186,7 @@ Work:
 
 Canadian source integrations, CiteCheck, Shield and approval workflows remain in their planned later phases.
 
-**Acceptance progress.** The connected browser workflow passed without AI on fresh and upgraded databases, covering upload, draft history and restore, authenticated DOCX export, and access denial after revocation. The direct lookup returned the amendment's 47-day notice period and version-bound citation in under one second. The live missing-fee repeat correctly reported that neither selected file specified an amount. Repeatability across AI workflows, Windows and web client acceptance, and product, legal, and security sign-off remain open. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
+**Acceptance progress.** The connected web workflow passed on fresh and upgraded databases, covering upload, draft history and restore, authenticated DOCX export, and access denial after revocation. The approved bounded single-term evaluation passed with local Qwen2.5 3B. Required GitHub checks and product, legal, security, and operations sign-off remain open. Phase 7 tracks Windows browser acceptance. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
 
 Deliverables: Workspace UI; matter/access model and migrations; settings map; working matter-to-draft journey.
 
@@ -335,4 +335,4 @@ Selected authority treatment RS10, multi-model comparison RS09, legal hold MT08,
 - [UI specification](../05-design/Northwrit_UI-Spec.md)
 - [NorthWrit and Harvey feature comparison](../03-market/Northwrit_vs_Harvey_Feature-Comparison.md)
 
-**Immediate next action.** Close the Phase 2 scope and ownership decisions. Complete Phase 4 acceptance by evaluating reliability across the selected AI workflows, measuring response times against agreed targets, verifying the matter workflow on Windows and web and the Word add-in in a real host if selected, and recording reviewer decisions before starting Phase 5. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md) · [Local AI performance benchmark](NorthWrit-Phase-4-CPU-Performance.md)
+**Immediate next action.** Close the Phase 2 scope and ownership decisions, enforce the required GitHub checks on `main`, and record reviewer sign-off for Phase 4's verified web and bounded AI scope before starting Phase 5. Run real Word-host verification if the pilot includes it. Phase 7 tracks Windows browser acceptance. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md) · [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)

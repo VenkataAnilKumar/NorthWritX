@@ -13,7 +13,20 @@ Only workflows in the root `.github/workflows/` directory execute in this reposi
 | Matter acceptance (fresh and upgrade) | Disposable real Auth/API/database/worker and connected Chromium checks for matter access, source versions, draft history, comparison, recovery, DOCX export, and revocation | Root lockfile, Docker, Chromium, LibreOffice, and the pinned upgrade baseline `7fb51fe` |
 | Packaged Apple Silicon acceptance | Bundled database upgrade, unsigned packaging, first launch, extraction, and workspace persistence across relaunch | Manual workflow run on Apple Silicon with Go, locked workspace dependencies, pinned native services, and a synthetic workflow catalog |
 
-The application jobs run root npm aliases, preserving their exit status. Telemetry is disabled for verification. Change filters include root command/configuration files, repository tooling, documentation and application paths so a renamed entry point cannot silently bypass validation. None of these jobs deploys, publishes images or starts the standalone cloud baseline.
+The application jobs run root npm aliases, preserving their exit status. Telemetry is disabled for verification. NorthWrit CI runs on all pull requests so GitHub can require its core jobs on `main`. Pushes to `main` use filters covering root commands and configuration, repository tooling, documentation, and application paths. All verification runs use build-only or disposable services.
+
+### Required status checks for `main`
+
+After the updated workflow merges and runs, a repository administrator can require the following GitHub Actions checks in a ruleset targeting `main`.
+
+- `Repository entry points`
+- `backend`
+- `frontend`
+- `word-addin`
+- `Matter acceptance (fresh)`
+- `Matter acceptance (upgrade)`
+
+The three container-image checks apply to changes that trigger the separate container workflow. The Apple Silicon packaging check runs on manual dispatch. GitHub keeps required checks pending when path filtering skips the workflow that reports them. [GitHub required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)
 
 ## Container build gate
 
