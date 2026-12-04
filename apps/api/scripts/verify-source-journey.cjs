@@ -570,7 +570,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx('connectedjourneyneedle synthetic contract source. Governing law is Ontario.'));
         await check('connected Chromium owner/viewer source draft history DOCX and revocation journey',async()=>{
             const { runConnectedMatter }=require(path.join(repo,'tests/browser/run-isolated-matter.cjs'));
-            await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
+            evidence.runtime.browser_host = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
                 matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,
                 owner:{email:a.email,password:a.password},viewer:{email:b.email,password:b.password},
             }});
