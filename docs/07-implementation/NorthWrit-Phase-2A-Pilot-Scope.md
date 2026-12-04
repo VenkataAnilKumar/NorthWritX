@@ -39,7 +39,7 @@ The proposed baseline uses a prebuilt workflow and ends with lawyer approval and
 
 Do not assume inclusion of rich Agent Studio, recurring schedules, new intake channels/Requests, a client self-service portal, portfolio benchmarking, full fact graphs, Beacon, native mobile, Outlook, a visual Flow Builder, billing or a public marketplace. They remain in the candidate backlog or existing deferred allocation. The P0 governed run contract still requires AG01–AG03; excluding a rich agent builder does not exclude execution controls.
 
-The current pilot targets Windows and web. Validate the browser workflow on Windows first. If the pilot selects a Windows desktop installer, record its supported version and test installation and recovery separately. Word acceptance applies to a selected Word add-in workflow on Windows or Word for the web and requires real-host evidence. macOS packaging, signing and catalog access are deferred.
+Phase 4 closes on the verified web scope approved by Venkata. Windows browser acceptance is tracked in the Phase 7 client-validation milestone. If the pilot selects a Windows desktop installer, record its supported version and test installation and recovery separately. Word acceptance for a selected add-in workflow requires real-host evidence in Word on Windows or Word for the web. macOS packaging, signing and catalog access are deferred.
 
 ## Acceptance evidence
 
@@ -64,7 +64,7 @@ Numeric quality, latency, cost and capacity thresholds must be set before their 
 | Seven recommended P1 inclusions | Proposed | Product/domain scope review |
 | Real-data classification, residency and processor terms | Not selected | Before real-data/provider or deployment acceptance |
 | Model/provider and legal-source access | Venkata approved local Ollama Qwen2.5 3B and a 30-second target for Phase 4 bounded single-term lookup on synthetic contract pairs up to 24,000 indexed characters. Providers, permitted data routes and legal sources for broader pilot workflows await selection. | Before model-dependent pilot acceptance. [Approved evaluation profile](NorthWrit-Phase-4-Model-Reliability.md#approved-phase-4-evaluation-profile) |
-| Supported client/installer profile | Windows and web selected. Browser matrix and any Windows desktop installer or Word extension await pilot confirmation. | Before client/release acceptance |
+| Supported client/installer profile | Web approved as the Phase 4 closeout scope. Windows browser validation is deferred to Phase 7. The pilot browser matrix and any Windows desktop installer or Word extension await confirmation. | Before client/release acceptance |
 | Named owners and effort estimates | Role ownership exists; people/estimates pending | Before each implementation increment |
 
 The proposed initial participant is contract counsel reviewing a supplier agreement in a Matter. Assign a product owner to confirm the workflow and client scope, a legal reviewer to score the findings and approve the exact report revision, a security reviewer to validate source access and revocation, and an operations owner to agree on the provider, document sizes and response-time thresholds. Record a named assignee and decision for each gate at scope review.

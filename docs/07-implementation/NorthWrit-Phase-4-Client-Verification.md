@@ -4,6 +4,8 @@ Verification ran on November 27, 2026 against `ca36888`. The scope is the select
 
 ## Windows browser acceptance
 
+Venkata deferred this test to Phase 7 client validation. Use the following procedure for that milestone when a Windows host is available. [Client validation milestone](NorthWrit-Phased-Delivery-Plan.md#phase-7--pilot-validation-and-release-preparation-planned)
+
 Run the connected matter workflow from a supported browser on Windows against a reachable test instance with disposable data. Record the Windows build, browser and version, candidate commit, and test instance. Use separate browser profiles for a matter owner and a second synthetic account.
 
 1. As owner, upload a synthetic agreement and amendment. Wait for processing, select the amendment’s exact version, and open its supporting passage.
@@ -21,7 +23,7 @@ On December 1, the disposable Next.js production build passed and served the con
 
 The add-in application and end-to-end test type checks passed. Three server tests verified task-pane serving, authenticated API proxying, and backend-origin validation. Seven Chromium tests passed with the Office.js shim and intercepted API responses. They cover citation chips, selecting exact text, declining to select a missing quote, case-insensitive matching, document structure, and applying a tracked edit to a heading.
 
-The current pilot targets Windows and web. The connected browser checks in Linux provide baseline evidence. Run the matter workflow on a supported Windows browser for Windows acceptance. If Word is selected, run the citation and editing workflow in Word on Windows or an authenticated Word for the web session that permits sideloading. This Linux environment has no such authenticated session.
+The connected browser checks on Linux provide the Phase 4 web evidence. If Word is selected, run the citation and editing workflow in Word on Windows or an authenticated Word for the web session that permits sideloading. This Linux environment has no such authenticated session.
 
 ## Desktop checks
 

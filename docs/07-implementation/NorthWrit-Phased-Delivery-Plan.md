@@ -161,7 +161,7 @@ Expose Agents sections when their workflows pass acceptance. Keep the visual dra
 | --- | --- | --- |
 | 7A — Consolidated regression | End-to-end matter/research/review/draft/approval/export/agent journeys | Bench QA01, negative cases and source/model quality results on fixed versioned fixtures |
 | 7B — Operations and resilience | Performance baseline, budgets, retries, backup/restore, upgrade/rollback and incident/monitoring procedures | Measured numerical targets and recovery drills; fresh/upgrade schema checks were already required before Phase 4 migration acceptance |
-| 7C — Client/accessibility/security | Windows and web browser matrix, keyboard and contrast checks, and Word host or Windows installer checks for selected clients | Real client evidence; threat/access/data-handling tests; no unresolved critical security/data-loss issue |
+| 7C — Client/accessibility/security | Windows browser acceptance deferred from Phase 4, web browser matrix, keyboard and contrast checks, and Word host or Windows installer checks for selected clients | Real client evidence; threat/access/data-handling tests; no unresolved critical security/data-loss issue |
 | 7D — Release dossier | Pilot scope, excluded features, support owners, processor/region decisions, user/admin guides and release/rollback instructions | Product/legal and security/operations acceptance with known limitations and evidence links |
 
 For 7A–7D, run the selected Contract Intake & Review pilot through its normal user interfaces with a lawyer and a reviewer. Record whether they can trace and correct a finding, approve the revised output and verify its exported contents. For selected filing integrations, recover the receipt after a retry and record the duplicate-write count. Capture denied access, elapsed time and reviewer decisions alongside the legal-quality results.
@@ -187,7 +187,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-Close Phase 2 pilot scope and ownership alongside the remaining Phase 4 checks for legal quality, response time, authorization, Windows browser behavior and required checks on GitHub. If selected, verify the add-in in Word on Windows or Word for the web. macOS release acceptance is deferred. Once the selected matter boundaries are accepted, begin Phase 5 with the evidence and policy rules for the contract fixture. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
+Close Phase 2 pilot scope and ownership alongside Phase 4 reviewer sign-off and enforcement of the required GitHub checks. The approved web workflow and bounded AI evaluation have passed. Run any additional checks required by selected scope, including real Word-host verification if selected. Phase 7 tracks Windows browser acceptance. Once the selected matter boundaries are accepted, begin Phase 5 with the evidence and policy rules for the contract fixture. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
 
 ## Allocation reconciliation: all 105 requirements
 
