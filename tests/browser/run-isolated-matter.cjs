@@ -12,6 +12,13 @@ async function stop(child) {
     try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
 }
 exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, production = false }) {
+    const remoteEndpoint = process.env.NORTHWRIT_PLAYWRIGHT_ENDPOINT;
+    if (remoteEndpoint) {
+        const endpoint = new URL(remoteEndpoint);
+        if (endpoint.protocol !== 'ws:' || endpoint.hostname !== '127.0.0.1' || !endpoint.port || endpoint.username || endpoint.password || endpoint.search) {
+            throw new Error('Use a private loopback Playwright endpoint without credentials in the URL.');
+        }
+    }
     const app = path.join(repo, 'apps/web');
     const shadowRepo = path.join(work, 'candidate');
     const shadow = path.join(shadowRepo, 'apps/web'); fs.mkdirSync(shadow,{recursive:true});
@@ -42,7 +49,11 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     const extraProjects = ai
         ? `module.exports.projects = [{ name: "isolated-matter-ai", testMatch: /matter-ai-acceptance\\.spec\\.ts/ }];`
         : "";
-    fs.writeFileSync(configPath, `const base=require(${JSON.stringify(path.join(repo,'tests/browser/playwright.config.ts'))}).default; module.exports={...base,testDir:${JSON.stringify(path.join(repo,'tests/browser/e2e'))},webServer:undefined,use:{...base.use,launchOptions:{executablePath:${JSON.stringify(process.env.NORTHWRIT_CHROMIUM_PATH || '/usr/bin/chromium')}}}}; ${extraProjects}`);
+    const browserOptions = remoteEndpoint
+        ? { connectOptions: { wsEndpoint: remoteEndpoint } }
+        : { launchOptions: { executablePath: process.env.NORTHWRIT_CHROMIUM_PATH || '/usr/bin/chromium' } };
+    fs.writeFileSync(configPath, `const base=require(${JSON.stringify(path.join(repo,'tests/browser/playwright.config.ts'))}).default; module.exports={...base,testDir:${JSON.stringify(path.join(repo,'tests/browser/e2e'))},webServer:undefined,use:{...base.use,...${JSON.stringify(browserOptions)}}}; ${extraProjects}`);
+    const browserReport = path.join(work, 'browser-platform.json');
     const logFile = path.join(work, 'web.log'), browserLog = path.join(work, 'browser.log');
     // Chromium SingletonSocket paths must fit the Linux Unix-socket limit.
     const browserTmp = fs.mkdtempSync(path.join(os.tmpdir(), "nw-pw-"));
@@ -77,9 +88,12 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
             },180000);
         }
         const log = fs.openSync(browserLog,'a',0o600);
-        browser = spawn(process.execPath,[path.join(repo,'tests/browser/node_modules/@playwright/test/cli.js'),'test','--config',configPath,`--project=${browserProject}`,'--workers=1','--retries=0','--reporter=list','--output',path.join(work,'browser-output')], { cwd:repo, env:{...childEnv,TMPDIR:browserTmp,CI:'1',PLAYWRIGHT_BASE_URL:webUrl,NORTHWRIT_ACCEPTANCE_MANIFEST:manifest},detached:true,stdio:['ignore',log,log] }); fs.closeSync(log);
+        const browserEnv = { ...childEnv, TMPDIR:browserTmp, CI:'1', PLAYWRIGHT_BASE_URL:webUrl, NORTHWRIT_ACCEPTANCE_MANIFEST:manifest, NORTHWRIT_BROWSER_REPORT:browserReport };
+        if (process.env.NORTHWRIT_EXPECT_BROWSER_PLATFORM) browserEnv.NORTHWRIT_EXPECT_BROWSER_PLATFORM = process.env.NORTHWRIT_EXPECT_BROWSER_PLATFORM;
+        browser = spawn(process.execPath,[path.join(repo,'tests/browser/node_modules/@playwright/test/cli.js'),'test','--config',configPath,`--project=${browserProject}`,'--workers=1','--retries=0','--reporter=list','--output',path.join(work,'browser-output')], { cwd:repo, env:browserEnv,detached:true,stdio:['ignore',log,log] }); fs.closeSync(log);
         const code = await new Promise((resolve,reject) => {browser.once('error',reject); browser.once('exit',resolve);});
         if (code !== 0) throw new Error('Connected browser acceptance failed: '+fs.readFileSync(browserLog,'utf8').slice(-3800));
+        if (!ai) return { ...JSON.parse(fs.readFileSync(browserReport, 'utf8')), transport: remoteEndpoint ? 'remote' : 'local' };
     } finally {
         signal.removeEventListener('abort', onAbort);
         await stop(browser);
