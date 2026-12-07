@@ -100,8 +100,56 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 | 5B — Canadian research | Permitted source adapters, Bearings, filters/provenance and research memo schema | Source-by-source coverage/limitations, failure states and lawyer-reviewed synthetic questions; no inferred CanLII/publisher entitlement |
 | 5C — CiteCheck and evidence continuity | Four claim-support states, exact passage/version references and stale-evidence handling | Evaluation cases distinguish Verified, Unverified, Contradicted and Unavailable; a URL alone never satisfies verification; authority treatment is separate |
 | 5D — Review Grid and Contract Intelligence | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | Generated findings match inspected source evidence; missing/OCR/processing failures are visible; human changes remain distinguishable |
-| 5E — Folio approval | Review states bound to exact output versions, evidence and outbound payloads | Output/evidence changes invalidate dependent approval; approval cannot be reused for a different action or version |
-| 5F — Legal acceptance | Complete researched/reviewed/drafted/approved work-product journey | Product/legal rubric, named reviewer findings, false-support/error cases and unresolved limits recorded; all selected policy checks pass |
+| 5E — Folio approval | Folio review and export bound to exact output and evidence versions | Output/evidence changes invalidate dependent approval; approval cannot be reused for a different action or version |
+| 5F — Legal acceptance | Score a cited Canadian research memo and a separate reviewed contract export | Product/legal rubric, named reviewer findings, false-support/error cases and unresolved limits recorded; all selected policy checks pass |
+
+### Phase 5 acceptance register
+
+The 17 P0 rows form the baseline. Five P1 rows are proposed for the contract workflow. Product confirms their inclusion before 5D. Other optional rows require explicit selection. Role owners below are proposed. Record a named owner and reviewer for each selected row before its acceptance run. [Pilot scope](NorthWrit-Phase-2A-Pilot-Scope.md)
+
+| ID | Requirement | Pilot decision | Increment | Evidence owner | Acceptance evidence |
+| --- | --- | --- | --- | --- | --- |
+| RS01 | Answer Engine | P0 · Baseline | 5B | Research | Answer an in-scope legal question from permitted sources and document gaps. |
+| RS02 | Bearings | P0 · Baseline | 5B | Legal | Apply the selected jurisdiction and research scope to a synthetic question. |
+| RS03 | Source Filters | P0 · Baseline | 5B | Research | Court, jurisdiction and date filters exclude an out-of-scope record. |
+| RS04 | Source Labels and Synthesis | P0 · Baseline | 5B | Legal | Trace each synthesized proposition to a labelled source and jurisdiction. |
+| RS05 | CiteCheck | P0 · Baseline | 5C | Legal | Score the four claim-support states against reviewer-labelled passages. |
+| RS06 | Research Memo | P0 · Baseline | 5B | Legal | Open the passages cited in a saved memo and inspect its scope and limitations. |
+| RS07 | Deep Research | P1 · Unselected | 5B | Research | If selected, trace a multi-step research run through its source and usage limits. |
+| RV03 | Review Grid | P1 · Proposed | 5D | Document engineering | Open the exact supporting passage from each scored grid cell. |
+| RV04 | OCR and Email Ingestion | P1 · Unselected | 5D | Document engineering | Identify missing OCR pages and preserve email attachment provenance. |
+| RV05 | Auto-Sort | P1 · Unselected | 5D | Document engineering | Check assigned categories and record a manual correction. |
+| RV06 | Precedent Bank | P1 · Unselected | 5D | Knowledge owner | Retrieve an authorized precedent version and deny an inaccessible one. |
+| DR01 | Draft from Precedent | P1 · Proposed | 5D | Legal | Trace generated draft language to the approved precedent revision. |
+| DR02 | Playbooks | P1 · Proposed | 5D | Legal | Resolve the applicable playbook version and its 45-day ceiling. |
+| DR03 | Playbook Check and Redline | P1 · Proposed | 5D | Legal | Cite the controlling amendment and propose a distinguishable lawyer-reviewable edit. |
+| DR04 | Redline Report | P1 · Proposed | 5D | Legal | Compare report findings with the proposed edits and source versions. |
+| MT03 | Privacy Setting | P0 · Baseline | 5A | Product and security | Change Matter privacy and test effective access across UI, API and jobs. |
+| SO03 | Review States | P0 · Baseline | 5E | Domain engineering | Finalize an approved revision and reject an export racing with invalidation. |
+| SO06 | Export (PDF, Excel, branding) | P1 · Unselected | 5E | Document engineering | Verify approved revision, content and branding in each selected export format. |
+| SO09 | Timelines | P1 · Unselected | 5D | Legal | Open a cited event and correct an ambiguous or conflicting date. |
+| CN01 | Provider Adapters | P0 · Baseline | 5A | API engineering | Observe the selected adapter and reject an unauthorized destination on retry. |
+| SH01 | Processing Policy | P0 · Baseline | 5A | Security | Reject mixed eligible and ineligible document versions before inference. |
+| SH02 | Model Gateway | P0 · Baseline | 5A | API engineering | Trace model dispatch and retries through the approved gateway. |
+| SH03 | Shield Log | P0 · Baseline | 5A | Security | Correlate decisions and outcomes and deny unauthorized log access. |
+| SH04 | Outbound Boundary | P0 · Baseline | 5A | Security | Observe zero disallowed sends across API, worker and model processes. |
+| SH06 | Smart Routing | P1 · Unselected | 5A | API engineering | Exercise selected routing rules and reject a forbidden fallback. |
+| SH07 | Redact and Restore | P1 · Unselected | 5A | Security | Inspect outbound redaction and verify only authorized restoration. |
+| SA02 | Encryption | P0 · Baseline | 5A | Operations | Inspect transport and at-rest encryption for selected stores and backups. |
+| SA04 | No Training | P0 · Baseline | 5A | Operations and legal | Verify data flow, runtime configuration and applicable processor terms for each permitted route. |
+| SA05 | Retention and Deletion | P0 · Baseline | 5A | Operations | Exercise deletion and document retention and expiry across indexes, logs and backups. |
+| SA09 | Audit Trail | P0 · Baseline | 5A | Security | Trace actor, action and revision across processing, review and export and verify access restrictions. |
+| SA12 | Canadian Residency | P1 · Conditional | 5A | Operations | If Canadian residency is required, verify regions for processing, storage, backups and subprocessors. |
+
+### Evaluation decisions and Phase 5 exit
+
+**5B source access.** Proposed first collection for legal review is a versioned local snapshot of Ontario statutes from Ontario e-Laws. Before acquisition, record permission for retrieval, storage, quotation and export, the coverage dates and the approved route. Bind each test to a specific version. A separate external adapter requires an approved destination. Exercise an in-scope question, an out-of-scope question and an unavailable source.
+
+**5C scoring.** Before live evaluation, legal reviewers label claim–passage pairs across Verified, Unverified, Contradicted and Unavailable. Freeze the set and agreed numeric thresholds. Report counts by expected and observed state and false Verified results divided by all results marked Verified. Report a zero denominator as unevaluable. Score a later source revision or withdrawn access separately from historical support. [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md)
+
+**5D and 5E boundaries.** The proposed contract journey includes both a suggested edit and a redline report, subject to DR03 and DR04 selection. An authorized reviewer approves an exact work-product revision and exports it. Test an unrelated upload that preserves approval, a dependency change during finalization that blocks export, and access revocation. Phase 6 owns the separate recipient, destination and payload checkpoint for external delivery.
+
+**5F sign-off.** Score two journeys on the candidate revision. For Canadian research, go from a scoped question through filtered sources to a cited memo and verify the passage behind each scored claim. For contract review, follow the agreement and amendment through the approved playbook, human review and export of the exact approved revision. Record source versions, reviewer, expected and observed results, case-level timing, unresolved limits and disposition for each journey. The proposed 30-second target in 5A applies to its bounded term lookup.
 
 **Library → Knowledge** starts in Phase 5 with source selection for legal work. Users select authorized matter documents, approved precedents and playbooks, and permitted legal sources. Outputs retain exact versions and passages so reviewers can open the evidence and identify when it changes. Phase 6 adds governed firm-wide collections and Firm Packs.
 

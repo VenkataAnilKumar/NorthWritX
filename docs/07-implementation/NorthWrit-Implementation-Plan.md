@@ -194,7 +194,7 @@ Deliverables: Workspace UI; matter/access model and migrations; settings map; wo
 
 ## Phase 5 — Add NorthWrit capabilities
 
-The first increment specifies local processing controls and acceptance cases for Matter Chat. [Phase 5A Shield plan](NorthWrit-Phase-5A-Shield-Plan.md)
+The [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) maps each allocated requirement to scope, owner and evidence. Phase exit requires a scored Canadian research memo and a reviewed contract export. The first increment specifies local processing controls and acceptance cases for Matter Chat. [Phase 5A Shield plan](NorthWrit-Phase-5A-Shield-Plan.md)
 
 **Goal:** Deliver the Canadian legal and governance capabilities that distinguish NorthWrit.
 
@@ -208,7 +208,7 @@ The first increment specifies local processing controls and acceptance cases for
 | Contract Intelligence: playbook checks, proposed redlines and reports | Harvey Contract Intelligence; LOIS contract work | Selected DR02–DR04; broader portfolio/obligation products are not implied |
 | Library → Knowledge, Precedent Bank and drafting from precedents | Harvey institutional knowledge | Phase 5 source selection covers authorized matter documents, approved precedents and playbooks, and permitted legal sources. Selected RV06/DR01. Firm-wide collections and installable Firm Packs follow in Phase 6. |
 | Fact/source timelines | Harvey chronology patterns | Selected SO09; a complete litigation fact graph/witness workspace is an extension |
-| Folio review, lawyer approval and evidence invalidation | Reviewed legal-work-product workflows | SO03 approval bound to exact version/evidence/payload |
+| Folio review, lawyer approval and evidence invalidation | Reviewed legal-work-product workflows | SO03 approval and export bound to exact output and evidence versions |
 | Shield, provider routing and selected privacy/residency controls | Enterprise legal AI governance | Existing Phase 5 SH/SA/CN allocations; deployment assurances need evidence |
 
 Multi-round negotiation intelligence and cell-level assignments/comments/locks are candidate extensions to this phase, not automatic pilot commitments. Portfolio intelligence and Beacon retain their deferred allocations.
@@ -219,7 +219,7 @@ Work:
 - Implement Bearings for research scope and four-state CiteCheck: Verified, Unverified, Contradicted, and Unavailable. Define the evidence needed for each state; a working URL alone does not establish validity.
 - Group contract-focused review/playbook workflows under **Workflows → Contract Intelligence**, using the [approved navigation design](../05-design/NorthWrit-Feature-Navigation.md). Broader negotiation, obligation-tracking and portfolio capabilities require separate extension scope.
 - Build cited Review Grids, reusable legal workflow content and playbooks. Prepare reusable firm content here; installable Firm Packs and their governance remain Phase 6 CN03/CN06. Link findings to exact source passages and versions; mark findings stale when source documents change.
-- Implement Folio review and approval bound to a specific output version and outbound payload. Editing content invalidates the prior approval.
+- Bind Folio approval and export to the exact output and evidence revisions. A substantive edit reopens review. Phase 6 adds the recipient and payload checkpoint for external delivery.
 - Enforce Shield policies at model and tool boundaries: allowed providers/routes, data handling, redaction where required, audit records, and blocked actions. Never silently switch to an unauthorized route.
 - Evaluate retention, deletion, backup, and deployment-region behaviour against the selected pilot requirements.
 
