@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import JSZip from "../../../apps/api/node_modules/jszip";
 
-test("connected matter source draft export and two-user revocation", async ({ browser, baseURL }) => {
+test("connected matter source draft export and two-user revocation", async ({ browser, baseURL }, testInfo) => {
     test.setTimeout(240_000);
     const fixture = JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8")) as {
         matterId: string; foreignMatterId: string; foreignSourceId: string; sourceFile: string;
@@ -18,6 +18,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
     owner.setDefaultTimeout(15_000); viewer.setDefaultTimeout(15_000);
     owner.setDefaultNavigationTimeout(45_000); viewer.setDefaultNavigationTimeout(45_000);
     const pageErrors: string[] = [];
+    let downloadCount = 0;
     for (const page of [owner, viewer]) page.on("pageerror", error => pageErrors.push(error.message));
     async function signIn(page: Page, account: { email: string; password: string }) {
         const sessionCheck = page.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/session");
@@ -35,10 +36,20 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await page.getByRole("button", { name, exact: true }).click();
         const download = await pending;
         expect(download.suggestedFilename()).toMatch(/draft.*\.docx$/);
-        const zip = await JSZip.loadAsync(await fs.readFile((await download.path())!));
+        const localDownload = testInfo.outputPath(`revision-${++downloadCount}.docx`);
+        await download.saveAs(localDownload);
+        const zip = await JSZip.loadAsync(await fs.readFile(localDownload));
         return zip.file("word/document.xml")!.async("string");
     }
     try {
+        const platform = await owner.evaluate(() => navigator.platform);
+        const browserPlatform = /^Win/i.test(platform) ? "windows" : /^Mac/i.test(platform) ? "macos" : /^Linux/i.test(platform) ? "linux" : "unknown";
+        if (process.env.NORTHWRIT_EXPECT_BROWSER_PLATFORM) {
+            expect(browserPlatform).toBe(process.env.NORTHWRIT_EXPECT_BROWSER_PLATFORM);
+        }
+        if (process.env.NORTHWRIT_BROWSER_REPORT) {
+            await fs.writeFile(process.env.NORTHWRIT_BROWSER_REPORT, JSON.stringify({ platform: browserPlatform, version: browser.version() }), { mode: 0o600 });
+        }
         await signIn(owner, fixture.owner);
         console.log("STEP owner signed in");
         await owner.goto(`/projects/${fixture.matterId}/overview`, { waitUntil: "domcontentloaded" });
