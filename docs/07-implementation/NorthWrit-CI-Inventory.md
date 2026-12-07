@@ -17,7 +17,7 @@ The application jobs run root npm aliases, preserving their exit status. Telemet
 
 ### Required status checks for `main`
 
-After the updated workflow merges and runs, a repository administrator can require the following GitHub Actions checks in a ruleset targeting `main`.
+The active ruleset targeting `main` requires the following GitHub Actions checks. GitHub reported the rule active on December 7. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
 
 - `Repository entry points`
 - `backend`

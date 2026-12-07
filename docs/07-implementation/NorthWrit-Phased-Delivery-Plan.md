@@ -187,7 +187,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-Close Phase 2 pilot scope and ownership alongside Phase 4 reviewer sign-off and enforcement of the required GitHub checks. The approved web workflow and bounded AI evaluation have passed. Run any additional checks required by selected scope, including real Word-host verification if selected. Phase 7 tracks Windows browser acceptance. Once the selected matter boundaries are accepted, begin Phase 5 with the evidence and policy rules for the contract fixture. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
+Close Phase 2 pilot scope and ownership alongside Phase 4 reviewer sign-off. The approved web workflow and bounded AI evaluation have passed, and GitHub enforces the six required checks on `main`. Run any additional checks required by selected scope, including real Word-host verification if selected. Phase 7 tracks Windows browser acceptance. Once the selected matter boundaries are accepted, begin Phase 5 with the evidence and policy rules for the contract fixture. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
 
 ## Allocation reconciliation: all 105 requirements
 
