@@ -1,0 +1,30 @@
+# Phase 5A — Shield for Matter Chat
+
+**Proposed scope.** A contract reviewer selects a synthetic agreement and amendment in Matter Chat and asks for one term. NorthWrit returns the controlling passage with a verified version-specific citation or reports insufficient evidence. The proposed evaluation uses local Ollama Qwen2.5 3B, up to 24,000 indexed characters across both documents, and a 30-second response target. Confirm this profile and record Phase 5A reviewer ownership before acceptance. [Phase 4 model evidence](NorthWrit-Phase-4-Model-Reliability.md)
+
+## Requirements and design
+
+Keep the workflow in Matter Chat and use the existing admin audit view for processing decisions. Harvey's security material informs the confidentiality requirement. Clio and Filevine provide references for integrating legal AI into case work. Verify the Ollama service configuration and its actual network destinations during acceptance. [Harvey security](https://www.harvey.ai/security) · [Clio legal AI](https://www.clio.com/features/legal-ai-software/) · [Filevine](https://www.filevine.com/) · [Ollama FAQ](https://docs.ollama.com/faq)
+
+## Implementation order
+
+1. **Trace the entire request.** Follow upload, extraction, indexing, history and memory retrieval, prompt assembly, model and tool calls, queued work, citation checks, persistence and browser delivery. Record each component, destination, data sent, access check and retry path. Include background work initiated after the response. Reuse the existing acceptance harness with two Matters and users with different permissions.
+2. **SH01 — Processing Policy.** Scope the profile to a dedicated test organization. Maintain a server-controlled list of eligible Matter, document and immutable version IDs. Resolve the actor from the session. Require current Matter access and eligibility for every selected version and every source of context. Exclude unrelated history and memory. Reject the entire selection before inference if any source is missing, stale, ineligible or inaccessible.
+3. **SH02 and SH04 — Model Gateway and Outbound Boundary.** Enforce the approved local endpoint and model at each inference call, including term assessment and retries. At dispatch, deny hosted inference, web search, delegation, connectors and external fallback. Apply equivalent checks to worker jobs or disable those jobs for this profile. Disable Ollama cloud features and observe destinations from the API, worker and Ollama processes during testing. [Chat execution](../../apps/api/src/modules/chat/engine/streaming.ts) · [Provider adapter](../../apps/api/src/lib/llm/providers.ts) · [Tool dispatch](../../apps/api/src/modules/chat/engine/tools/toolDispatcher.ts)
+4. **Protect result delivery.** Matter Chat may stream progress while it buffers answer text. Verify quoted passages against the selected versions and recheck access before release. Make persistence conditional on current access and version state. Abort in-flight work when revocation is observed and discard its buffered result. Report missing evidence, access loss and temporary model outages through the existing UI.
+5. **SH03 — Shield Log.** Persist an allow or deny decision before dispatch. If that write fails, block the send. Record the execution outcome separately using a request ID and a distinct attempt ID for every retry. Use controlled reason codes, policy revision, actor, Matter, route and timing. Exclude prompts, contract text, credentials and generated text. Show an attempt with a missing terminal event as having an unknown outcome. Restrict viewing to authorized organization administrators. [Existing audit writer](../../apps/api/src/lib/audit.ts)
+
+## Acceptance evidence
+
+| Case | Required observation |
+| --- | --- |
+| Present and missing terms | Through the web UI, observe real local inference, verify the exact controlling citation or withholding decision, and match the request to its audit events. |
+| Mixed selection and cross-Matter context | Combine an approved version with an accessible but unlisted version. Repeat with a foreign Matter, stale version and unrelated chat history. Verify zero inference for invalid selections and absence of unrelated context in allowed synthetic requests. |
+| Revocation | Hold inference, revoke access, then release the response. Inspect browser events, persisted history and queued jobs. The revoked user receives zero answer text and the service saves no answer. |
+| Blocked destination | Exercise UI and direct API paths, disallowed tools, retries and queued work. Verify zero calls to blocked destinations across API, worker and Ollama, including indexing and post-turn jobs. |
+| Failure and audit access | Interrupt Ollama, retry, and simulate an unavailable audit writer. Verify distinct attempt outcomes, zero fallback calls, and zero inference when the decision cannot be recorded. Verify denial for ordinary members and other organizations' administrators. Inspect records for synthetic content or credentials. |
+| Performance | Time from browser submission to final cited answer or insufficient-evidence response. Record cold and warm runs separately with fixture size, model version, hardware, elapsed time, outcome and comparison with the proposed 30-second target. |
+
+Run focused API and web tests, type checks, and connected acceptance on fresh and upgraded databases. Review the candidate diff, observe all six required GitHub checks, and attach the revision, results and any exceptions to the acceptance record. Capture destination and timing evidence without recording legal content. Keep the profile scoped to the isolated organization. If a boundary fails, suspend the workflow for that organization while preserving its audit history.
+
+Product reviews the journey, legal reviews citations and withholding, security reviews access and outbound evidence, and operations reviews performance and recovery. One person may cover multiple roles. Record named owners and their Phase 5A decisions alongside the evidence.
