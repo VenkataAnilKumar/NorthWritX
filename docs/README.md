@@ -1,6 +1,6 @@
 # NorthWrit documentation
 
-NorthWrit is a legal AI workspace being developed for Canadian law firms and in-house teams. The application baseline, repository migration and npm workspace are merged. The core Phase 4 matter workflow is in acceptance. The planned Canadian research, CiteCheck, Shield and approval workflows remain future delivery work.
+NorthWrit is a legal AI workspace being developed for Canadian law firms and in-house teams. The application baseline, repository migration and npm workspace are merged. Phase 4 is accepted for the verified web workflow and bounded AI evaluation. The planned Canadian research, CiteCheck, Shield and approval workflows remain future delivery work.
 
 ## Start here
 
