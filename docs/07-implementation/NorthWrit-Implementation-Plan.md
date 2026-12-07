@@ -194,6 +194,8 @@ Deliverables: Workspace UI; matter/access model and migrations; settings map; wo
 
 ## Phase 5 — Add NorthWrit capabilities
 
+The first increment specifies local processing controls and acceptance cases for Matter Chat. [Phase 5A Shield plan](NorthWrit-Phase-5A-Shield-Plan.md)
+
 **Goal:** Deliver the Canadian legal and governance capabilities that distinguish NorthWrit.
 
 ### Features in this phase

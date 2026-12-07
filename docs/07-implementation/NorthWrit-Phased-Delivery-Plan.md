@@ -96,7 +96,7 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 
 | Increment | Deliverable | Exit evidence |
 | --- | --- | --- |
-| 5A — Policy before sends | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Disallowed routes and cross-matter data are blocked at execution boundaries; no silent unauthorized fallback |
+| [5A — Policy before sends](NorthWrit-Phase-5A-Shield-Plan.md) | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Disallowed routes and cross-matter data are blocked at execution boundaries; no silent unauthorized fallback |
 | 5B — Canadian research | Permitted source adapters, Bearings, filters/provenance and research memo schema | Source-by-source coverage/limitations, failure states and lawyer-reviewed synthetic questions; no inferred CanLII/publisher entitlement |
 | 5C — CiteCheck and evidence continuity | Four claim-support states, exact passage/version references and stale-evidence handling | Evaluation cases distinguish Verified, Unverified, Contradicted and Unavailable; a URL alone never satisfies verification; authority treatment is separate |
 | 5D — Review Grid and Contract Intelligence | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | Generated findings match inspected source evidence; missing/OCR/processing failures are visible; human changes remain distinguishable |
