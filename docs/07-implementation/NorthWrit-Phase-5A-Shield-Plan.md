@@ -88,3 +88,23 @@ Two isolated API runs used the same synthetic agreement and amendment with local
 | 2 | 20.566 s | 6.085 s |
 
 Both cold results met the 30-second API target for this fixture. Larger documents and additional contract patterns need separate timing evidence.
+
+### Near-limit contract fixture
+
+The isolated API runner indexed 23,479 characters across two synthetic DOCX files. The larger fixture included unrelated clauses, a service credit defined in the amendment, a missing term, and conflicting CAD renewal fees under the same condition.
+
+| Case | Elapsed | Model sends | Verified citations |
+| --- | ---: | ---: | ---: |
+| Cold service credit | 26.649 s | 1 | 1 |
+| Warm service credit | 6.569 s | 1 | 1 |
+| Missing term | 0.710 s | 0 | 0 |
+| Conflicting renewal fees | 0.486 s | 0 | 0 |
+
+The first run selected one of the conflicting fees. The follow-up adds a server check for differing CAD or USD amounts in otherwise matching complete clauses. Shield now withholds the answer before inference in that case. Equal values with different decimal formatting and different conditions do not trigger this check. Broader conflict and precedence handling requires evidence beyond this fixture.
+
+Run the isolated API check with Ollama listening on loopback port 11434.
+
+```bash
+node apps/api/scripts/verify-source-journey.cjs --shield-live --shield-large-fixture \
+  --api-port 3184 --gateway-port 56131 --evidence /tmp/northwrit-shield-large.json
+```

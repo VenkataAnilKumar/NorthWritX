@@ -51,8 +51,26 @@ exports.verifyShieldLive = async function (options) {
     }
 };
 
+function fixtureParagraphs(clause, documentIndex) {
+    const topics = [
+        'access to the premises', 'equipment inspection', 'incident reporting',
+        'delivery appointments', 'training records', 'monthly inventory',
+        'site contacts', 'record safekeeping',
+    ];
+    const paragraphs = [clause];
+    let size = clause.length;
+    for (let section = 1; ; section++) {
+        const topic = topics[(section + documentIndex) % topics.length];
+        const paragraph = `Section ${section}. The supplier will maintain a register for ${topic} and send a copy on request. The customer may nominate a representative to review the record during ordinary business hours.`;
+        if (size + paragraph.length + 2 > 11_900) break;
+        paragraphs.splice(Math.floor(paragraphs.length / 2), 0, paragraph);
+        size += paragraph.length + 2;
+    }
+    return paragraphs;
+}
+
 async function verify({
-    a, b, orgId, matterId, call, upload, docx, rest, check, until, apiUrl, signal, evidence, configure, runBrowser, proxy,
+    a, b, orgId, matterId, call, upload, docx, rest, check, until, apiUrl, signal, evidence, configure, runBrowser, proxy, largeFixture,
 }) {
     const model = 'ollama/qwen2.5:3b';
     const quote = 'The service credit is CAD 750 if the monthly outage exceeds four hours.';
@@ -63,13 +81,16 @@ async function verify({
     const versionIds = [];
     evidence.runtime.ai = 'Live local Ollama Qwen2.5 3B';
     evidence.shield = [];
+    evidence.fixtureIndexedCharacters = 0;
 
     await check('Synthetic agreement and amendment enter the Matter through uploads and indexing', async () => {
-        for (const [filename, content] of [
-            ['Shield-Agreement.docx', 'Service credit is defined in the executed amendment.'],
-            ['Shield-Amendment.docx', quote],
-        ]) {
-            const uploaded = await upload(a, filename, await docx(content), { scope: 'project', project_id: matterId });
+        const fixtures = [
+            ['Shield-Agreement.docx', 'Service credit is defined in the executed amendment.', 'The renewal fee is CAD 500 for a renewal of one year.'],
+            ['Shield-Amendment.docx', quote, 'The renewal fee is CAD 900 for a renewal of one year.'],
+        ];
+        for (const [index, [filename, content, conflictingClause]] of fixtures.entries()) {
+            const paragraphs = largeFixture ? [...fixtureParagraphs(content, index), conflictingClause] : [content];
+            const uploaded = await upload(a, filename, await docx(paragraphs), { scope: 'project', project_id: matterId });
             const document_id = uploaded.file.result.id;
             const versions = await call(a, `/single-documents/${document_id}/versions`);
             const versionId = versions.current_version_id;
@@ -79,10 +100,12 @@ async function verify({
                 });
                 return source?.status === 'ready' && !source.textless_page_count && source.text;
             });
-            assert(text.includes(content));
+            for (const paragraph of paragraphs) assert(text.includes(paragraph));
+            evidence.fixtureIndexedCharacters += text.length;
             documents.push({ document_id, filename });
             versionIds.push(versionId);
         }
+        if (largeFixture) assert(evidence.fixtureIndexedCharacters >= 23_000 && evidence.fixtureIndexedCharacters <= 24_000);
         await configure(documents.map(({ document_id }, index) => `${document_id}:${versionIds[index]}`).join(','));
     });
 
@@ -115,10 +138,16 @@ async function verify({
         assert(!rows.some(row => row.detail.decision === 'allow'));
     });
 
-    for (const { name, question, expectedQuote } of [
+    for (const { name, question, expectedQuote, expectedSends, withholding } of [
         { name: initiallyLoaded ? 'initial warm service credit' : 'cold service credit', question: prompt, expectedQuote: quote },
         { name: 'warm service credit', question: prompt, expectedQuote: quote },
-        { name: 'missing term', question: 'Do the selected documents specify a late payment fee?' },
+        { name: 'missing term', question: 'Do the selected documents specify a late payment fee?', expectedSends: 0 },
+        ...(largeFixture ? [{
+            name: 'conflicting renewal fees',
+            question: 'Do the selected documents specify a renewal fee?',
+            expectedSends: 0,
+            withholding: /state different amounts for the same term/,
+        }] : []),
     ]) {
         await check(`Shield ${name} verifies the stored answer and outbound audit`, async () => {
             const started = performance.now();
@@ -145,9 +174,9 @@ async function verify({
                 for (const event of allowed)
                     assert(rows.some(row => row.action === 'shield.transport_outcome' && row.detail.attemptId === event.detail.attemptId && row.detail.outcome === 'response_received'));
             } else {
-                assert.match(answer, /couldn't verify a matching passage/);
+                assert.match(answer, withholding ?? /couldn't verify a matching passage/);
                 assert.equal(citations.length, 0);
-                assert.equal(allowed.length, 0);
+                assert.equal(allowed.length, expectedSends);
             }
             assert(!JSON.stringify(rows).includes(quote));
             evidence.shield.push({ name, elapsedMs, verifiedCitations: citations.length, allowedSends: allowed.length, withinProposedTarget: elapsedMs <= 30000 });

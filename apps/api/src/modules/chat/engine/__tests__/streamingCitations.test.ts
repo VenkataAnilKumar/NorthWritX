@@ -90,7 +90,7 @@ describe("matter chat with explicitly selected sources", () => {
     write: vi.fn(),
   };
 
-  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean; expressReplacement?: boolean; amendmentText?: string } = {}) {
+  function sourceDb(options: { missing?: boolean; textless?: boolean; revoked?: boolean; stale?: boolean; expressReplacement?: boolean; agreementText?: string; amendmentText?: string } = {}) {
     const rpc = vi.fn(async (operation: string, args: { p_document_id: string }) => {
       if (operation === "document_text_access") return { data: !options.revoked, error: null };
       const agreement = args.p_document_id === "agreement";
@@ -99,7 +99,7 @@ describe("matter chat with explicitly selected sources", () => {
           status: "ready",
           revision: "revision-a",
           text: agreement
-            ? options.expressReplacement ? "Section 4.2. The Customer may terminate this Agreement on 30 calendar days of written notice." : "Give 30 days of notice."
+            ? options.agreementText ?? (options.expressReplacement ? "Section 4.2. The Customer may terminate this Agreement on 30 calendar days of written notice." : "Give 30 days of notice.")
             : options.amendmentText ?? (options.expressReplacement ? "This signed amendment replaces Section 4.2 of Agreement in full. The Customer may terminate this Agreement on 47 calendar days of written notice." : "The amendment requires 47 days of notice."),
           textless_page_count: !agreement && options.textless ? 1 : 0,
         },
@@ -221,6 +221,27 @@ describe("matter chat with explicitly selected sources", () => {
       }
     },
   );
+
+  it.each([
+    ["CAD 900 for a renewal of one year", true],
+    ["CAD 500.00 for a renewal of one year", false],
+    ["CAD 900 for a renewal of two years", false],
+  ])("withholds conflicting Shield fees under the same condition (%s)", async (amendment, conflicts) => {
+    streamChatWithTools.mockClear();
+    if (!conflicts) streamChatWithTools.mockResolvedValueOnce({ fullText: '{"passage":0}' });
+    const result = await runLLMStream({
+      ...selection, model: "ollama/qwen2.5:3b",
+      db: sourceDb({
+        agreementText: "The renewal fee is CAD 500 for a renewal of one year.",
+        amendmentText: `The renewal fee is ${amendment}.`,
+      }) as never,
+      selectedSourceQuestion: "Do the selected documents specify a renewal fee?",
+      localOllamaFetch: vi.fn(),
+    });
+    expect(streamChatWithTools).toHaveBeenCalledTimes(conflicts ? 0 : 1);
+    expect(result.citations).toEqual([]);
+    if (conflicts) expect(result.fullText).toContain("different amounts");
+  });
 
   it("keeps Shield questions on the bounded transport and rejects general prompts", async () => {
     const amendmentText = "The early termination fee for convenience is CAD 17,500.";

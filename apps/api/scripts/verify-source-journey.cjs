@@ -21,6 +21,7 @@ const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
+const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
 const option = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args[at + 1]; };
@@ -111,6 +112,7 @@ async function main() {
     assert(!productionWeb || acceptance || shieldBrowser, '--production-web requires a browser check');
     assert(!shieldRevocation || shieldLive, '--shield-revocation requires --shield-live');
     assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
+    assert(!shieldLargeFixture || shieldLive, '--shield-large-fixture requires --shield-live');
     assert(!shieldLive || !acceptance, 'Run --shield-live separately from --acceptance');
     for(const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
     const disk=fs.statfsSync(repo);
@@ -262,7 +264,9 @@ alter role supabase_auth_admin set search_path=auth;`);
         await call(a,`/projects/${matterB.id}`,undefined,'GET',[404]);
     });
     const {Document,Paragraph,Packer}=require(path.join(repo,'apps/api/node_modules/docx'));
-    const docx=async text=>Packer.toBuffer(new Document({sections:[{children:[new Paragraph(text)]}]}));
+    const docx = async text => Packer.toBuffer(new Document({
+        sections: [{ children: [text].flat().map(paragraph => new Paragraph(paragraph)) }],
+    }));
     async function upload(who,filename,bytes,destination,purpose='document_create',terminal='completed') {
         const session=await call(who,'/upload-sessions',{purpose,destination,files:[{client_id:crypto.randomUUID(),filename,size_bytes:bytes.length}]});
         const file=session.files[0];assert(file.upload&&file.upload.url,'Upload capability missing');
@@ -278,7 +282,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         const { verifyShieldLive } = require('./verify-shield-live.cjs');
         await verifyShieldLive({
             a, b, orgId: orgA.id, matterId: matterA.id, call, upload, docx, rest, check, until, apiUrl,
-            signal: cancellation.signal, evidence, revocation: shieldRevocation,
+            signal: cancellation.signal, evidence, revocation: shieldRevocation, largeFixture: shieldLargeFixture,
             runBrowser: shieldBrowser ? async fixture => {
                 const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
                 await runConnectedMatter({

@@ -17,7 +17,7 @@ import {
   resolveEffectiveChatModel,
   sameProviderModels,
 } from "../../../lib/modelSelection";
-import { asksForExactAnswerPassages, isStandaloneTermReference, loadSelectedSources, mentionsSelectedSourceTerm, selectedSourceTerm, selectedTermExcerpts, selectedTerminationNotice } from "./selectedSources";
+import { asksForExactAnswerPassages, hasConflictingTermAmounts, isStandaloneTermReference, loadSelectedSources, mentionsSelectedSourceTerm, selectedSourceTerm, selectedTermExcerpts, selectedTerminationNotice } from "./selectedSources";
 import { generateSpotlightNonce, spotlight, spotlightFilename } from "./contextBuilders";
 import { storedDocumentTextCurrent } from "../../documents/documents.service";
 import { UserFacingError } from "../../../lib/userFacingError";
@@ -897,7 +897,9 @@ export async function runLLMStream(params: {
       const [onlyLine] = termLines;
       const completeParagraphs = matches.every(match => !match.excerpts || match.matchingLines.length > 0) &&
         termLines.every(line => line.quote.length <= 900 && /\.docx$/i.test(line.source.doc.filename));
-      const assessTogether = completeParagraphs && termLines.length > 1 && termLines.length <= 6;
+      const conflictingAmounts = requestedTerm && localOllamaFetch && completeParagraphs &&
+        hasConflictingTermAmounts(termLines.map(line => line.quote), requestedTerm);
+      const assessTogether = !conflictingAmounts && completeParagraphs && termLines.length > 1 && termLines.length <= 6;
       let candidate = completeParagraphs && termLines.length === 1 ? onlyLine : undefined;
       if (assessTogether) {
         const numberedPassages = termLines.map(({ quote }, index) => `${index + 1}. ${spotlight(quote, sourceNonce)}`).join("\n");
@@ -920,7 +922,7 @@ export async function runLLMStream(params: {
       }
       const directQuote = candidate ? { doc_id: candidate.source.label, page: 1, quote: candidate.quote } : undefined;
       const onlyReferences = completeParagraphs && matchingLines.length > 0 && termLines.length === 0;
-      const result = !assessTogether && !directQuote && !onlyReferences && evidence.length ? await streamChatWithTools({
+      const result = !conflictingAmounts && !assessTogether && !directQuote && !onlyReferences && evidence.length ? await streamChatWithTools({
         model: selectedModel,
         localOllamaFetch,
         systemPrompt: requestedTerm
@@ -1018,7 +1020,9 @@ export async function runLLMStream(params: {
       const citations = complete ? verified : [];
       fullText = complete
         ? passages.map(({ quote, ref }) => `> ${quote.replaceAll("\n", "\n> ")} [${ref}]`).join("\n\n")
-        : requestedTerm
+        : conflictingAmounts
+          ? "The selected documents state different amounts for the same term and conditions. Review both clauses to determine which applies."
+          : requestedTerm
           ? "I couldn't verify a matching passage in the selected documents. The selected text may be insufficient to determine the answer."
           : "I couldn't verify a matching passage from every selected document. Try a more specific question or select only the documents that contain the answer.";
       events.push({ type: "content", text: fullText });
