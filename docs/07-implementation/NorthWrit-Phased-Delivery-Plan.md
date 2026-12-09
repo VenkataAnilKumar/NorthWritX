@@ -99,7 +99,7 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 | Increment | Deliverable | Exit evidence |
 | --- | --- | --- |
 | [5A — Policy before sends](NorthWrit-Phase-5A-Shield-Plan.md) | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Venkata approved the bounded, synthetic Matter Chat workflow on December 9. Protected-branch CI and broader Phase 5 controls remain open. |
-| 5B — Canadian research | Permitted source adapters, Bearings, filters/provenance and research memo schema | Source-by-source coverage/limitations, failure states and lawyer-reviewed synthetic questions; no inferred CanLII/publisher entitlement |
+| [5B — Canadian research](NorthWrit-Phase-5B-Canadian-Research-Plan.md) | Permitted source adapters, Bearings, filters/provenance and research memo schema | Source-by-source coverage/limitations, failure states and lawyer-reviewed synthetic questions; no inferred CanLII/publisher entitlement |
 | 5C — CiteCheck and evidence continuity | Four claim-support states, exact passage/version references and stale-evidence handling | Evaluation cases distinguish Verified, Unverified, Contradicted and Unavailable; a URL alone never satisfies verification; authority treatment is separate |
 | 5D — Review Grid and Contract Intelligence | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | Generated findings match inspected source evidence; missing/OCR/processing failures are visible; human changes remain distinguishable |
 | 5E — Folio approval | Folio review and export bound to exact output and evidence versions | Output/evidence changes invalidate dependent approval; approval cannot be reused for a different action or version |
@@ -145,7 +145,7 @@ The 17 P0 rows form the baseline. Five P1 rows are proposed for the contract wor
 
 ### Evaluation decisions and Phase 5 exit
 
-**5B source access.** Proposed first collection for legal review is a versioned local snapshot of Ontario statutes from Ontario e-Laws. Before acquisition, record permission for retrieval, storage, quotation and export, the coverage dates and the approved route. Bind each test to a specific version. A separate external adapter requires an approved destination. Exercise an in-scope question, an out-of-scope question and an unavailable source.
+**5B source access.** The proposed first collection is a versioned local snapshot of selected Ontario Electronic Commerce Act provisions. Source reuse terms and the consolidation date remain open. [Source decision and verification plan](NorthWrit-Phase-5B-Canadian-Research-Plan.md) Before acquisition, record permission for retrieval, storage, quotation and export, the coverage dates and the approved route. Bind each test to a specific version. A separate external adapter requires an approved destination. Exercise an in-scope question, an out-of-scope question and an unavailable source.
 
 **5C scoring.** Before live evaluation, legal reviewers label claim–passage pairs across Verified, Unverified, Contradicted and Unavailable. Freeze the set and agreed numeric thresholds. Report counts by expected and observed state and false Verified results divided by all results marked Verified. Report a zero denominator as unevaluable. Score a later source revision or withdrawn access separately from historical support. [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md)
 

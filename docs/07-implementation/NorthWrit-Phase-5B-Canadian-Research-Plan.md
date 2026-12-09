@@ -1,0 +1,43 @@
+# Phase 5B — Canadian research
+
+A lawyer researching an Ontario commercial agreement scopes a question, reads the relevant statutory passages, and saves a memo that preserves the exact version behind each citation. The first question asks how Ontario's Electronic Commerce Act addresses an offer and acceptance expressed electronically. It uses a synthetic commercial fact pattern and a restricted Ontario statute collection.
+
+## Requirements and source decisions
+
+| Source | Review result |
+| --- | --- |
+| Ontario e-Laws statute and reuse terms | Proposed source for the current English consolidation of the Electronic Commerce Act, 2000, S.O. 2000, c. 17. The statute page and provincial copyright page returned HTTP 403 from the development environment on December 9, 2026. The consolidation date and permission for retrieval, local storage, quotation and memo export remain unverified. [Statute](https://www.ontario.ca/laws/statute/00e17) · [Copyright information](https://www.ontario.ca/page/copyright-information) |
+| Ontario Data Catalogue | Its consolidated-statutes entry describes an index of English and French titles, consolidation status and repeal dates. The entry explicitly states that the dataset is outside the Open Government Licence and directs readers to the legislative tables for restrictions. [Catalogue entry](https://data.ontario.ca/dataset/current-consolidated-law-statutes) |
+| Legislative Assembly of Ontario | The Assembly publishes Bill 14, including Schedule F, which sets out the historical Legislation Act, 2006 publication framework. Use it for provenance research. Verify the current statute text and reuse policy on their own terms. [Assembly bill record](https://www.ola.org/en/legislative-business/bills/parliament-38/session-2/bill-14) |
+
+Keep the first candidate narrow. Review the sections on electronic form, consent, and contract formation together with definitions or exclusions needed to interpret them. The legal reviewer confirms the applicable sections, consolidation date and assumptions before scoring the memo. Before admitting official text, record the source's terms and scope for each proposed use, the evidence URL and date, and the approved acquisition method. An approved manual snapshot is a candidate route. The initial application path reads a local versioned collection.
+
+| ID | First increment |
+| --- | --- |
+| RS01 | Answer one in-scope Ontario statutory question and identify material coverage gaps. |
+| RS02 | Bearings captures the question, Ontario jurisdiction, source type and as-of date before retrieval. |
+| RS03 | Filter by Ontario jurisdiction, statute and selected version date. Court filters apply when the selected collection includes court materials. |
+| RS04 | Label each cited passage as Ontario legislation and preserve the statute, section, source date and publication provenance. |
+| RS06 | Save and reopen a research memo with its question, scope, findings, limitations and version-bound citations. |
+
+The existing Phase 5 roadmap allocates CiteCheck to 5C and leaves Deep Research unselected for the pilot. The first collection covers the admitted statute scope. Add other Canadian sources after their own rights and coverage decisions. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register)
+
+## Design and architecture
+
+1. In the proposed Research workflow, let the lawyer set Bearings and see the admitted collection's coverage before submitting a question. Present the source passage beside each supported finding and keep missing source or version states visible in the memo.
+2. Store an immutable source version with canonical URL, jurisdiction, language, statute citation, source type, verified effective or consolidation interval, acquisition date and content digest. Give each section a stable ID within that version. Keep reuse approval and its evidence with the collection record.
+3. Resolve version and section on the server. Apply scope and date filters before retrieval. Save citations as version and section references with the exact excerpt. A saved memo continues to resolve the cited version after a new consolidation is admitted. Surface a withdrawn or inaccessible source explicitly.
+4. Reuse the existing Matter authorization and saved work-product boundaries. Keep research retrieval and any model request behind the applicable processing policy. Review the actual outbound route before introducing a remote source adapter or provider.
+
+## Code, test and review
+
+Build and exercise the scope, retrieval and memo path in isolation using a clearly labelled synthetic statute fixture while official source admission is open. Once the permitted snapshot is available, run the same journey against its pinned sections and review the quoted text against the admitted version. Use the normal interface to save and reopen the memo, and test denied access through the API as well as the UI.
+
+| Case | Acceptance evidence |
+| --- | --- |
+| In-scope commercial agreement | The memo explains the applicable electronic-formation provision and preserves any relevant qualifications from the approved source. Every scored legal claim opens its exact section and version. |
+| Out-of-scope federal question | The memo reports that the selected Ontario collection does not cover the question. It makes no unsupported claim or citation. |
+| Unavailable version | An as-of date without an available version produces an explicit evidence gap. No newer version is substituted silently. |
+| Version continuity and Matter access | Saving and reopening retains the original citation after a newer snapshot is added. A user without Matter access cannot read or export the memo. |
+
+Record the candidate revision, source and fixture versions, expected and observed results, and unresolved coverage. Legal reviews the statutory interpretation. Security and operations review the selected data route and failure behavior. Record the named reviewers and evidence before accepting the official-source workflow.
