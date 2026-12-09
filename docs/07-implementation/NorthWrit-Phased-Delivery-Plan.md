@@ -31,6 +31,8 @@ The [cross-platform feature backlog](NorthWrit-Cross-Platform-Feature-Backlog.md
 
 ## Entry package for the next implementation increment
 
+Each implementation phase follows **Requirements → Design → Architect → Code → Test → Review**. Keep the outputs with the phase record. [Developer guide](../guides/developer.md#required-delivery-process-for-every-phase)
+
 Before code changes, record the selected requirement IDs, named owner, reviewer, API/schema/UI impact, dependencies, synthetic fixtures, acceptance checks, rollback approach and estimated effort range. Role ownership below is provisional; no named assignee or calendar estimate is invented.
 
 Prepare separate synthetic users, organizations and matters, including private/shared resources, role changes and revoked access. Preserve current user data, IDs, package boundaries, source notices and signed-link compatibility. Adapt isolated test services; never restart the archived standalone cloud baseline or clean unrelated resources.
