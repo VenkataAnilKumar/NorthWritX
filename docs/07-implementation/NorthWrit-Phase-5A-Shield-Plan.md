@@ -128,4 +128,11 @@ node apps/api/scripts/verify-source-journey.cjs --schema-baseline 7fb51fe \
 
 ### Shield audit access
 
-The live run verified that the Matter's organization owner could read a Shield decision through the organization audit endpoint. An administrator from another organization and an ordinary member of the Matter's organization were denied. The member's own decision and transport outcome were also excluded from personal activity. The same personal query serves CSV exports, and a regression test covers export. Audit-write failure and denied destinations are verified by focused transport tests. The connected live-provider outage and recovery case remains open.
+The live run verified that the Matter's organization owner could read a Shield decision through the organization audit endpoint. An administrator from another organization and an ordinary member of the Matter's organization were denied. The member's own decision and transport outcome were also excluded from personal activity. The same personal query serves CSV exports, and a regression test covers export. Audit-write failure and denied destinations are verified by focused transport tests.
+
+
+### Provider disconnect and recovery
+
+The isolated runner disconnected the approved loopback transport during a Shield inference request. The API returned a retry message after one outbound attempt. The failed turn streamed no answer text and saved no assistant row. After the transport was restored, an explicit retry in the same conversation used live Ollama and saved one answer with the verified amendment citation. The audit log linked the failed request and successful retry to distinct request and attempt IDs. Both decisions recorded the local Ollama route.
+
+The `--shield-revocation` runner option exercises this case alongside the held-connection revocation check. The disconnect is injected at the loopback test proxy. Recovery uses the live local model.

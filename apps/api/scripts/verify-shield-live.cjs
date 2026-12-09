@@ -1,10 +1,17 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
 
-async function startShieldRevocationProxy() {
+async function startShieldTestProxy() {
     let hold;
+    let outage;
     const server = http.createServer((req, res) => {
-        if (req.method === 'POST' && req.url === '/v1/chat/completions' && hold) {
+        const inference = req.method === 'POST' && req.url === '/v1/chat/completions';
+        if (inference && outage) {
+            outage.attempts++;
+            res.destroy();
+            return;
+        }
+        if (inference && hold) {
             const current = hold;
             current.started++;
             res.once('close', () => { current.disconnected = !res.writableFinished; });
@@ -33,6 +40,11 @@ async function startShieldRevocationProxy() {
             return hold;
         },
         disarm() { hold = undefined; },
+        disconnect() {
+            outage = { attempts: 0 };
+            return outage;
+        },
+        reconnect() { outage = undefined; },
         async close() {
             await new Promise(resolve => {
                 server.close(resolve);
@@ -43,7 +55,7 @@ async function startShieldRevocationProxy() {
 }
 
 exports.verifyShieldLive = async function (options) {
-    const proxy = options.revocation ? await startShieldRevocationProxy() : undefined;
+    const proxy = options.revocation ? await startShieldTestProxy() : undefined;
     try {
         await verify({ ...options, proxy });
     } finally {
@@ -185,6 +197,47 @@ async function verify({
     }
 
     if (proxy) {
+        await check('Shield stops on a provider disconnect and recovers on an explicit retry', async () => {
+            const { id: chatId } = await call(a, '/chat/create', { project_id: matterId });
+            const outage = proxy.disconnect();
+            const savedAnswers = () => rest(`/chat_messages?chat_id=eq.${chatId}&role=eq.assistant&select=content,citations`);
+            try {
+                const failed = await request(a, prompt, { chat_id: chatId });
+                assert.equal(failed.status, 200);
+                const body = await failed.text();
+                assert.match(body, /Please try again/);
+                assert(!body.includes('"type":"content_delta"'));
+                assert(!body.includes(quote));
+                assert.equal(outage.attempts, 1, 'Shield must not retry a disconnected provider automatically');
+                assert.equal((await savedAnswers()).length, 0);
+            } finally {
+                proxy.reconnect();
+            }
+
+            const recovered = await request(a, prompt, { chat_id: chatId });
+            assert.equal(recovered.status, 200);
+            const body = await recovered.text();
+            assert(body.includes(quote));
+            const answers = await savedAnswers();
+            assert.equal(answers.length, 1);
+            assert(answers[0].citations.some(cite => cite.verified && cite.version_id === versionIds[1]));
+
+            const rows = (await auditRows()).filter(row => row.chat_id === chatId);
+            const decisions = rows.filter(row => row.action === 'shield.decision' && row.detail.decision === 'allow');
+            assert.equal(decisions.length, 2);
+            assert.equal(new Set(decisions.map(row => row.detail.requestId)).size, 2);
+            assert.equal(new Set(decisions.map(row => row.detail.attemptId)).size, 2);
+            assert(decisions.every(row => row.detail.route === 'local_ollama'));
+            const outcomes = decisions.map(({ detail }) => {
+                const row = rows.find(event => event.action === 'shield.transport_outcome' && event.detail.attemptId === detail.attemptId);
+                assert(row);
+                return row.detail.outcome;
+            });
+            assert.deepEqual(outcomes.sort(), ['request_failed', 'response_received']);
+            evidence.shieldOutage = {
+                failedAttempts: outage.attempts, recoveredAnswers: answers.length, distinctAuditAttempts: decisions.length,
+            };
+        });
         await check('Shield cancels a held provider call after Matter access is revoked', async () => {
             await rest('/org_members', { org_id: orgId, user_id: b.id, role: 'member' });
             await call(b, `/projects/${matterId}`, undefined, 'GET', [403, 404]);
