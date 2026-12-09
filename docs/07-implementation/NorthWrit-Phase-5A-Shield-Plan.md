@@ -108,3 +108,20 @@ Run the isolated API check with Ollama listening on loopback port 11434.
 node apps/api/scripts/verify-source-journey.cjs --shield-live --shield-large-fixture \
   --api-port 3184 --gateway-port 56131 --evidence /tmp/northwrit-shield-large.json
 ```
+
+### Database-upgrade verification
+
+Use the same schema baseline as the required Matter upgrade check, `7fb51fe`. The isolated runner inserts a legacy Matter before migrations and verifies that its reference and practice values survive. It sets up the synthetic Shield fixture after applying the pending migrations. This covers the supported database upgrade path and Shield behavior on the migrated schema.
+
+The production Chromium workflow passed on candidate `d8df32b`. The legacy Matter retained its reference and practice values. The two synthetic DOCX files indexed to 23,479 characters. The cold and warm service-credit lookups took 23.548 and 6.185 seconds, each with one model call and one verified amendment citation. The missing-term and conflicting-fee cases withheld the answer before inference. A foreign user and a mixed approved/unapproved selection were also denied before inference.
+
+The in-flight revocation check closed the turn in 1.255 seconds with one aborted provider attempt, zero answer frames, zero saved assistant rows, and zero memory jobs. Chromium reloaded the persisted citation from a successful live turn on the migrated schema. The runner removed its disposable resources.
+
+Start the dedicated local Ollama instance on port 11437 as described above. Run the upgrade, near-limit API cases, held-connection revocation check, and production Chromium workflow together.
+
+```bash
+node apps/api/scripts/verify-source-journey.cjs --schema-baseline 7fb51fe \
+  --shield-live --shield-large-fixture --shield-revocation --shield-browser --production-web \
+  --api-port 3184 --web-port 3185 --gateway-port 56131 \
+  --evidence /tmp/northwrit-shield-upgrade.json
+```
