@@ -194,7 +194,7 @@ Deliverables: Workspace UI; matter/access model and migrations; settings map; wo
 
 ## Phase 5 — Add NorthWrit capabilities
 
-The [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) maps each allocated requirement to scope, owner and evidence. Phase exit requires a scored Canadian research memo and a reviewed contract export. The first increment specifies local processing controls and acceptance cases for Matter Chat. [Phase 5A Shield plan](NorthWrit-Phase-5A-Shield-Plan.md)
+The [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) maps each allocated requirement to scope, owner and evidence. Phase exit requires a scored Canadian research memo and a reviewed contract export. Venkata approved the bounded synthetic Matter Chat Shield workflow on December 9, 2026. Protected-branch CI remains pending. [Phase 5A Shield plan](NorthWrit-Phase-5A-Shield-Plan.md)
 
 **Goal:** Deliver the Canadian legal and governance capabilities that distinguish NorthWrit.
 

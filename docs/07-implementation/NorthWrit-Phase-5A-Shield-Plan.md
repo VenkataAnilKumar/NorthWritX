@@ -1,6 +1,6 @@
 # Phase 5A — Shield for Matter Chat
 
-**Proposed scope.** A contract reviewer selects a synthetic agreement and amendment in Matter Chat and asks for one term. NorthWrit returns the controlling passage with a verified version-specific citation or reports insufficient evidence. The proposed evaluation uses local Ollama Qwen2.5 3B, up to 24,000 indexed characters across both documents, and a 30-second response target. Confirm this profile and record Phase 5A reviewer ownership before acceptance. [Phase 4 model evidence](NorthWrit-Phase-4-Model-Reliability.md)
+**Approved scope.** A contract reviewer selects a synthetic agreement and amendment in Matter Chat and asks for one term. NorthWrit returns the controlling passage with a verified version-specific citation or reports insufficient evidence. The bounded evaluation uses local Ollama Qwen2.5 3B, up to 24,000 indexed characters across both documents, and a 30-second response target. [Phase 4 model evidence](NorthWrit-Phase-4-Model-Reliability.md)
 
 ## Requirements and design
 
@@ -35,7 +35,7 @@ The API profile is opt-in for a dedicated synthetic organization. Set `NORTHWRIT
 
 Matter Chat resolves the permitted versions before opening the turn. The bounded lookup builds its provider input from the current question and selected passages. Connector discovery, title inference and memory scheduling are suppressed for these turns. Each model send uses the pinned loopback destination, checks access, and writes its decision before dispatch. The transport outcome records HTTP response receipt. Legal result acceptance relies on the separate citation and persistence checks.
 
-This slice covers the Matter Chat turn. The controlled upload, indexing and worker path, organization-wide enforcement on other surfaces, access and version checks atomic with persistence, live Ollama and browser evidence, and reviewer sign-off remain acceptance work.
+This slice covers the Matter Chat turn. End-to-end outbound controls for ingestion and workers, enforcement on other surfaces, and atomic access and version checks at persistence remain broader engineering work.
 
 ## Live verification
 
@@ -47,7 +47,7 @@ The disposable stack exercised real sign-in, DOCX upload and indexing, Matter ac
 | Warm service credit | 14.799 s | 1 | 2 |
 | Missing term | 0.561 s | 0 | 0 |
 
-The timing runs used Ollama 0.40.16 with Qwen2.5 3B on a four-CPU test container and small synthetic DOCX files. All three met the proposed 30-second API target. The result establishes behavior for this fixture at commit `cabdcb0`, with the acceptance runner added locally. Operations evidence and the selected reviewer decisions remain open. The follow-up run below covers in-flight revocation.
+The timing runs used Ollama 0.40.16 with Qwen2.5 3B on a four-CPU test container and small synthetic DOCX files. All three met the proposed 30-second API target. The result establishes behavior for this fixture at commit `cabdcb0`, with the acceptance runner added locally. The follow-up runs below cover in-flight revocation, upgraded database behavior, audit visibility, and provider recovery.
 
 Chromium also signed in, attached both documents from the Matter explorer, submitted the live lookup through the local Next.js development server, and displayed the verified citation after reload. The associated audit trail recorded the local model response. The follow-up run below repeats this workflow on the production build.
 
@@ -136,3 +136,9 @@ The live run verified that the Matter's organization owner could read a Shield d
 The isolated runner disconnected the approved loopback transport during a Shield inference request. The API returned a retry message after one outbound attempt. The failed turn streamed no answer text and saved no assistant row. After the transport was restored, an explicit retry in the same conversation used live Ollama and saved one answer with the verified amendment citation. The audit log linked the failed request and successful retry to distinct request and attempt IDs. Both decisions recorded the local Ollama route.
 
 The `--shield-revocation` runner option exercises this case alongside the held-connection revocation check. The disconnect is injected at the loopback test proxy. Recovery uses the live local model.
+
+### Reviewer sign-off
+
+On December 9, 2026, Venkata approved the bounded Matter Chat Shield scope for product, legal, security, and operations based on the evidence through candidate `11d4b7a`. The approval covers the opt-in synthetic contract lookup using local Ollama Qwen2.5 3B, verified amendment citations, bounded withholding cases, access revocation, audit visibility, and recovery after a provider disconnect on the tested paths.
+
+Protected-branch CI remains pending. Broader privacy and operations controls, real client data, hosted inference, and Canadian legal-source processing require their own evidence and decisions. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register)
