@@ -216,6 +216,7 @@ type EventsResult = {
 type EventsQuery = {
     eq(column: string, value: unknown): EventsQuery;
     in(column: string, values: unknown[]): EventsQuery;
+    not(column: string, operator: string, value: string): EventsQuery;
     ilike(column: string, pattern: string): EventsQuery;
     gte(column: string, value: unknown): EventsQuery;
     lte(column: string, value: unknown): EventsQuery;
@@ -374,7 +375,9 @@ export async function queryEvents(
                 },
             };
         }
-        let query = base().eq("user_id", userId);
+        // Shield decisions belong to the organization audit log even when
+        // the caller was the actor. Apply this before counts and pagination.
+        let query = base().eq("user_id", userId).not("action", "like", "shield.*");
         if (eventIds) query = query.in("id", eventIds);
         return applyFilters(query);
     });

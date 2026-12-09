@@ -556,6 +556,7 @@ export async function streamAiSdk(
 
   try {
     const result = sdk.streamText({
+      ...(params.localOllamaFetch ? { maxRetries: 0 } : {}),
       model: sdk.wrapLanguageModel({
         model: config.model,
         middleware: providerDeadlines(params.callbacks?.onActivity),

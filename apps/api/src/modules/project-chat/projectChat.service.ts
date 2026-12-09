@@ -8,6 +8,7 @@
 // handling, assistant-message persistence) stays in the route — its ordering
 // is delicate. Only the pre-stream preparation lives here.
 
+import { auditShieldDenial, matterShieldProfile, SHIELD_MODEL } from "./projectChat.shield";
 import type { Db } from "../../lib/supabase";
 import {
     webSearchPlanFor,
@@ -130,6 +131,7 @@ export type PreparedProjectChatStream = {
     docIndex: Awaited<ReturnType<typeof buildProjectDocContext>>["docIndex"];
     docStore: Awaited<ReturnType<typeof buildProjectDocContext>>["docStore"];
     selectedSourceIds: string[];
+    shield: ReturnType<typeof matterShieldProfile>;
     apiMessages: ReturnType<typeof buildMessages>;
     workflowStore: Awaited<ReturnType<typeof buildWorkflowStore>>;
     legalResearchUs: boolean;
@@ -171,6 +173,7 @@ export async function prepareProjectChatStream(
             | undefined;
         /** The browser's IANA time zone; unvalidated request input. */
         requestedTimeZone?: unknown;
+        shieldRequestId?: string;
     },
 ): Promise<
     | { ok: true; prepared: PreparedProjectChatStream }
@@ -322,6 +325,35 @@ export async function prepareProjectChatStream(
         return { ok: false, internal: true, error };
     }
 
+    const selectedSourceIds = [...new Set(attached_documents?.map(document => document.document_id))];
+    const lastUser = [...messages].reverse().find((message) => message.role === "user");
+    let shieldProfile: ReturnType<typeof matterShieldProfile>;
+    let shieldContext: Awaited<ReturnType<typeof buildProjectDocContext>> | undefined;
+    try {
+        const orgId = projectAccess.project.org_id ?? null;
+        shieldProfile = matterShieldProfile(orgId);
+        if (shieldProfile) {
+            const actor = { userId, orgId, projectId, action: "shield.decision", model: SHIELD_MODEL };
+            const requestId = args.shieldRequestId ?? args.inputMessageId ?? "";
+            if (shieldProfile.matterId !== projectId || args.askInputsResponse || lastUser?.workflow ||
+                lastUser?.playbook || !lastUser?.content || args.requestedModel !== SHIELD_MODEL ||
+                selectedSourceIds.length !== 2 || selectedSourceIds.some(id => !shieldProfile?.versions.has(id))) {
+                await auditShieldDenial(db, actor, requestId, "outside_profile");
+                return { ok: false, status: 403, detail: "Shield requires the approved Matter, model and document pair." };
+            }
+            shieldContext = await buildProjectDocContext(projectId, userId, db, [], userEmail);
+            const entries = Object.values(shieldContext.docIndex);
+            if (selectedSourceIds.some(id => !entries.some(doc =>
+                doc.document_id === id && doc.version_id === shieldProfile?.versions.get(id)
+            ))) {
+                await auditShieldDenial(db, actor, requestId, "ineligible_version");
+                return { ok: false, status: 403, detail: "Shield requires the approved document versions." };
+            }
+        }
+    } catch (error) {
+        return { ok: false, internal: true, error };
+    }
+
     const selection = await resolveUserChatSelection(db, {
         userId,
         chatModel,
@@ -377,7 +409,6 @@ export async function prepareProjectChatStream(
         chatTitle = newChat.title;
     }
 
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
     let completedTurnPersisted = true;
     let memoryTurn: MemoryConversationTurn | null = null;
     let approvalEvents: McpToolEvent[] = [];
@@ -443,7 +474,7 @@ export async function prepareProjectChatStream(
         }
     }
 
-    if (args.askInputsResponse || lastUser) {
+    if (!shieldProfile && (args.askInputsResponse || lastUser)) {
         // Fail open: the lease is only a checkpoint marker, and
         // beginMemoryConversationTurn now returns null instead of throwing
         // when the RPC fails, so this turn simply is not a checkpoint.
@@ -459,7 +490,7 @@ export async function prepareProjectChatStream(
     // the conversation turn opened above: the route's finally block only runs
     // once this function has returned it. Release on the way out instead.
     try {
-        const { docIndex, docStore, folderPaths } = await buildProjectDocContext(
+        const { docIndex, docStore, folderPaths } = shieldContext ?? await buildProjectDocContext(
             projectId,
             userId,
             db,
@@ -528,7 +559,6 @@ export async function prepareProjectChatStream(
         // knows which docs the user is highlighting *now*, distinct from
         // the broader project doc list.
         let systemPromptExtra = PROJECT_SYSTEM_PROMPT_EXTRA;
-        const selectedSourceIds = [...new Set(attached_documents?.map(document => document.document_id))];
         if (attached_documents?.length) {
             const lines = attached_documents.map((d) => {
                 const document = documentPromptRef(d.document_id, d.filename);
@@ -587,6 +617,7 @@ export async function prepareProjectChatStream(
                 docIndex,
                 docStore,
                 selectedSourceIds,
+                shield: shieldProfile,
                 apiMessages,
                 workflowStore,
                 legalResearchUs,

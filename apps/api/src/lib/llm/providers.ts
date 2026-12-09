@@ -185,6 +185,7 @@ async function createRouterAdapter(
   provider: RouterProvider,
   model: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   if (provider === "opencode-go" && !isOpenCodeGoChatCompletionsModel(model)) {
     throw unsupportedOpenCodeGoModel(model);
@@ -253,6 +254,7 @@ export function bedrockModelSupportsCachePoint(modelId: string): boolean {
 async function createBedrockAdapter(
   model: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   const credentials = bedrockCredentials(apiKeys);
   if (!credentials) {
@@ -312,6 +314,7 @@ export async function bedrockClaudeMaxOutputTokens(
 async function createAzureAdapter(
   model: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   const credentials = azureCredentials(apiKeys);
   if (!credentials) {
@@ -340,6 +343,7 @@ async function createAzureAdapter(
 async function createAzureFoundryAdapter(
   model: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   const credentials = azureFoundryCredentials(apiKeys);
   if (!credentials) {
@@ -380,6 +384,7 @@ async function createAzureFoundryAdapter(
 async function createVertexAdapter(
   model: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   const credentials = vertexCredentials(apiKeys);
   if (!credentials) {
@@ -452,6 +457,7 @@ const CUSTOM_ENDPOINT_BLOCKED_MESSAGE =
 async function createCustomEndpointAdapter(
   model: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   const credentials = customEndpointCredentials(apiKeys);
   if (!credentials) {
@@ -491,6 +497,7 @@ function configuredModelOrThrow(id: string): ConfiguredModel {
 async function createConfiguredAdapter(
   id: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   const configured = configuredModelOrThrow(id);
   if (configured.apiKeyProvider && apiKeys?.disabledProviders?.includes(configured.apiKeyProvider)) {
@@ -557,8 +564,12 @@ export function ollamaAuthHeaders(): Record<string, string> {
 async function createProviderAdapter(
   model: string,
   apiKeys?: UserApiKeys,
+  localOllamaFetch?: typeof fetch,
 ): Promise<AiSdkAdapterConfig> {
   const provider = providerForModel(model);
+  if (localOllamaFetch && (model !== "ollama/qwen2.5:3b" || provider !== "ollama")) {
+    throw new Error("Shield requires the approved local model.");
+  }
   if (apiKeys?.disabledProviders?.includes(provider)) {
     throw new UserFacingError("This model provider is turned off. Turn it on in Settings → Bring Your Own Keys or select another model.");
   }
@@ -664,10 +675,10 @@ async function createProviderAdapter(
   const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
   const ollama = createOpenAICompatible({
     name: "ollama",
-    baseURL: ollamaBaseUrl(),
+    baseURL: localOllamaFetch ? "http://127.0.0.1:11434/v1" : ollamaBaseUrl(),
     supportsStructuredOutputs: true,
-    headers: ollamaAuthHeaders(),
-    fetch: aiSdkFetch,
+    headers: localOllamaFetch ? {} : ollamaAuthHeaders(),
+    fetch: localOllamaFetch ? (input, init) => aiSdkFetch(input, init, localOllamaFetch) : aiSdkFetch,
   });
   return {
     provider,
@@ -709,9 +720,10 @@ export async function streamWithProvider(
   try {
     return await streamAiSdk(
       tracked,
-      await createProviderAdapter(params.model, params.apiKeys),
+      await createProviderAdapter(params.model, params.apiKeys, params.localOllamaFetch),
     );
   } catch (error) {
+    if (params.localOllamaFetch) throw error;
     const retryReasoning = fallbackReasoningLevelFromProviderError(
       error,
       normalizedParams.reasoning,

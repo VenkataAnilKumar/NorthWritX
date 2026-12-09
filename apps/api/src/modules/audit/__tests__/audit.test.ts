@@ -231,6 +231,7 @@ function makeDb(
                 calls.ilike = [column, pattern];
                 return b;
             },
+            not: () => b,
             gte: () => b,
             lte: () => b,
             order: (
@@ -479,7 +480,7 @@ describe("queryEvents visibility scoping", () => {
 describe("queryEvents independent of project access", () => {
     it("does not query project access tables for personal activity", async () => {
         const builder: any = {};
-        for (const method of ["select", "eq", "order"]) builder[method] = () => builder;
+        for (const method of ["select", "eq", "not", "order"]) builder[method] = () => builder;
         builder.range = async () => ({ data: [], count: 0, error: null });
         const db: any = { from: (table: string) => {
             if (table !== "audit_events") throw new Error("Project access unavailable");

@@ -80,9 +80,32 @@ export function mentionsSelectedSourceTerm(quote: string, term: string): boolean
 
 export function isStandaloneTermReference(quote: string, term: string): boolean {
   const text = normalizedWords(quote);
-  if (!/^(?:(?:section|article|clause|paragraph) (?:\d+ )+)?(?:see|refer to) /.test(text)) return false;
   const phrase = normalizedWords(term);
+  const subject = text.startsWith("the ") ? text.slice(4) : text;
+  const referral = `${phrase} is defined in the `;
+  if (subject.startsWith(referral) && /^(?:(?:executed|signed) )?amendment$/.test(subject.slice(referral.length))) {
+    return true;
+  }
+  if (!/^(?:(?:section|article|clause|paragraph) (?:\d+ )+)?(?:see|refer to) /.test(text)) return false;
   return ["", "the ", "a ", "an "].some(article => text.endsWith(` for ${article}${phrase}`));
+}
+
+export function hasConflictingTermAmounts(quotes: string[], term: string): boolean {
+  const amountsByClause = new Map<string, string>();
+  for (const quote of quotes) {
+    const clause = quote.toLowerCase().replace(/\s+/g, " ").trim();
+    const match = /^(.*?)\s+is\s+(cad|usd)\s+((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?=[.!?; ]|$)(?![.,]\d)(.*)$/.exec(clause);
+    if (!match) continue;
+    const [, subject, currency, amount, condition] = match;
+    if (normalizedWords(subject).replace(/^the /, "") !== normalizedWords(term)) continue;
+    const [whole, decimal = ""] = amount.replaceAll(",", "").split(".");
+    const normalizedAmount = `${whole.replace(/^0+(?=\d)/, "")}.${decimal.padEnd(2, "0")}`;
+    const key = JSON.stringify([currency, condition.replace(/[.!?]$/, "").trim()]);
+    const existing = amountsByClause.get(key);
+    if (existing !== undefined && existing !== normalizedAmount) return true;
+    amountsByClause.set(key, normalizedAmount);
+  }
+  return false;
 }
 
 export function selectedTermExcerpts(text: string, term: string): { excerpts: string; matchingLines: string[] } {

@@ -243,6 +243,57 @@ describe("POST /projects/:projectId/chat", () => {
         });
     });
 
+    it("rejects an unapproved document version before opening a Shield turn", async () => {
+        const matter = "00000000-0000-0000-0000-000000000001";
+        const agreement = "00000000-0000-0000-0000-000000000002";
+        const amendment = "00000000-0000-0000-0000-000000000003";
+        vi.stubEnv("NORTHWRIT_SHIELD_ORG_ID", "fixture-org");
+        vi.stubEnv("NORTHWRIT_SHIELD_MATTER_ID", matter);
+        vi.stubEnv("NORTHWRIT_SHIELD_DOCUMENT_VERSIONS", `${agreement}:${agreement},${amendment}:${amendment}`);
+        checkProjectAccess.mockResolvedValue({
+            ok: true,
+            isCreator: true,
+            orgRole: "owner",
+            projectRole: "owner",
+            project: { id: matter, user_id: "u1", org_id: "fixture-org" },
+        });
+        buildProjectDocContext.mockResolvedValue({
+            docIndex: {
+                agreement: { document_id: agreement, version_id: agreement },
+                amendment: { document_id: amendment, version_id: matter },
+            },
+            docStore: new Map(),
+            folderPaths: new Map(),
+        });
+
+        try {
+            const response = await request(app)
+                .post(`/projects/${matter}/chat`)
+                .set("Authorization", "Bearer test")
+                .send({
+                    model: "ollama/qwen2.5:3b",
+                    messages: [{ role: "user", content: "Do the selected documents specify a service credit?" }],
+                    attached_documents: [
+                        { document_id: agreement, filename: "agreement.docx" },
+                        { document_id: amendment, filename: "amendment.docx" },
+                    ],
+                });
+
+            expect(response.status).toBe(403);
+            expect(runLLMStream).not.toHaveBeenCalled();
+            expect(dbInserts).toEqual([
+                expect.objectContaining({
+                    table: "audit_events",
+                    value: expect.objectContaining({
+                        detail: expect.objectContaining({ decision: "deny", reason: "ineligible_version" }),
+                    }),
+                }),
+            ]);
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it("returns 404 and never streams when project access is denied", async () => {
         checkProjectAccess.mockResolvedValue({ ok: false });
 

@@ -31,6 +31,8 @@ The [cross-platform feature backlog](NorthWrit-Cross-Platform-Feature-Backlog.md
 
 ## Entry package for the next implementation increment
 
+Each implementation phase follows **Requirements → Design → Architect → Code → Test → Review**. Keep the outputs with the phase record. [Developer guide](../guides/developer.md#required-delivery-process-for-every-phase)
+
 Before code changes, record the selected requirement IDs, named owner, reviewer, API/schema/UI impact, dependencies, synthetic fixtures, acceptance checks, rollback approach and estimated effort range. Role ownership below is provisional; no named assignee or calendar estimate is invented.
 
 Prepare separate synthetic users, organizations and matters, including private/shared resources, role changes and revoked access. Preserve current user data, IDs, package boundaries, source notices and signed-link compatibility. Adapt isolated test services; never restart the archived standalone cloud baseline or clean unrelated resources.
@@ -96,7 +98,7 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 
 | Increment | Deliverable | Exit evidence |
 | --- | --- | --- |
-| [5A — Policy before sends](NorthWrit-Phase-5A-Shield-Plan.md) | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Disallowed routes and cross-matter data are blocked at execution boundaries; no silent unauthorized fallback |
+| [5A — Policy before sends](NorthWrit-Phase-5A-Shield-Plan.md) | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Venkata approved the bounded, synthetic Matter Chat workflow on December 9. Protected-branch CI and broader Phase 5 controls remain open. |
 | 5B — Canadian research | Permitted source adapters, Bearings, filters/provenance and research memo schema | Source-by-source coverage/limitations, failure states and lawyer-reviewed synthetic questions; no inferred CanLII/publisher entitlement |
 | 5C — CiteCheck and evidence continuity | Four claim-support states, exact passage/version references and stale-evidence handling | Evaluation cases distinguish Verified, Unverified, Contradicted and Unavailable; a URL alone never satisfies verification; authority treatment is separate |
 | 5D — Review Grid and Contract Intelligence | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | Generated findings match inspected source evidence; missing/OCR/processing failures are visible; human changes remain distinguishable |
