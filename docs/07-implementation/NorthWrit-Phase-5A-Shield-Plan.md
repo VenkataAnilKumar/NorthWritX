@@ -125,3 +125,7 @@ node apps/api/scripts/verify-source-journey.cjs --schema-baseline 7fb51fe \
   --api-port 3184 --web-port 3185 --gateway-port 56131 \
   --evidence /tmp/northwrit-shield-upgrade.json
 ```
+
+### Shield audit access
+
+The live run verified that the Matter's organization owner could read a Shield decision through the organization audit endpoint. An administrator from another organization and an ordinary member of the Matter's organization were denied. The member's own decision and transport outcome were also excluded from personal activity. The same personal query serves CSV exports, and a regression test covers export. Audit-write failure and denied destinations are verified by focused transport tests. The connected live-provider outage and recovery case remains open.

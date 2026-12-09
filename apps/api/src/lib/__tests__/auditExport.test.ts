@@ -15,6 +15,7 @@ function makeDb(events: Record<string, unknown>[], error?: { message: string }) 
             select: () => b,
             or: () => b,
             eq: () => b,
+            not: () => b,
             // The project scope resolves through lib/access now, which also
             // composes .is()/.in() and .maybeSingle(). Every table still
             // answers "no rows", so the caller sees no accessible projects.
@@ -111,6 +112,7 @@ function makeProfileDb(
             select: () => b,
             or: () => b,
             eq: () => b,
+            not: () => b,
             // See makeDb: the project scope's .is() chain runs first and
             // finds nothing, so only the profile lookup below matters here.
             is: () => b,
@@ -248,6 +250,7 @@ function makePagedAuditDb(
                         rows = rows.filter((row) => row[column] === value);
                         return builder;
                     },
+                    not: () => builder,
                     is(column: string, value: unknown) {
                         return builder.eq(column, value);
                     },

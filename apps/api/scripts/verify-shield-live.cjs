@@ -122,6 +122,7 @@ async function verify({
     });
 
     await check('Foreign users and mixed source selections stop before inference', async () => {
+        await call(b, `/audit?org_id=${orgId}&action=shield.decision`, undefined, 'GET', [403]);
         const foreign = await request(b, prompt);
         assert([403, 404].includes(foreign.status));
         await foreign.arrayBuffer();
@@ -217,6 +218,14 @@ async function verify({
                 assert(rows.some(row => row.action === 'shield.transport_outcome' &&
                     row.detail.attemptId === decision.detail.attemptId && row.detail.outcome === 'request_failed'));
                 evidence.shieldRevocation = { closedMs, providerAttempts: started.started, providerAborted: true, answerFrames: 0, savedAssistantRows: saved.length, memoryJobs: jobs.length };
+                const ownerLog = await call(a, `/audit?org_id=${orgId}&action=shield.decision`);
+                assert(ownerLog.events.some(event => event.chat_id === chatId && event.detail?.attemptId === decision.detail.attemptId));
+                await call(b, `/audit?org_id=${orgId}&action=shield.decision`, undefined, 'GET', [403]);
+                for (const action of ['shield.decision', 'shield.transport_outcome']) {
+                    const personalLog = await call(b, `/audit?action=${action}`);
+                    assert.equal(personalLog.total, 0);
+                }
+                evidence.shieldAuditAccess = { ownerCanRead: true, foreignAdminDenied: true, memberDenied: true, personalRows: 0 };
             } finally {
                 proxy.disarm();
                 await response.catch(() => {});

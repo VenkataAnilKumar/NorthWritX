@@ -39,6 +39,11 @@ function database(
                 calls.push([table, "select", columns]);
                 return q;
             },
+            not(column: string, operator: string, pattern: string) {
+                if (operator !== "like" || !pattern.endsWith("*")) throw new Error("Unexpected audit filter");
+                rows = rows.filter(row => !String(row[column]).startsWith(pattern.slice(0, -1)));
+                return q;
+            },
             eq(column: string, value: unknown) {
                 rows = rows.filter((row) => row[column] === value);
                 return q;
@@ -589,4 +594,19 @@ describe("exact actor filtering", () => {
         expect(csv).toContain("one@example.com");
         expect(csv).not.toContain("two@example.com");
     });
+});
+
+it("excludes Shield decisions and outcomes from personal activity and CSV", async () => {
+    const db = database([
+        { id: eventId(1), user_id: "actor", org_id: orgId, action: "shield.decision" },
+        { id: eventId(2), user_id: "actor", org_id: orgId, action: "shield.transport_outcome" },
+        { id: eventId(3), user_id: "actor", org_id: orgId, action: "document.uploaded" },
+    ]).db;
+    const result = await queryEvents(db, "actor", undefined, query);
+    expect(result.count).toBe(1);
+    expect(result.data?.map(row => row.action)).toEqual(["document.uploaded"]);
+
+    const csv = await buildAuditCsv(db, "actor", undefined, query);
+    expect(csv).toContain("document.uploaded");
+    expect(csv).not.toContain("shield.");
 });
