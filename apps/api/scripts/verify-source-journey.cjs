@@ -21,6 +21,7 @@ const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
+const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
 const option = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args[at + 1]; };
 const repo = path.resolve(option('--repo', process.cwd()));
@@ -107,7 +108,8 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
-    assert(!productionWeb || acceptance, '--production-web requires --acceptance');
+    assert(!productionWeb || acceptance || shieldBrowser, '--production-web requires a browser check');
+    assert(!shieldRevocation || shieldLive, '--shield-revocation requires --shield-live');
     assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
     assert(!shieldLive || !acceptance, 'Run --shield-live separately from --acceptance');
     for(const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
@@ -276,13 +278,15 @@ alter role supabase_auth_admin set search_path=auth;`);
         const { verifyShieldLive } = require('./verify-shield-live.cjs');
         await verifyShieldLive({
             a, b, orgId: orgA.id, matterId: matterA.id, call, upload, docx, rest, check, until, apiUrl,
-            signal: cancellation.signal, evidence,
+            signal: cancellation.signal, evidence, revocation: shieldRevocation,
             runBrowser: shieldBrowser ? async fixture => {
                 const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
                 await runConnectedMatter({
-                    repo, work, webPort, apiUrl, fixture, until, signal: cancellation.signal, shield: true,
+                    repo, work, webPort, apiUrl, fixture, until, signal: cancellation.signal,
+                    shield: true, production: productionWeb,
                 });
                 evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
+                evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
             } : undefined,
             async configure(versions) {
                 const exited = new Promise(resolve => api.once('exit', resolve));

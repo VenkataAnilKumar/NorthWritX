@@ -1,7 +1,58 @@
 const assert = require('node:assert/strict');
+const http = require('node:http');
 
-exports.verifyShieldLive = async function ({
-    a, b, orgId, matterId, call, upload, docx, rest, check, until, apiUrl, signal, evidence, configure, runBrowser,
+async function startShieldRevocationProxy() {
+    let hold;
+    const server = http.createServer((req, res) => {
+        if (req.method === 'POST' && req.url === '/v1/chat/completions' && hold) {
+            const current = hold;
+            current.started++;
+            res.once('close', () => { current.disconnected = !res.writableFinished; });
+            req.resume();
+            return;
+        }
+        const upstream = http.request({
+            host: '127.0.0.1', port: 11437, method: req.method, path: req.url,
+            headers: { 'Content-Type': req.headers['content-type'] ?? 'application/json' },
+        }, response => {
+            res.writeHead(response.statusCode, response.headers);
+            response.pipe(res);
+        });
+        upstream.on('error', () => {
+            if (res.headersSent) res.destroy();
+            else res.writeHead(502).end();
+        });
+        res.on('close', () => upstream.destroy());
+        req.pipe(upstream);
+    });
+    await new Promise((resolve, reject) =>
+        server.once('error', reject).listen(11434, '127.0.0.1', resolve));
+    return {
+        arm() {
+            hold = { started: 0, disconnected: false };
+            return hold;
+        },
+        disarm() { hold = undefined; },
+        async close() {
+            await new Promise(resolve => {
+                server.close(resolve);
+                server.closeAllConnections();
+            });
+        },
+    };
+}
+
+exports.verifyShieldLive = async function (options) {
+    const proxy = options.revocation ? await startShieldRevocationProxy() : undefined;
+    try {
+        await verify({ ...options, proxy });
+    } finally {
+        await proxy?.close();
+    }
+};
+
+async function verify({
+    a, b, orgId, matterId, call, upload, docx, rest, check, until, apiUrl, signal, evidence, configure, runBrowser, proxy,
 }) {
     const model = 'ollama/qwen2.5:3b';
     const quote = 'The service credit is CAD 750 if the monthly outage exceeds four hours.';
@@ -103,6 +154,47 @@ exports.verifyShieldLive = async function ({
         });
     }
 
+    if (proxy) {
+        await check('Shield cancels a held provider call after Matter access is revoked', async () => {
+            await rest('/org_members', { org_id: orgId, user_id: b.id, role: 'member' });
+            await call(b, `/projects/${matterId}`, undefined, 'GET', [403, 404]);
+            await call(a, `/projects/${matterId}/access`, { email: b.email, role: 'editor' });
+            const { id: chatId } = await call(b, '/chat/create', { project_id: matterId });
+            const started = proxy.arm();
+            const response = request(b, prompt, { chat_id: chatId });
+            // The hold's arrival is the synchronization point. No model output
+            // is available until the API closes the provider connection.
+            try {
+                await until('Shield reaches the held inference request', () => started.started > 0, 15000);
+                const revokedAt = performance.now();
+                await call(a, `/projects/${matterId}/access/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+                const turn = await response;
+                assert.equal(turn.status, 200);
+                const body = await turn.text();
+                const closedMs = Math.round(performance.now() - revokedAt);
+                assert.match(body, /access to this matter or conversation changed/);
+                assert(!body.includes('"type":"content_delta"'));
+                assert(!body.includes(quote));
+                await until('provider connection is aborted', () => started.disconnected, 10000);
+                assert.equal(started.started, 1, 'Shield retried after revocation');
+                await call(b, `/projects/${matterId}`, undefined, 'GET', [403, 404]);
+                const saved = await rest(`/chat_messages?chat_id=eq.${chatId}&role=eq.assistant&select=id`);
+                assert.equal(saved.length, 0);
+                const jobs = await rest(`/db_jobs?kind=eq.memory.consolidate&payload->>conversationId=eq.${chatId}&select=id`);
+                assert.equal(jobs.length, 0);
+                const rows = (await auditRows()).filter(row => row.chat_id === chatId);
+                const decision = rows.find(row => row.detail.decision === 'allow');
+                assert(decision, 'Held request must have a recorded allow decision');
+                assert(rows.some(row => row.action === 'shield.transport_outcome' &&
+                    row.detail.attemptId === decision.detail.attemptId && row.detail.outcome === 'request_failed'));
+                evidence.shieldRevocation = { closedMs, providerAttempts: started.started, providerAborted: true, answerFrames: 0, savedAssistantRows: saved.length, memoryJobs: jobs.length };
+            } finally {
+                proxy.disarm();
+                await response.catch(() => {});
+            }
+        });
+    }
+
     if (runBrowser) {
         await check('Chromium sends a live Shield question and reopens the persisted citation', async () => {
             await call(a, '/user/onboarding', {});
@@ -116,4 +208,4 @@ exports.verifyShieldLive = async function ({
             assert(rows.some(row => row.action === 'shield.transport_outcome' && row.detail.outcome === 'response_received'));
         });
     }
-};
+}

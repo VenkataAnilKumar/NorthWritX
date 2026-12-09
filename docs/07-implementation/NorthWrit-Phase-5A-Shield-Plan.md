@@ -47,9 +47,9 @@ The disposable stack exercised real sign-in, DOCX upload and indexing, Matter ac
 | Warm service credit | 14.799 s | 1 | 2 |
 | Missing term | 0.561 s | 0 | 0 |
 
-The timing runs used Ollama 0.40.16 with Qwen2.5 3B on a four-CPU test container and small synthetic DOCX files. All three met the proposed 30-second API target. The result establishes behavior for this fixture at commit `cabdcb0`, with the acceptance runner added locally. Phase 5A acceptance still includes in-flight revocation with Shield enabled, operations evidence, and the selected reviewer decisions.
+The timing runs used Ollama 0.40.16 with Qwen2.5 3B on a four-CPU test container and small synthetic DOCX files. All three met the proposed 30-second API target. The result establishes behavior for this fixture at commit `cabdcb0`, with the acceptance runner added locally. Operations evidence and the selected reviewer decisions remain open. The follow-up run below covers in-flight revocation.
 
-Chromium also signed in, attached both documents from the Matter explorer, submitted the live lookup through the local Next.js development server, and displayed the verified citation after reload. The associated audit trail recorded the local model response. Production-build browser verification remains part of phase acceptance.
+Chromium also signed in, attached both documents from the Matter explorer, submitted the live lookup through the local Next.js development server, and displayed the verified citation after reload. The associated audit trail recorded the local model response. The follow-up run below repeats this workflow on the production build.
 
 With the local Ollama model already available and cloud features disabled, reproduce the isolated API and Chromium checks from the repository root. The evidence JSON records checks and timings without credentials.
 
@@ -57,4 +57,21 @@ With the local Ollama model already available and cloud features disabled, repro
 node apps/api/scripts/verify-source-journey.cjs --shield-live --shield-browser \
   --api-port 3184 --web-port 3185 --gateway-port 56131 \
   --evidence /tmp/northwrit-shield-evidence.json
+```
+
+### Production web and in-flight revocation check
+
+Chromium passed the synthetic agreement and amendment workflow against `next build` and `next start`, with a live Ollama response and the verified citation still visible after reload. The production run used an isolated fresh database.
+
+The revocation case closed the turn stream 1.773 seconds after revocation started. The held provider connection was aborted after one request. There were zero answer frames, zero saved assistant rows, and zero queued memory jobs for the turn. The Shield log linked the allow decision to the failed transport outcome.
+
+The production candidate's warm API lookups took 26.100 and 14.746 seconds. It withheld the missing term in 0.420 seconds. A cold API lookup on the same candidate took 36.055 seconds and exceeded the proposed 30-second target. Keep cold-start performance open.
+
+
+Start a dedicated local Ollama instance on `127.0.0.1:11437` with the same cached model and cloud features disabled. The runner owns port 11434 for this check. It forwards the positive cases to Ollama on port 11437. In the revocation case it holds one request open without producing model output. The check grants an organization member editor access to the private Matter, waits for the provider request, revokes that grant through the API, and verifies the disconnected provider request, empty answer stream, and absence of a saved assistant answer or memory job. The cancellation case uses a deterministic transport fixture.
+
+```bash
+node apps/api/scripts/verify-source-journey.cjs --shield-live --shield-browser \
+  --shield-revocation --production-web --api-port 3184 --web-port 3185 \
+  --gateway-port 56131 --evidence /tmp/northwrit-shield-production-evidence.json
 ```
