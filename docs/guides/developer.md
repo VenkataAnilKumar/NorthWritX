@@ -82,6 +82,13 @@ Keep feature status aligned with the [phased delivery plan](../07-implementation
 
 ## Building the right product
 
+Use these checks when reviewing a phase's delivered workflow.
+
+- Walk through the task as the intended user. Exercise each visible control through the real application, confirm the result survives reload where persistence is expected, and verify that failures explain what the user can do next.
+- Repeat relevant paths as a user with insufficient access. Check that the same boundaries hold in direct API requests, background jobs, and exports where those paths exist.
+- Check AI claims against the actual source passage and version. Surface missing and contradictory evidence and withhold conclusions the available evidence cannot support. Obtain qualified legal review for legal-quality claims.
+- Label prototypes, seeded demos, and mocked results. Expose a capability as delivered after the real journey passes its acceptance criteria. Use the observed run to substantiate product and release copy.
+
 | Decision | Instruction |
 | --- | --- |
 | User and outcome | Identify the target user, their current workflow, the problem and a measurable success criterion before selecting features. Use available user feedback and task evidence. Record assumptions that still need validation. |

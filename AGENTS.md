@@ -13,7 +13,7 @@ Application surfaces live under `apps/`, shared code under `packages/`, and infr
 
 ## Product quality and phase delivery
 
-**Never build AI Slop.** Build a functional NorthWrit product with useful workflows, purposeful UI, reliable persistence, enforceable permissions and verifiable results. Complete the real user journey through its normal entry points. Every exposed action must perform its intended operation and provide usable loading, empty, failure and recovery behavior. Keep product claims tied to observed capabilities.
+**Never build AI Slop.** Build a functional NorthWrit product with useful workflows, purposeful UI, reliable persistence, enforceable permissions and verifiable results. Complete the real user journey through its normal entry points. Every exposed action must perform its intended operation and provide usable loading, empty, failure and recovery behavior. Keep product claims tied to observed capabilities. Verify each delivered workflow through the product with real permissions and durable state. Label demo fixtures and keep unfinished controls out of the delivered workflow. Show the supporting evidence for legal and AI claims, and surface missing or conflicting evidence for review.
 
 Define the target user, concrete problem and measurable outcome for each phase. Choose the smallest complete workflow, document competitor-adoption rationale, and evaluate legal/AI quality, performance, cost and operational recovery where relevant. Record reversible assumptions and unresolved product decisions.
 
