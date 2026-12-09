@@ -80,8 +80,13 @@ export function mentionsSelectedSourceTerm(quote: string, term: string): boolean
 
 export function isStandaloneTermReference(quote: string, term: string): boolean {
   const text = normalizedWords(quote);
-  if (!/^(?:(?:section|article|clause|paragraph) (?:\d+ )+)?(?:see|refer to) /.test(text)) return false;
   const phrase = normalizedWords(term);
+  const subject = text.startsWith("the ") ? text.slice(4) : text;
+  const referral = `${phrase} is defined in the `;
+  if (subject.startsWith(referral) && /^(?:(?:executed|signed) )?amendment$/.test(subject.slice(referral.length))) {
+    return true;
+  }
+  if (!/^(?:(?:section|article|clause|paragraph) (?:\d+ )+)?(?:see|refer to) /.test(text)) return false;
   return ["", "the ", "a ", "an "].some(article => text.endsWith(` for ${article}${phrase}`));
 }
 

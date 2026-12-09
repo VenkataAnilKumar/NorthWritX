@@ -295,9 +295,27 @@ describe("matter chat with explicitly selected sources", () => {
     }
   });
 
-  it("excludes a bare cross-reference before assessing a quoted term", async () => {
+  it("keeps operative terms that follow an amendment reference on the same line", async () => {
+    const clause = "The early termination fee is defined in the executed amendment. It is CAD 17,500.";
+    streamChatWithTools.mockClear();
+    streamChatWithTools.mockImplementationOnce(async params => {
+      expect(params.messages[0].content).toContain(clause);
+      return { fullText: '{"supported":true}' };
+    });
+    const result = await runLLMStream({
+      ...selection, model: "ollama/qwen2.5:3b", db: sourceDb({ amendmentText: clause }) as never,
+      selectedSourceQuestion: "Do the selected documents specify an early termination fee?",
+    });
+    expect(streamChatWithTools).toHaveBeenCalledOnce();
+    expect(result.fullText).toBe(`> ${clause} [1]`);
+  });
+
+  it.each([
+    "Section 22. See the amendment for the early termination fee.",
+    "The early termination fee is defined in the executed amendment.",
+    "Early termination fee is defined in the signed amendment.",
+  ])("excludes a bare cross-reference before assessing a quoted term (%s)", async (reference) => {
     const clause = "The early termination fee for convenience is CAD 17,500.";
-    const reference = "Section 22. See the amendment for the early termination fee.";
     streamChatWithTools.mockClear();
     streamChatWithTools.mockImplementationOnce(async params => {
       expect(params.responseSchema.properties).toHaveProperty("supported");

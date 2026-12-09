@@ -75,3 +75,16 @@ node apps/api/scripts/verify-source-journey.cjs --shield-live --shield-browser \
   --shield-revocation --production-web --api-port 3184 --web-port 3185 \
   --gateway-port 56131 --evidence /tmp/northwrit-shield-production-evidence.json
 ```
+
+### Cold-start follow-up
+
+The bounded lookup now recognizes a standalone statement that a term is defined in the amendment as a reference. This leaves the operative clause for a single model relevance check. The exact citation, current source versions, and Matter access checks still apply. A regression case preserves passages with operative text after the reference.
+
+Two isolated API runs used the same synthetic agreement and amendment with local Ollama 0.40.16 and Qwen2.5 3B. The model was absent from Ollama's loaded-model list before each cold request. Each service-credit answer cited the exact amendment version and recorded one allowed send. The missing-term case made zero model calls on both runs.
+
+| Run | Cold lookup | Warm lookup |
+| --- | ---: | ---: |
+| 1 | 22.776 s | 5.745 s |
+| 2 | 20.566 s | 6.085 s |
+
+Both cold results met the 30-second API target for this fixture. Larger documents and additional contract patterns need separate timing evidence.
