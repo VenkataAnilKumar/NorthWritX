@@ -222,6 +222,35 @@ describe("matter chat with explicitly selected sources", () => {
     },
   );
 
+  it("keeps Shield questions on the bounded transport and rejects general prompts", async () => {
+    const amendmentText = "The early termination fee for convenience is CAD 17,500.";
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response());
+    const params = {
+      ...selection,
+      model: "ollama/qwen2.5:3b",
+      db: sourceDb({ amendmentText }) as never,
+      localOllamaFetch: transport,
+    };
+    streamChatWithTools.mockClear();
+    await expect(runLLMStream({
+      ...params, selectedSourceQuestion: "Summarize both documents.",
+    })).rejects.toThrow(/Shield requires a single-term question/);
+    expect(streamChatWithTools).not.toHaveBeenCalled();
+
+    streamChatWithTools.mockImplementationOnce(async request => {
+      expect(request.tools).toEqual([]);
+      expect(request.localOllamaFetch).toBeTypeOf("function");
+      await request.localOllamaFetch("http://127.0.0.1:11434/v1/chat/completions");
+      return { fullText: '{"supported":true}' };
+    });
+    const result = await runLLMStream({
+      ...params, selectedSourceQuestion: "Do the selected documents specify an early termination fee?",
+    });
+    expect(transport).toHaveBeenCalledOnce();
+    expect(result.fullText).toBe(`> ${amendmentText} [1]`);
+    await expect(result.checkShieldSources?.()).resolves.toBeUndefined();
+  });
+
   it("assesses a single indexed paragraph directly and verifies its exact version", async () => {
     const clause = "The early termination fee for convenience is CAD 17,500.";
     streamChatWithTools.mockClear();

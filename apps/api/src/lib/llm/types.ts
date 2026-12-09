@@ -143,6 +143,7 @@ export type ProviderSettings = {
 };
 
 export type StreamChatParams = {
+    localOllamaFetch?: typeof fetch;
     model: string;
     systemPrompt: string;
     messages: LlmMessage[];

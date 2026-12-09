@@ -28,3 +28,11 @@ Keep the workflow in Matter Chat and use the existing admin audit view for proce
 Run focused API and web tests, type checks, and connected acceptance on fresh and upgraded databases. Review the candidate diff, observe all six required GitHub checks, and attach the revision, results and any exceptions to the acceptance record. Capture destination and timing evidence without recording legal content. Keep the profile scoped to the isolated organization. If a boundary fails, suspend the workflow for that organization while preserving its audit history.
 
 Product reviews the journey, legal reviews citations and withholding, security reviews access and outbound evidence, and operations reviews performance and recovery. One person may cover multiple roles. Record named owners and their Phase 5A decisions alongside the evidence.
+
+## First implementation slice
+
+The API profile is opt-in for a dedicated synthetic organization. Set `NORTHWRIT_SHIELD_ORG_ID` to its organization ID and `NORTHWRIT_SHIELD_MATTER_ID` to its fixture Matter ID. Set `NORTHWRIT_SHIELD_DOCUMENT_VERSIONS` to two comma-separated `document-id:version-id` pairs for the agreement and amendment. Run Ollama on the API host's loopback interface at port 11434 with cloud features disabled. In the Matter Chat model selector choose `ollama/qwen2.5:3b`, attach the two registered documents, and ask “Do the selected documents specify a service credit?”
+
+Matter Chat resolves the permitted versions before opening the turn. The bounded lookup builds its provider input from the current question and selected passages. Connector discovery, title inference and memory scheduling are suppressed for these turns. Each model send uses the pinned loopback destination, checks access, and writes its decision before dispatch. The transport outcome records HTTP response receipt. Legal result acceptance relies on the separate citation and persistence checks.
+
+This slice covers the Matter Chat turn. The controlled upload, indexing and worker path, organization-wide enforcement on other surfaces, access and version checks atomic with persistence, live Ollama and browser evidence, and reviewer sign-off remain acceptance work.

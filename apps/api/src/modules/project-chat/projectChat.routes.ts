@@ -1,3 +1,4 @@
+import { checkShieldMatterVersions, shieldFetch } from "./projectChat.shield";
 import { abortable } from "../../lib/abortable";
 import {
     attachAssistantTurnSse,
@@ -133,6 +134,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         requestedModel: model,
         requestedReasoning: parsedReasoning.value,
         requestedTimeZone: req.body?.time_zone,
+        shieldRequestId: requestId ?? turnMessageId,
     });
     if (!prep.ok) {
         if ("internal" in prep) return void sendInternalError(res, prep.error);
@@ -151,6 +153,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         docIndex,
         docStore,
         selectedSourceIds,
+        shield,
         apiMessages,
         workflowStore,
         legalResearchUs,
@@ -234,7 +237,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                       .filter(Boolean)
                       .join("\n")
                 : "";
-            titlePromise = shouldGenerateTitle
+            titlePromise = !shield && shouldGenerateTitle
                 ? generateAssistantChatTitle({
                       abortSignal: signal,
                       model: titleModelForChat(selectedModel, titleModel),
@@ -263,10 +266,19 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                       })
                 : Promise.resolve();
 
-            const { events, citations } = await runLLMStream({
+            const bufferedFrames: Parameters<typeof write>[] = [];
+            const checkTurnAccess = shield ? async () => {
+                await access.check();
+                await checkShieldMatterVersions(db, shield);
+            } : access.check;
+            const localOllamaFetch = shield ? shieldFetch(db, {
+                userId, orgId, projectId, chatId, model: selectedModel, action: "shield.decision",
+            }, requestId ?? turnMessageId, checkTurnAccess) : undefined;
+            const { events, citations, checkShieldSources } = await runLLMStream({
                 onActivity: run?.touch,
-                checkAccess: access.check,
-                apiMessages,
+                checkAccess: checkTurnAccess,
+                apiMessages: shield ? [] : apiMessages,
+                localOllamaFetch,
                 docStore,
                 docIndex,
                 selectedSourceIds,
@@ -274,16 +286,16 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 userId,
                 userEmail,
                 db,
-                write,
-                extraTools: PROJECT_EXTRA_TOOLS,
+                write: shield ? (...frame) => { bufferedFrames.push(frame); } : write,
+                extraTools: shield ? [] : PROJECT_EXTRA_TOOLS,
                 // Read-only collaborators keep the conversational surface
                 // (read_document, find_in_document, list/fetch_documents, the
                 // workflow and research tools) and lose only the writers.
-                allowDocumentMutation,
-                workflowStore,
-                includeResearchTools: legalResearchUs,
-                webSearch,
-                subagentRuns,
+                allowDocumentMutation: !shield && allowDocumentMutation,
+                workflowStore: shield ? undefined : workflowStore,
+                includeResearchTools: !shield && legalResearchUs,
+                webSearch: shield ? null : webSearch,
+                subagentRuns: shield ? undefined : subagentRuns,
                 subagentDefaults,
                 model: selectedModel,
                 reasoning: selectedReasoningLevel,
@@ -292,8 +304,8 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 signal,
                 projectId,
                 conversationId: chatId,
-                includeMemory: true,
-                connectorApprovals: true,
+                includeMemory: !shield,
+                connectorApprovals: !shield,
                 memoryProjectId: projectId,
                 memorySharedAudience,
                 nonce,
@@ -301,6 +313,8 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
             });
 
             await access.check();
+            await checkShieldSources?.();
+            if (shield) signal.throwIfAborted();
             const persistedEvents = stripTransientAssistantEvents(events);
             if (askInputsResponse) {
                 const appended = await appendAssistantEventsToMessage(
@@ -340,6 +354,13 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                     write("data: [DONE]\n\n");
                     return;
                 }
+            }
+            if (shield) {
+                await checkShieldSources?.();
+                await access.check();
+                for (const frame of bufferedFrames) write(...frame);
+                write("data: [DONE]\n\n");
+                return;
             }
             await subagentRuns.flush();
 
@@ -412,6 +433,15 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
             // whether its failure is the reply's failure seen twice.
             await abortable(titlePromise, signal).catch(() => {});
             if (access.signal.aborted || !(await access.check().then(() => true, () => false))) return finishRevokedTurn();
+            if (shield) {
+                if (isAbortError(err)) {
+                    write(stopOutcomeFrame(run));
+                } else {
+                    write(`data: ${JSON.stringify({ type: "error", ...assistantStreamErrorPayload(err, requestId) })}\n\n`);
+                }
+                write("data: [DONE]\n\n");
+                return;
+            }
             if (titleOutcome.failure) {
                 logChatTitleFailure(
                     "[project-chat/stream] failed to generate chat title",
