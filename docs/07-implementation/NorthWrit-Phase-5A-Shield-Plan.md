@@ -36,3 +36,25 @@ The API profile is opt-in for a dedicated synthetic organization. Set `NORTHWRIT
 Matter Chat resolves the permitted versions before opening the turn. The bounded lookup builds its provider input from the current question and selected passages. Connector discovery, title inference and memory scheduling are suppressed for these turns. Each model send uses the pinned loopback destination, checks access, and writes its decision before dispatch. The transport outcome records HTTP response receipt. Legal result acceptance relies on the separate citation and persistence checks.
 
 This slice covers the Matter Chat turn. The controlled upload, indexing and worker path, organization-wide enforcement on other surfaces, access and version checks atomic with persistence, live Ollama and browser evidence, and reviewer sign-off remain acceptance work.
+
+## Live verification
+
+The disposable stack exercised real sign-in, DOCX upload and indexing, Matter access checks, local Ollama, audit persistence, and saved assistant turns. A foreign user and an approved/unlisted mixed selection were denied before inference. The two service-credit runs cited the exact amendment version. The missing-term lookup saved an insufficient-evidence answer with zero citations and zero provider calls.
+
+| API case | Elapsed | Verified citations | Model sends |
+| --- | ---: | ---: | ---: |
+| Cold service credit | 28.520 s | 1 | 2 |
+| Warm service credit | 14.799 s | 1 | 2 |
+| Missing term | 0.561 s | 0 | 0 |
+
+The timing runs used Ollama 0.40.16 with Qwen2.5 3B on a four-CPU test container and small synthetic DOCX files. All three met the proposed 30-second API target. The result establishes behavior for this fixture at commit `cabdcb0`, with the acceptance runner added locally. Phase 5A acceptance still includes in-flight revocation with Shield enabled, operations evidence, and the selected reviewer decisions.
+
+Chromium also signed in, attached both documents from the Matter explorer, submitted the live lookup through the local Next.js development server, and displayed the verified citation after reload. The associated audit trail recorded the local model response. Production-build browser verification remains part of phase acceptance.
+
+With the local Ollama model already available and cloud features disabled, reproduce the isolated API and Chromium checks from the repository root. The evidence JSON records checks and timings without credentials.
+
+```bash
+node apps/api/scripts/verify-source-journey.cjs --shield-live --shield-browser \
+  --api-port 3184 --web-port 3185 --gateway-port 56131 \
+  --evidence /tmp/northwrit-shield-evidence.json
+```

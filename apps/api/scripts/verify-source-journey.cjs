@@ -1,6 +1,6 @@
 // Isolated model-free integration verification. Run from the repository root.
-// Uses existing local Docker images; never runs stack sweeps, migrations on an
-// existing database, image pulls/pushes or configured-model inference.
+// Uses existing local Docker images and a disposable database.
+// --shield-live adds the bounded Matter Chat check with local Ollama only.
 // Usage: node apps/api/scripts/verify-source-journey.cjs --work-root /dev/shm
 // Add --work-products for saved draft/export checks; --schema-baseline <ref>
 // exercises the supported incremental migration path on a disposable database.
@@ -19,6 +19,8 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
+const shieldLive = args.includes('--shield-live');
+const shieldBrowser = args.includes('--shield-browser');
 const productionWeb = args.includes('--production-web');
 const option = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args[at + 1]; };
 const repo = path.resolve(option('--repo', process.cwd()));
@@ -106,13 +108,15 @@ async function cleanup() {
 }
 async function main() {
     assert(!productionWeb || acceptance, '--production-web requires --acceptance');
-    for(const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance?[webPort]:[])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
+    assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
+    assert(!shieldLive || !acceptance, 'Run --shield-live separately from --acceptance');
+    for(const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
     const disk=fs.statfsSync(repo);
     assert(disk.bavail*disk.bsize>=2*1024**3,'At least 2 GiB of free disk is required before creating the isolated Docker stack');
     for(const image of ['postgres:17-alpine','supabase/gotrue:v2.189.0','postgrest/postgrest:v14.12']) docker(['image','inspect','--format','{{.Id}}',image]);
     const endpoint=process.env.DOCKER_HOST || JSON.parse(docker(['context','inspect','--format','{{json .Endpoints.docker.Host}}']));
     assert(endpoint.startsWith('unix://'),'Verification requires a local Docker Unix socket');
-    for (const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance?[webPort]:[])]) await free(port);
+    for (const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) await free(port);
     work = fs.mkdtempSync(path.join(workRoot, run+'-')); fs.chmodSync(work,0o700);
     const dbPassword = secret(), jwtSecret = secret();
     const anon = jwt('anon',jwtSecret), service = jwt('service_role',jwtSecret);
@@ -201,7 +205,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     });
     await new Promise(resolve=>gateway.listen(gatewayPort,'127.0.0.1',resolve));
     const apiEnv={PATH:process.env.PATH,NODE_ENV:'development',DOTENV_CONFIG_PATH:'/dev/null',PORT:String(apiPort),HOST:'127.0.0.1',
-        SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:acceptance?`http://127.0.0.1:${webPort}`:apiUrl,
+        SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:acceptance || shieldBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
         WORKERS_MODE:acceptance?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
@@ -214,10 +218,13 @@ alter role supabase_auth_admin set search_path=auth;`);
         apiEnv.RATE_LIMIT_GENERAL_MAX = '1000';
     }
     fs.mkdirSync(apiEnv.UPLOAD_PROCESSING_TEMP_DIR,{recursive:true});
-    const log=fs.openSync(path.join(work,'api.log'),'a',0o600);
-    api=spawn(process.execPath,['--import',path.join(repo,'apps/api/node_modules/tsx/dist/loader.mjs'),path.join(repo,'apps/api/src/index.ts')],{cwd:work,env:apiEnv,stdio:['ignore',log,log]});
-    fs.closeSync(log);
-    await until('isolated API boot',async()=>{if(api.exitCode!==null)throw new Error('API boot failed: '+clean(fs.readFileSync(path.join(work,'api.log'),'utf8')).slice(-2200));try{return(await fetch(apiUrl+'/health')).ok;}catch{return false;}});
+    const startApi = async () => {
+        const log=fs.openSync(path.join(work,'api.log'),'a',0o600);
+        api=spawn(process.execPath,['--import',path.join(repo,'apps/api/node_modules/tsx/dist/loader.mjs'),path.join(repo,'apps/api/src/index.ts')],{cwd:work,env:apiEnv,stdio:['ignore',log,log]});
+        fs.closeSync(log);
+        await until('isolated API boot',async()=>{if(api.exitCode!==null)throw new Error('API boot failed: '+clean(fs.readFileSync(path.join(work,'api.log'),'utf8')).slice(-2200));try{return(await fetch(apiUrl+'/health')).ok;}catch{return false;}});
+    };
+    await startApi();
     const startWorker = async () => {
         const workerLog=path.join(work,'worker.log'); const output=fs.openSync(workerLog,'w',0o600);
         worker=spawn(process.execPath,['--import',path.join(repo,'apps/api/node_modules/tsx/dist/loader.mjs'),path.join(repo,'apps/api/src/worker.ts')],{cwd:work,env:apiEnv,stdio:['ignore',output,output]}); fs.closeSync(output);
@@ -264,6 +271,33 @@ alter role supabase_auth_admin set search_path=auth;`);
             if(next.status==='completed'||next.status==='error'){assert.equal(next.status,terminal,`Unexpected ${filename} result: ${next.error_code}`);return next;}return false;
         },120000);
         return {session,file:completed};
+    }
+    if (shieldLive) {
+        const { verifyShieldLive } = require('./verify-shield-live.cjs');
+        await verifyShieldLive({
+            a, b, orgId: orgA.id, matterId: matterA.id, call, upload, docx, rest, check, until, apiUrl,
+            signal: cancellation.signal, evidence,
+            runBrowser: shieldBrowser ? async fixture => {
+                const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+                await runConnectedMatter({
+                    repo, work, webPort, apiUrl, fixture, until, signal: cancellation.signal, shield: true,
+                });
+                evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
+            } : undefined,
+            async configure(versions) {
+                const exited = new Promise(resolve => api.once('exit', resolve));
+                api.kill('SIGTERM');
+                await exited;
+                Object.assign(apiEnv, {
+                    NORTHWRIT_SHIELD_ORG_ID: orgA.id,
+                    NORTHWRIT_SHIELD_MATTER_ID: matterA.id,
+                    NORTHWRIT_SHIELD_DOCUMENT_VERSIONS: versions,
+                });
+                await startApi();
+            },
+        });
+        evidence.status = 'passed';
+        return;
     }
     await check('DOCX staged upload and actual worker processing',async()=>{
         bytes1=await docx('northwritneedle first synthetic source version');
