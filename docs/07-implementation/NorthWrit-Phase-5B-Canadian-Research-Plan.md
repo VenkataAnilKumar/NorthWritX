@@ -89,4 +89,6 @@ The review follow-up keeps the question, jurisdiction and selected date fixed wh
 
 The December 11 connected check passed on a production Chromium build with the database migrated from `7fb51fe`. It exercised the federal coverage gap, unavailable date, memo save and replay, old-version citation after reload, mismatched digest, viewer write denial, cross-organization read denial and pagination across 51 memos. The local focused suite passed 50 tests. The synthetic workflow is verified.
 
+The first memo's facts, historical section 19 checkpoints and legal scoring criteria are ready for review. [Ontario memo review packet](NorthWrit-Phase-5B-Ontario-Memo-Review.md)
+
 The current source admission decision is **pending**. The December 11 check again received HTTP 403 for e-Laws, the consolidation tables and Ontario's copyright page. The available Assembly and catalogue records document the historical authority and catalogue scope. Official-source acceptance needs a verified current consolidation and applicable terms for retrieval, storage, quotation and export, plus a named legal reviewer and the reviewed memo.
