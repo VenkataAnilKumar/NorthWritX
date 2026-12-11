@@ -4,9 +4,11 @@ A lawyer researching an Ontario commercial agreement scopes a question, reads th
 
 ## Requirements and source decisions
 
+On December 11, 2026, Venkata approved the first research scope. It covers electronic offer and acceptance in a synthetic Ontario commercial agreement, using the relevant English provisions of the Electronic Commerce Act when the official source is admitted. The legal reviewer assignment remains open.
+
 | Source | Review result |
 | --- | --- |
-| Ontario e-Laws statute and reuse terms | Proposed source for the current English consolidation of the Electronic Commerce Act, 2000, S.O. 2000, c. 17. The statute page and provincial copyright page returned HTTP 403 from the development environment on December 9, 2026. The consolidation date and permission for retrieval, local storage, quotation and memo export remain unverified. [Statute](https://www.ontario.ca/laws/statute/00e17) · [Copyright information](https://www.ontario.ca/page/copyright-information) |
+| Ontario e-Laws statute and reuse terms | Selected source for the current English consolidation of the Electronic Commerce Act, 2000, S.O. 2000, c. 17. The statute page and provincial copyright page returned HTTP 403 from the development environment on December 9 and again on December 11, 2026. The consolidation date and permission for retrieval, local storage, quotation and memo export remain unverified. [Statute](https://www.ontario.ca/laws/statute/00e17) · [Copyright information](https://www.ontario.ca/page/copyright-information) |
 | Ontario Data Catalogue | Its consolidated-statutes entry describes an index of English and French titles, consolidation status and repeal dates. The entry explicitly states that the dataset is outside the Open Government Licence and directs readers to the legislative tables for restrictions. [Catalogue entry](https://data.ontario.ca/dataset/current-consolidated-law-statutes) |
 | Legislative Assembly of Ontario | The Assembly publishes Bill 14, including Schedule F, which sets out the historical Legislation Act, 2006 publication framework. Use it for provenance research. Verify the current statute text and reuse policy on their own terms. [Assembly bill record](https://www.ola.org/en/legislative-business/bills/parliament-38/session-2/bill-14) |
 
