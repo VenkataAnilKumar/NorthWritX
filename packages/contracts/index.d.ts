@@ -823,3 +823,23 @@ export type ResearchPassage = {
 export type ResearchSourceResult =
     | { status: "available"; passages: ResearchPassage[] }
     | { status: "out_of_scope" | "unavailable_version"; passages: [] };
+
+export type ResearchMemoInput = {
+    id: string;
+    question: string;
+    finding: string;
+    as_of: string;
+    version_id: string;
+    section_id: string;
+};
+
+export type ResearchMemo = {
+    id: string;
+    question: string;
+    finding: string;
+    as_of: string;
+    passage: ResearchPassage;
+    created_at: string;
+};
+
+export type ResearchMemoSummary = Pick<ResearchMemo, "id" | "question" | "as_of" | "created_at">;

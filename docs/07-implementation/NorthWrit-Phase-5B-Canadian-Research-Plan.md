@@ -62,3 +62,11 @@ node apps/api/scripts/verify-source-journey.cjs --research-browser --production-
   --api-port 3184 --web-port 3185 --gateway-port 56131 \
   --evidence /tmp/northwrit-research-browser.json
 ```
+
+### Saved synthetic memos
+
+After finding a passage, a Matter editor can write a research question and finding and save a memo. The server validates that the selected version covers the as-of date. It stores the question, finding, date and exact passage snapshot together. The snapshot includes the source, section, version and digest. The memo remains immutable and readers can reopen it from the Matter's **Saved memos** list.
+
+The Research module owns the typed memo record. It uses the existing Matter access rules. The database checks the actor's editor role during the save and deduplicates repeated saves with the same request ID and payload. A viewer can reopen the memo and a foreign user receives a denial. The finding is entered by the reviewer. Legal synthesis and Folio export remain later delivery work.
+
+The connected Chromium check passed against a production web build on the database migrated from `7fb51fe`. It saved a memo, reopened it after reload with the original 2024 passage, repeated the save without creating a duplicate, and rejected a version outside the selected date. Direct API checks verified viewer read access, viewer write denial, and cross-organization read denial. The existing Matter draft workflow also passed on a fresh database with the new schema.

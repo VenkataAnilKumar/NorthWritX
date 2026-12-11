@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ResearchPassage, ResearchSourceResult } from "@northwrit/contracts";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { ResearchMemo, ResearchMemoSummary, ResearchPassage, ResearchSourceResult } from "@northwrit/contracts";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
-import { FieldLabel, FormTextInput } from "@/app/components/ui/form-field";
-import { listResearchPassages, readResearchPassage } from "@/app/lib/northwritApi";
+import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
+import { listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage, saveResearchMemo } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 
@@ -15,8 +16,8 @@ function researchPath(projectId: string) {
     return `/projects/${encodeURIComponent(projectId)}/research`;
 }
 
-export function ProjectResearch({ citation }: { citation?: Citation }) {
-    const { project, projectId, projectLoading } = useProjectWorkspace();
+export function ProjectResearch({ citation, memoId }: { citation?: Citation; memoId?: string }) {
+    const { project, projectId, projectLoading, canDo } = useProjectWorkspace();
     const enabled = project?.id === projectId && project.research_fixture_enabled;
     return (
         <>
@@ -29,15 +30,16 @@ export function ProjectResearch({ citation }: { citation?: Citation }) {
                     </header>
                     {projectLoading ? <p role="status">Loading research…</p>
                         : !enabled ? <p role="status">Research is unavailable for this Matter.</p>
+                        : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} />
                         : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section])} projectId={projectId} citation={citation} />
-                        : <SourceLookup key={projectId} projectId={projectId} />}
+                        : <SourceLookup key={projectId} projectId={projectId} canSave={canDo("content.edit")} />}
                 </div>
             </section>
         </>
     );
 }
 
-function SourceLookup({ projectId }: { projectId: string }) {
+function SourceLookup({ projectId, canSave }: { projectId: string; canSave: boolean }) {
     const [date, setDate] = useState("");
     const [result, setResult] = useState<ResearchSourceResult>();
     const [busy, setBusy] = useState(false);
@@ -100,6 +102,9 @@ function SourceLookup({ projectId }: { projectId: string }) {
                     }}>Open exact passage</Link>
                 </PassageCard>
             ))}
+            {canSave && result?.status === "available" && result.passages.length === 1 &&
+                <MemoForm projectId={projectId} asOf={date} passage={result.passages[0]} />}
+            <MemoList projectId={projectId} />
         </>
     );
 }
@@ -142,5 +147,113 @@ function PassageCard({ passage, children }: { passage: ResearchPassage; children
                 {children}
             </article>
         </GlassCardUI>
+    );
+}
+
+function MemoForm({ projectId, asOf, passage }: { projectId: string; asOf: string; passage: ResearchPassage }) {
+    const router = useRouter();
+    const [question, setQuestion] = useState("");
+    const [finding, setFinding] = useState("");
+    const [busy, setBusy] = useState(false);
+    const requestId = useRef<string | null>(null);
+    const pending = useRef<AbortController | null>(null);
+    useEffect(() => () => pending.current?.abort(), []);
+
+    async function save(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (pending.current || !question.trim() || !finding.trim()) return;
+        const controller = new AbortController();
+        pending.current = controller;
+        setBusy(true);
+        requestId.current ??= crypto.randomUUID();
+        try {
+            const memo = await saveResearchMemo(projectId, {
+                id: requestId.current, question, finding, as_of: asOf,
+                version_id: passage.version_id, section_id: passage.section_id,
+            }, controller.signal);
+            if (!controller.signal.aborted)
+                router.push(`${researchPath(projectId)}?memo=${encodeURIComponent(memo.id)}`);
+        } catch (error) {
+            if (!controller.signal.aborted)
+                notifyError(error, { action: "save the research memo", operation: "research.save" });
+        } finally {
+            pending.current = null;
+            if (!controller.signal.aborted) setBusy(false);
+        }
+    }
+
+    return (
+        <GlassCardUI>
+            <form className="space-y-4 p-5" onSubmit={save}>
+                <h2 className="font-medium">Draft memo</h2>
+                <div>
+                    <FieldLabel htmlFor="memo-question">Research question</FieldLabel>
+                    <FormTextInput id="memo-question" value={question} maxLength={1000} required disabled={busy}
+                        onChange={event => { requestId.current = null; setQuestion(event.target.value); }} />
+                </div>
+                <div>
+                    <FieldLabel htmlFor="memo-finding">Finding</FieldLabel>
+                    <textarea id="memo-finding" value={finding} maxLength={20000} required disabled={busy} rows={4}
+                        className={`${FORM_CONTROL_GLASS_CLASS} py-2`}
+                        onChange={event => { requestId.current = null; setFinding(event.target.value); }} />
+                </div>
+                <PillButtonUI type="submit" tone="white" disabled={busy}>{busy ? "Saving…" : "Save memo"}</PillButtonUI>
+            </form>
+        </GlassCardUI>
+    );
+}
+
+function useMemoRead<T>(load: (signal: AbortSignal) => Promise<T>, action: string) {
+    const [state, setState] = useState<{ value: T } | "unavailable">();
+    useEffect(() => {
+        const controller = new AbortController();
+        void load(controller.signal).then(value => {
+            if (!controller.signal.aborted) setState({ value });
+        }).catch(error => {
+            if (!controller.signal.aborted) {
+                setState("unavailable");
+                notifyError(error, { action, operation: "research.read" });
+            }
+        });
+        return () => controller.abort();
+    }, [action, load]);
+    return state;
+}
+
+function MemoList({ projectId }: { projectId: string }) {
+    const load = useCallback(async (signal: AbortSignal) => (await listResearchMemos(projectId, signal)).items, [projectId]);
+    const state = useMemoRead<ResearchMemoSummary[]>(load, "load research memos");
+    return (
+        <section aria-label="Saved memos" className="space-y-2">
+            <h2 className="font-medium">Saved memos</h2>
+            {!state ? <p role="status">Loading memos…</p>
+                : state === "unavailable" ? <p role="status">Could not load memos.</p>
+                : state.value.length === 0 ? <p className="text-sm text-muted-foreground">No saved memos yet.</p>
+                : <ul className="space-y-2">{state.value.map(memo => (
+                    <li key={memo.id} className="break-words">
+                        <Link className="underline underline-offset-4" href={`${researchPath(projectId)}?memo=${encodeURIComponent(memo.id)}`}>{memo.question}</Link>
+                    </li>
+                ))}</ul>}
+        </section>
+    );
+}
+
+function SavedMemo({ projectId, id }: { projectId: string; id: string }) {
+    const load = useCallback((signal: AbortSignal) => readResearchMemo(projectId, id, signal), [projectId, id]);
+    const state = useMemoRead<ResearchMemo>(load, "open a research memo");
+    return (
+        <>
+            <Link className="text-sm underline underline-offset-4" href={researchPath(projectId)}>Back to research</Link>
+            {!state ? <p role="status">Loading memo…</p>
+                : state === "unavailable" ? <p role="status">The memo is unavailable.</p>
+                : <article className="space-y-4">
+                    <header>
+                        <h2 className="break-words text-lg font-medium">{state.value.question}</h2>
+                        <p className="text-sm text-muted-foreground">Ontario · As of {state.value.as_of} · Synthetic fixture</p>
+                    </header>
+                    <p className="whitespace-pre-wrap break-words">{state.value.finding}</p>
+                    <PassageCard passage={state.value.passage} />
+                </article>}
+        </>
     );
 }

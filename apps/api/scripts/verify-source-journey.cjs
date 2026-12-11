@@ -291,7 +291,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     if (researchBrowser) {
         await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id });
         await call(a, '/user/onboarding', {});
-        await check('Connected Research UI looks up a version and reopens an exact passage', async () => {
+        await check('Connected Research UI reopens an exact passage and persists its memo', async () => {
             const query = 'jurisdiction=CA-ON&source_id=synthetic-electronic-agreement&as_of=2024-06-01';
             await call(b, `/projects/${matterA.id}/research/sources?${query}`, undefined, 'GET', [404]);
             const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
@@ -300,6 +300,19 @@ alter role supabase_auth_admin set search_path=auth;`);
                 research: true, production: productionWeb,
                 fixture: { matterId: matterA.id, unavailableMatterId: otherMatter.id, owner: { email: a.email, password: a.password } },
             });
+            const memoPath = `/projects/${matterA.id}/research/memos`;
+            const { items } = await call(a, memoPath);
+            assert.equal(items.length, 1);
+            const memo = await call(a, `${memoPath}/${items[0].id}`);
+            assert.equal(memo.passage.version_id, 'synthetic-electronic-agreement-2024');
+            await call(b, `${memoPath}/${memo.id}`, undefined, 'GET', [404]);
+            await rest('/org_members', { org_id: orgA.id, user_id: b.id, role: 'member' });
+            await call(a, `/projects/${matterA.id}/access`, { email: b.email, role: 'viewer' });
+            await call(b, `${memoPath}/${memo.id}`);
+            await call(b, memoPath, {
+                id: crypto.randomUUID(), as_of: memo.as_of, question: memo.question, finding: memo.finding,
+                version_id: memo.passage.version_id, section_id: memo.passage.section_id,
+            }, 'POST', [403]);
         });
         evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
         evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';

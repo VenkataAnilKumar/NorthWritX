@@ -1,5 +1,8 @@
 import type {
     MatterMetadataInput,
+    ResearchMemo,
+    ResearchMemoInput,
+    ResearchMemoSummary,
     ResearchPassage,
     ResearchSourceResult,
     WorkProduct,
@@ -4692,6 +4695,24 @@ export function readResearchPassage(
     projectId: string, versionId: string, sectionId: string, signal: AbortSignal,
 ): Promise<ResearchPassage> {
     return apiRequest("research.read", `${researchSourcePath(projectId)}/${encodeURIComponent(versionId)}/${encodeURIComponent(sectionId)}`, { signal });
+}
+
+function researchMemoPath(projectId: string) {
+    return `/projects/${encodeURIComponent(projectId)}/research/memos`;
+}
+
+export function listResearchMemos(projectId: string, signal: AbortSignal): Promise<{ items: ResearchMemoSummary[] }> {
+    return apiRequest("research.read", researchMemoPath(projectId), { signal });
+}
+
+export function readResearchMemo(projectId: string, id: string, signal: AbortSignal): Promise<ResearchMemo> {
+    return apiRequest("research.read", `${researchMemoPath(projectId)}/${encodeURIComponent(id)}`, { signal });
+}
+
+export function saveResearchMemo(projectId: string, input: ResearchMemoInput, signal: AbortSignal): Promise<ResearchMemo> {
+    return apiRequest("research.save", researchMemoPath(projectId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
 }
 
 // Matter drafts use cookie authentication and immutable, explicitly selected revisions.
