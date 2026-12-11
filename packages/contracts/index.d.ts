@@ -806,3 +806,20 @@ export type WorkProductRecovery = Omit<WorkProductRecoveryInput,"expected_user_i
  id: string; project_id: string; updated_at: string; expires_at: string;
 };
 export type WorkProductRecoverySummary = Omit<WorkProductRecovery,"fields"> & { title: string };
+
+export type ResearchPassage = {
+    source_id: string;
+    version_id: string;
+    section_id: string;
+    title: string;
+    jurisdiction: "CA-ON";
+    source_type: "synthetic_statute";
+    effective_from: string;
+    effective_until: string;
+    content_sha256: string;
+    text: string;
+};
+
+export type ResearchSourceResult =
+    | { status: "available"; passages: ResearchPassage[] }
+    | { status: "out_of_scope" | "unavailable_version"; passages: [] };

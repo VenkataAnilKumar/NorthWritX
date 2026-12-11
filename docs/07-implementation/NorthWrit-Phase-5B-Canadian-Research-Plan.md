@@ -41,3 +41,12 @@ Build and exercise the scope, retrieval and memo path in isolation using a clear
 | Version continuity and Matter access | Saving and reopening retains the original citation after a newer snapshot is added. A user without Matter access cannot read or export the memo. |
 
 Record the candidate revision, source and fixture versions, expected and observed results, and unresolved coverage. Legal reviews the statutory interpretation. Security and operations review the selected data route and failure behavior. Record the named reviewers and evidence before accepting the official-source workflow.
+
+### Synthetic source lookup
+
+The first implementation provides a versioned source lookup behind the Matter's existing access checks. The server enables it only outside production for the synthetic Matter identified by `NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID`. Fixture passages carry a synthetic source label, a stable section and version identity, and a SHA-256 digest of the passage text. The date intervals are fixture data.
+
+- `GET /projects/:projectId/research/sources?jurisdiction=CA-ON&source_id=synthetic-electronic-agreement&as_of=2025-01-01` selects the version effective on that date. The result distinguishes unavailable versions from sources outside the selected scope.
+- `GET /projects/:projectId/research/sources/:versionId/:sectionId` reopens the exact passage by citation identity with a fresh Matter access check.
+
+This increment prepares the citation retrieval path. The research interface, memo synthesis, durable memo revisions and official source admission are subsequent work.
