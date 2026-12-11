@@ -38,9 +38,9 @@ researchRouter.get("/sources/:versionId/:sectionId", asyncRoute(async (req, res)
 }));
 
 researchRouter.get("/memos", asyncRoute(async (req, res) => {
-    const result = await listResearchMemos(createServerSupabase(), actor(req, res));
+    const result = await listResearchMemos(createServerSupabase(), actor(req, res), req.query.before);
     if (!result.ok) return void sendServiceFailure(res, result);
-    res.json({ items: result.data });
+    res.json(result.data);
 }));
 
 researchRouter.post("/memos", asyncRoute(async (req, res) => {

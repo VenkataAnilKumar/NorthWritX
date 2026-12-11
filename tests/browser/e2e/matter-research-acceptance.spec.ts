@@ -38,6 +38,19 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await page.getByRole("link", { name: "Back to source lookup" }).click();
     await page.getByLabel("As-of date").fill("2024-06-01");
     await page.getByRole("button", { name: "Find passage" }).click();
+    const dateField = page.getByLabel("As-of date");
+    await page.getByLabel("Research question").fill("Temporary unsaved question");
+    await expect(dateField).toBeDisabled();
+    await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+    const discard = page.getByRole("dialog", { name: "Discard this draft memo?" });
+    await discard.getByRole("button", { name: "Keep editing" }).click();
+    await expect(page.getByLabel("Research question")).toHaveValue("Temporary unsaved question");
+    await expect(dateField).toBeDisabled();
+    await page.getByRole("button", { name: "Discard draft", exact: true }).click();
+    await discard.getByRole("button", { name: "Discard draft", exact: true }).click();
+    await expect(page.getByLabel("Research question")).toHaveValue("");
+    await expect(dateField).toBeEnabled();
+
     const question = "How can the buyer accept this synthetic offer?";
     const finding = "The 2024 fixture requires the offer to identify the receiving address.";
     await page.getByLabel("Research question").fill(question);
@@ -58,6 +71,11 @@ test("matter research opens an exact historical passage after reload", async ({ 
     const invalid = await page.request.post(memosUrl, { headers, data: { ...memoInput, as_of: "2025-01-01" } });
     expect(invalid.status()).toBe(409);
     await page.getByRole("link", { name: "Back to research", exact: true }).click();
+    await expect(page.getByRole("link", { name: question, exact: true })).toHaveCount(1);
+    await page.getByRole("button", { name: "Older memos" }).click();
+    await expect(page.getByRole("link", { name: "Archive fixture 1", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Older memos" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Newer memos" }).click();
     await expect(page.getByRole("link", { name: question, exact: true })).toHaveCount(1);
 
     await page.goto(`/projects/${fixture.unavailableMatterId}/research`, { waitUntil: "domcontentloaded" });

@@ -2,7 +2,7 @@ import type {
     MatterMetadataInput,
     ResearchMemo,
     ResearchMemoInput,
-    ResearchMemoSummary,
+    ResearchMemoPage,
     ResearchPassage,
     ResearchSourceResult,
     WorkProduct,
@@ -4701,8 +4701,9 @@ function researchMemoPath(projectId: string) {
     return `/projects/${encodeURIComponent(projectId)}/research/memos`;
 }
 
-export function listResearchMemos(projectId: string, signal: AbortSignal): Promise<{ items: ResearchMemoSummary[] }> {
-    return apiRequest("research.read", researchMemoPath(projectId), { signal });
+export function listResearchMemos(projectId: string, signal: AbortSignal, before: string | null): Promise<ResearchMemoPage> {
+    const path = researchMemoPath(projectId);
+    return apiRequest("research.read", before ? `${path}?before=${encodeURIComponent(before)}` : path, { signal });
 }
 
 export function readResearchMemo(projectId: string, id: string, signal: AbortSignal): Promise<ResearchMemo> {

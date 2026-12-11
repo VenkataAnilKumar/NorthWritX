@@ -843,3 +843,5 @@ export type ResearchMemo = {
 };
 
 export type ResearchMemoSummary = Pick<ResearchMemo, "id" | "question" | "as_of" | "created_at">;
+
+export type ResearchMemoPage = { items: ResearchMemoSummary[]; next_cursor: string | null };

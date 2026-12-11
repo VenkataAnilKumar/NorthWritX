@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { ResearchMemo, ResearchMemoSummary, ResearchPassage, ResearchSourceResult } from "@northwrit/contracts";
+import type { ResearchMemo, ResearchMemoPage, ResearchPassage, ResearchSourceResult } from "@northwrit/contracts";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
+import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
 import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
 import { listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage, saveResearchMemo } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
@@ -32,7 +33,7 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
                         : !enabled ? <p role="status">Research is unavailable for this Matter.</p>
                         : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} />
                         : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section])} projectId={projectId} citation={citation} />
-                        : <SourceLookup key={projectId} projectId={projectId} canSave={canDo("content.edit")} />}
+                        : <SourceLookup key={`${projectId}:${project.access_role}`} projectId={projectId} canSave={canDo("content.edit")} />}
                 </div>
             </section>
         </>
@@ -44,13 +45,14 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
     const [result, setResult] = useState<ResearchSourceResult>();
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
+    const [draftDirty, setDraftDirty] = useState(false);
     const pending = useRef<AbortController | null>(null);
 
     useEffect(() => () => pending.current?.abort(), []);
 
     async function search(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (pending.current || !date) return;
+        if (pending.current || !date || draftDirty) return;
         const controller = new AbortController();
         pending.current = controller;
         setResult(undefined);
@@ -80,16 +82,18 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
                 <form onSubmit={search} className="flex flex-wrap items-end gap-4 p-5">
                     <div>
                         <FieldLabel htmlFor="research-date">As-of date</FieldLabel>
-                        <FormTextInput id="research-date" type="date" required value={date} disabled={busy}
+                        <FormTextInput id="research-date" type="date" required value={date} disabled={busy || draftDirty}
                             onChange={event => {
+                                if (draftDirty) return;
                                 setDate(event.target.value);
                                 setResult(undefined);
                                 setFailed(false);
                             }} />
                     </div>
-                    <PillButtonUI type="submit" tone="white" disabled={busy}>Find passage</PillButtonUI>
+                    <PillButtonUI type="submit" tone="white" disabled={busy || draftDirty}>Find passage</PillButtonUI>
                 </form>
             </GlassCardUI>
+            {draftDirty && <p className="text-sm text-muted-foreground">Save or discard the draft memo before changing the source date.</p>}
             {busy && <p role="status">Finding the source version…</p>}
             {failed && <p role="status">Could not load the passage. Try again.</p>}
             {result?.status === "out_of_scope" && <p role="status">This source is outside the selected collection.</p>}
@@ -103,7 +107,7 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
                 </PassageCard>
             ))}
             {canSave && result?.status === "available" && result.passages.length === 1 &&
-                <MemoForm projectId={projectId} asOf={date} passage={result.passages[0]} />}
+                <MemoForm projectId={projectId} asOf={date} passage={result.passages[0]} onDirtyChange={setDraftDirty} />}
             <MemoList projectId={projectId} />
         </>
     );
@@ -150,10 +154,13 @@ function PassageCard({ passage, children }: { passage: ResearchPassage; children
     );
 }
 
-function MemoForm({ projectId, asOf, passage }: { projectId: string; asOf: string; passage: ResearchPassage }) {
+function MemoForm({ projectId, asOf, passage, onDirtyChange }: {
+    projectId: string; asOf: string; passage: ResearchPassage; onDirtyChange: (dirty: boolean) => void;
+}) {
     const router = useRouter();
     const [question, setQuestion] = useState("");
     const [finding, setFinding] = useState("");
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [busy, setBusy] = useState(false);
     const requestId = useRef<string | null>(null);
     const pending = useRef<AbortController | null>(null);
@@ -189,16 +196,38 @@ function MemoForm({ projectId, asOf, passage }: { projectId: string; asOf: strin
                 <div>
                     <FieldLabel htmlFor="memo-question">Research question</FieldLabel>
                     <FormTextInput id="memo-question" value={question} maxLength={1000} required disabled={busy}
-                        onChange={event => { requestId.current = null; setQuestion(event.target.value); }} />
+                        onChange={event => {
+                            requestId.current = null;
+                            setQuestion(event.target.value);
+                            onDirtyChange(Boolean(event.target.value || finding));
+                        }} />
                 </div>
                 <div>
                     <FieldLabel htmlFor="memo-finding">Finding</FieldLabel>
                     <textarea id="memo-finding" value={finding} maxLength={20000} required disabled={busy} rows={4}
                         className={`${FORM_CONTROL_GLASS_CLASS} py-2`}
-                        onChange={event => { requestId.current = null; setFinding(event.target.value); }} />
+                        onChange={event => {
+                            requestId.current = null;
+                            setFinding(event.target.value);
+                            onDirtyChange(Boolean(question || event.target.value));
+                        }} />
                 </div>
-                <PillButtonUI type="submit" tone="white" disabled={busy}>{busy ? "Saving…" : "Save memo"}</PillButtonUI>
+                <div className="flex flex-wrap gap-2">
+                    <PillButtonUI type="submit" tone="white" disabled={busy}>{busy ? "Saving…" : "Save memo"}</PillButtonUI>
+                    {(question || finding) && <PillButtonUI type="button" tone="white" disabled={busy}
+                        onClick={() => setConfirmDiscard(true)}>Discard draft</PillButtonUI>}
+                </div>
             </form>
+            <ConfirmPopup open={confirmDiscard} title="Discard this draft memo?"
+                message="Your unsaved question and finding will be cleared." confirmLabel="Discard draft"
+                cancelLabel="Keep editing" confirmVariant="danger" confirmDisabled={busy} onCancel={() => setConfirmDiscard(false)}
+                onConfirm={() => {
+                    requestId.current = null;
+                    setQuestion("");
+                    setFinding("");
+                    onDirtyChange(false);
+                    setConfirmDiscard(false);
+                }} />
         </GlassCardUI>
     );
 }
@@ -221,20 +250,39 @@ function useMemoRead<T>(load: (signal: AbortSignal) => Promise<T>, action: strin
 }
 
 function MemoList({ projectId }: { projectId: string }) {
-    const load = useCallback(async (signal: AbortSignal) => (await listResearchMemos(projectId, signal)).items, [projectId]);
-    const state = useMemoRead<ResearchMemoSummary[]>(load, "load research memos");
+    const [cursors, setCursors] = useState<(string | null)[]>([null]);
+    const before = cursors[cursors.length - 1];
     return (
         <section aria-label="Saved memos" className="space-y-2">
             <h2 className="font-medium">Saved memos</h2>
+            <MemoListPage key={before ?? "first"} projectId={projectId} before={before}
+                newer={cursors.length > 1 ? () => setCursors(current => current.slice(0, -1)) : undefined}
+                older={cursor => setCursors(current => [...current, cursor])} />
+        </section>
+    );
+}
+
+function MemoListPage({ projectId, before, newer, older }: {
+    projectId: string; before: string | null; newer?: () => void; older: (cursor: string) => void;
+}) {
+    const load = useCallback((signal: AbortSignal) => listResearchMemos(projectId, signal, before), [projectId, before]);
+    const state = useMemoRead<ResearchMemoPage>(load, "load research memos");
+    const nextCursor = state && state !== "unavailable" ? state.value.next_cursor : null;
+    return (
+        <>
             {!state ? <p role="status">Loading memos…</p>
                 : state === "unavailable" ? <p role="status">Could not load memos.</p>
-                : state.value.length === 0 ? <p className="text-sm text-muted-foreground">No saved memos yet.</p>
-                : <ul className="space-y-2">{state.value.map(memo => (
+                : state.value.items.length === 0 ? <p className="text-sm text-muted-foreground">No saved memos.</p>
+                : <ul className="space-y-2">{state.value.items.map(memo => (
                     <li key={memo.id} className="break-words">
                         <Link className="underline underline-offset-4" href={`${researchPath(projectId)}?memo=${encodeURIComponent(memo.id)}`}>{memo.question}</Link>
                     </li>
                 ))}</ul>}
-        </section>
+            {(newer || nextCursor) && <div className="flex flex-wrap gap-2">
+                {newer && <PillButtonUI tone="white" onClick={newer}>Newer memos</PillButtonUI>}
+                {nextCursor && <PillButtonUI tone="white" onClick={() => older(nextCursor)}>Older memos</PillButtonUI>}
+            </div>}
+        </>
     );
 }
 

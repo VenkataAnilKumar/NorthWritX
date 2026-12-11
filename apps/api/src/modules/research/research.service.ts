@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { ResearchMemo, ResearchMemoSummary, ResearchPassage, ResearchSourceResult } from "@northwrit/contracts";
+import type { ResearchMemo, ResearchMemoPage, ResearchMemoSummary, ResearchPassage, ResearchSourceResult } from "@northwrit/contracts";
 import { checkProjectAccess } from "../../lib/access";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import type { Db } from "../../lib/supabase";
@@ -109,11 +109,28 @@ export async function saveResearchMemo(db: Db, actor: Actor, body: unknown): Pro
     });
 }
 
-export async function listResearchMemos(db: Db, actor: Actor): Promise<ServiceResult<ResearchMemoSummary[]>> {
+const memoPageSize = 50;
+
+export async function listResearchMemos(
+    db: Db, actor: Actor, before: unknown,
+): Promise<ServiceResult<ResearchMemoPage>> {
     if (!(await canReadFixture(db, actor))) return failure("not_found", "Research collection not found.");
-    const { data, error } = await db.from("research_memos").select("id,question,as_of,created_at")
-        .eq("project_id", actor.projectId).order("created_at", { ascending: false }).order("id").limit(50);
-    return error ? internalFailure(error) : ok(data as ResearchMemoSummary[]);
+    let query = db.from("research_memos").select("id,question,as_of,created_at").eq("project_id", actor.projectId);
+    if (before !== undefined) {
+        if (typeof before !== "string" || !isUuid(before)) return failure("validation", "Invalid memo page cursor.");
+        const { data: cursor, error } = await db.from("research_memos").select("id,created_at")
+            .eq("project_id", actor.projectId).eq("id", before).maybeSingle();
+        if (error) return internalFailure(error);
+        if (!cursor) return failure("not_found", "Memo page cursor not found.");
+        // The timestamp and ID come from the scoped row, including full
+        // timestamp precision for memos saved in the same millisecond.
+        query = query.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.gt.${cursor.id})`);
+    }
+    const { data, error } = await query.order("created_at", { ascending: false }).order("id").limit(memoPageSize + 1);
+    if (error) return internalFailure(error);
+    const rows = data as ResearchMemoSummary[];
+    const items = rows.slice(0, memoPageSize);
+    return ok({ items, next_cursor: rows.length > memoPageSize ? items[items.length - 1].id : null });
 }
 
 export async function readResearchMemo(db: Db, actor: Actor, id: string): Promise<ServiceResult<ResearchMemo>> {

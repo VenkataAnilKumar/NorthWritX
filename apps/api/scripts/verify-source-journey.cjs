@@ -294,6 +294,14 @@ alter role supabase_auth_admin set search_path=auth;`);
         await check('Connected Research UI reopens an exact passage and persists its memo', async () => {
             const query = 'jurisdiction=CA-ON&source_id=synthetic-electronic-agreement&as_of=2024-06-01';
             await call(b, `/projects/${matterA.id}/research/sources?${query}`, undefined, 'GET', [404]);
+            const { passages: [passage] } = await call(a, `/projects/${matterA.id}/research/sources?${query}`);
+            for (let index = 1; index <= 50; index++) {
+                await rest('/rpc/save_research_memo', {
+                    p_project_id: matterA.id, p_actor_id: a.id, p_actor_email: a.email,
+                    p_memo: { id: crypto.randomUUID(), question: `Archive fixture ${index}`,
+                        finding: 'Historical synthetic memo.', as_of: '2024-06-01', passage },
+                });
+            }
             const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
             await runConnectedMatter({
                 repo, work, webPort, apiUrl, until, signal: cancellation.signal,
@@ -301,8 +309,13 @@ alter role supabase_auth_admin set search_path=auth;`);
                 fixture: { matterId: matterA.id, unavailableMatterId: otherMatter.id, owner: { email: a.email, password: a.password } },
             });
             const memoPath = `/projects/${matterA.id}/research/memos`;
-            const { items } = await call(a, memoPath);
-            assert.equal(items.length, 1);
+            const { items, next_cursor } = await call(a, memoPath);
+            assert.equal(items.length, 50);
+            assert(next_cursor);
+            const older = await call(a, `${memoPath}?before=${next_cursor}`);
+            assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 1']);
+            assert.equal(older.next_cursor, null);
+            await call(a, `${memoPath}?before=bad-cursor`, undefined, 'GET', [400]);
             const memo = await call(a, `${memoPath}/${items[0].id}`);
             assert.equal(memo.passage.version_id, 'synthetic-electronic-agreement-2024');
             await call(b, `${memoPath}/${memo.id}`, undefined, 'GET', [404]);
