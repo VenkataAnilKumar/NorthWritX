@@ -1,0 +1,41 @@
+import fs from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+
+test("matter research opens an exact historical passage after reload", async ({ page }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(20_000);
+    page.setDefaultNavigationTimeout(60_000);
+    const fixture = JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8")) as {
+        matterId: string;
+        unavailableMatterId: string;
+        owner: { email: string; password: string };
+    };
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await page.locator("#email").fill(fixture.owner.email);
+    await page.locator("#password").fill(fixture.owner.password);
+    await page.locator('button[type="submit"]').click();
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+
+    await page.goto(`/projects/${fixture.matterId}/overview`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Research", exact: true }).click();
+    const research = page.getByRole("region", { name: "Matter research" });
+    await expect(research.getByRole("heading", { name: "Research", exact: true })).toBeVisible();
+    await page.getByLabel("As-of date").fill("2026-01-01");
+    await page.getByRole("button", { name: "Find passage" }).click();
+    await expect(research.getByRole("status")).toHaveText("No source version is available for that date.");
+
+    await page.getByLabel("As-of date").fill("2024-06-01");
+    await page.getByRole("button", { name: "Find passage" }).click();
+    const excerpt = page.getByText("acceptance may be sent electronically if the offer identifies the receiving address.", { exact: false });
+    await expect(excerpt).toBeVisible();
+    await page.getByRole("link", { name: "Open exact passage" }).click();
+    await expect(page).toHaveURL(/version=synthetic-electronic-agreement-2024/);
+    await expect(excerpt).toBeVisible();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(excerpt).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to source lookup" })).toBeVisible();
+
+    await page.goto(`/projects/${fixture.unavailableMatterId}/research`, { waitUntil: "domcontentloaded" });
+    await expect(research.getByRole("status")).toHaveText("Research is unavailable for this Matter.");
+    await expect(page.getByRole("button", { name: "Research", exact: true })).toHaveCount(0);
+});

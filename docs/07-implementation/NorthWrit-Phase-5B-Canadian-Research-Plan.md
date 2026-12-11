@@ -50,3 +50,15 @@ The first implementation provides a versioned source lookup behind the Matter's 
 - `GET /projects/:projectId/research/sources/:versionId/:sectionId` reopens the exact passage by citation identity with a fresh Matter access check.
 
 This increment prepares the citation retrieval path. The research interface, memo synthesis, durable memo revisions and official source admission are subsequent work.
+
+### Matter Research interface
+
+The designated synthetic Matter shows a **Research** tab. Select an as-of date to read the indexed fixture version. **Open exact passage** creates a version-and-section URL that reloads the historical passage through the Matter access check. The UI identifies synthetic content and explains when the date has no matching version.
+
+The connected Chromium check passed on a production web build with a disposable API and database. It selected 2024, reopened the pinned passage after reload, and confirmed the unavailable-date message and the hidden tab for an unconfigured Matter. The API denied access to a user from another organization.
+
+```bash
+node apps/api/scripts/verify-source-journey.cjs --research-browser --production-web \
+  --api-port 3184 --web-port 3185 --gateway-port 56131 \
+  --evidence /tmp/northwrit-research-browser.json
+```

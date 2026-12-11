@@ -48,6 +48,7 @@ export type ContentVisibility = "private" | "organization";
 
 export interface Project extends MatterMetadataInput {
   id: string;
+  research_fixture_enabled?: boolean;
   /** The creator. Null once an org project outlives the account that made it. */
   user_id: string;
   /** Provenance only: "created by me". Authorization reads access_role. */

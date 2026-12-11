@@ -21,6 +21,8 @@ const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
+const researchBrowser = args.includes('--research-browser');
+const connectedBrowser = acceptance || shieldBrowser || researchBrowser;
 const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
@@ -109,18 +111,19 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
-    assert(!productionWeb || acceptance || shieldBrowser, '--production-web requires a browser check');
+    assert(!productionWeb || connectedBrowser, '--production-web requires a browser check');
     assert(!shieldRevocation || shieldLive, '--shield-revocation requires --shield-live');
     assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
     assert(!shieldLargeFixture || shieldLive, '--shield-large-fixture requires --shield-live');
+    assert(!researchBrowser || (!acceptance && !shieldLive), 'Run --research-browser separately');
     assert(!shieldLive || !acceptance, 'Run --shield-live separately from --acceptance');
-    for(const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
+    for(const port of [apiPort,gatewayPort,authPort,restPort,...(connectedBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
     const disk=fs.statfsSync(repo);
     assert(disk.bavail*disk.bsize>=2*1024**3,'At least 2 GiB of free disk is required before creating the isolated Docker stack');
     for(const image of ['postgres:17-alpine','supabase/gotrue:v2.189.0','postgrest/postgrest:v14.12']) docker(['image','inspect','--format','{{.Id}}',image]);
     const endpoint=process.env.DOCKER_HOST || JSON.parse(docker(['context','inspect','--format','{{json .Endpoints.docker.Host}}']));
     assert(endpoint.startsWith('unix://'),'Verification requires a local Docker Unix socket');
-    for (const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) await free(port);
+    for (const port of [apiPort,gatewayPort,authPort,restPort,...(connectedBrowser ? [webPort] : [])]) await free(port);
     work = fs.mkdtempSync(path.join(workRoot, run+'-')); fs.chmodSync(work,0o700);
     const dbPassword = secret(), jwtSecret = secret();
     const anon = jwt('anon',jwtSecret), service = jwt('service_role',jwtSecret);
@@ -209,7 +212,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     });
     await new Promise(resolve=>gateway.listen(gatewayPort,'127.0.0.1',resolve));
     const apiEnv={PATH:process.env.PATH,NODE_ENV:'development',DOTENV_CONFIG_PATH:'/dev/null',PORT:String(apiPort),HOST:'127.0.0.1',
-        SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:acceptance || shieldBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
+        SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
         WORKERS_MODE:acceptance?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
@@ -278,6 +281,31 @@ alter role supabase_auth_admin set search_path=auth;`);
         },120000);
         return {session,file:completed};
     }
+    const restartApi = async settings => {
+        const exited = new Promise(resolve => api.once('exit', resolve));
+        api.kill('SIGTERM');
+        await exited;
+        Object.assign(apiEnv, settings);
+        await startApi();
+    };
+    if (researchBrowser) {
+        await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id });
+        await call(a, '/user/onboarding', {});
+        await check('Connected Research UI looks up a version and reopens an exact passage', async () => {
+            const query = 'jurisdiction=CA-ON&source_id=synthetic-electronic-agreement&as_of=2024-06-01';
+            await call(b, `/projects/${matterA.id}/research/sources?${query}`, undefined, 'GET', [404]);
+            const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+            await runConnectedMatter({
+                repo, work, webPort, apiUrl, until, signal: cancellation.signal,
+                research: true, production: productionWeb,
+                fixture: { matterId: matterA.id, unavailableMatterId: otherMatter.id, owner: { email: a.email, password: a.password } },
+            });
+        });
+        evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
+        evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
+        evidence.status = 'passed';
+        return;
+    }
     if (shieldLive) {
         const { verifyShieldLive } = require('./verify-shield-live.cjs');
         await verifyShieldLive({
@@ -292,17 +320,11 @@ alter role supabase_auth_admin set search_path=auth;`);
                 evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
                 evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
             } : undefined,
-            async configure(versions) {
-                const exited = new Promise(resolve => api.once('exit', resolve));
-                api.kill('SIGTERM');
-                await exited;
-                Object.assign(apiEnv, {
-                    NORTHWRIT_SHIELD_ORG_ID: orgA.id,
-                    NORTHWRIT_SHIELD_MATTER_ID: matterA.id,
-                    NORTHWRIT_SHIELD_DOCUMENT_VERSIONS: versions,
-                });
-                await startApi();
-            },
+            configure: versions => restartApi({
+                NORTHWRIT_SHIELD_ORG_ID: orgA.id,
+                NORTHWRIT_SHIELD_MATTER_ID: matterA.id,
+                NORTHWRIT_SHIELD_DOCUMENT_VERSIONS: versions,
+            }),
         });
         evidence.status = 'passed';
         return;

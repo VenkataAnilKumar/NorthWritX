@@ -11,7 +11,7 @@ async function stop(child) {
     if (child.exitCode === null) await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 5000))]);
     try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
 }
-exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, shield = false, production = false }) {
+exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, shield = false, research = false, production = false }) {
     const remoteEndpoint = process.env.NORTHWRIT_PLAYWRIGHT_ENDPOINT;
     if (remoteEndpoint) {
         const endpoint = new URL(remoteEndpoint);
@@ -45,10 +45,10 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     const manifest = path.join(work, 'browser-fixture.json');
     fs.writeFileSync(manifest, JSON.stringify(fixture), { mode: 0o600 });
     const configPath = path.join(work, 'playwright.config.cjs');
-    const browserProject = shield ? "isolated-matter-shield" : ai ? "isolated-matter-ai" : "isolated-matter";
-    const testMatch = shield ? "matter-shield-acceptance.spec.ts" : "matter-ai-acceptance.spec.ts";
-    const extraProjects = ai || shield
-        ? `module.exports.projects = [{ name: ${JSON.stringify(browserProject)}, testMatch: ${JSON.stringify("**/" + testMatch)} }];`
+    const specialProject = research ? "research" : shield ? "shield" : ai ? "ai" : null;
+    const browserProject = specialProject ? `isolated-matter-${specialProject}` : "isolated-matter";
+    const extraProjects = specialProject
+        ? `module.exports.projects = [{ name: ${JSON.stringify(browserProject)}, testMatch: ${JSON.stringify(`**/matter-${specialProject}-acceptance.spec.ts`)} }];`
         : "";
     const browserOptions = remoteEndpoint
         ? { connectOptions: { wsEndpoint: remoteEndpoint } }
@@ -82,7 +82,9 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
         signal.throwIfAborted();
         server = spawnNext([...(production ? ['start', shadow] : ['dev', shadow, '--webpack']), '--port',String(webPort),'--hostname','127.0.0.1']);
         const aiRoutes = ai || shield ? [`/projects/${fixture.matterId}/assistant/chat/${fixture.chatId}`] : [];
-        const routes = shield
+        const routes = research
+            ? ['/login', `/projects/${fixture.matterId}/overview`, `/projects/${fixture.matterId}/research`, '/api/auth/session']
+            : shield
             ? ['/login', ...aiRoutes, '/api/auth/session']
             : [...aiRoutes, '/login', '/assistant', `/projects/${fixture.matterId}`, `/projects/${fixture.matterId}/overview`, `/projects/${fixture.matterId}/drafts`, '/api/auth/session'];
         for (const route of routes) {
@@ -97,7 +99,7 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
         browser = spawn(process.execPath,[path.join(repo,'tests/browser/node_modules/@playwright/test/cli.js'),'test','--config',configPath,`--project=${browserProject}`,'--workers=1','--retries=0','--reporter=list','--output',path.join(work,'browser-output')], { cwd:repo, env:browserEnv,detached:true,stdio:['ignore',log,log] }); fs.closeSync(log);
         const code = await new Promise((resolve,reject) => {browser.once('error',reject); browser.once('exit',resolve);});
         if (code !== 0) throw new Error('Connected browser acceptance failed: '+fs.readFileSync(browserLog,'utf8').slice(-3800));
-        if (!ai && !shield) return { ...JSON.parse(fs.readFileSync(browserReport, 'utf8')), transport: remoteEndpoint ? 'remote' : 'local' };
+        if (!specialProject) return { ...JSON.parse(fs.readFileSync(browserReport, 'utf8')), transport: remoteEndpoint ? 'remote' : 'local' };
     } finally {
         signal.removeEventListener('abort', onAbort);
         await stop(browser);

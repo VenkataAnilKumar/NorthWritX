@@ -1,5 +1,7 @@
 import type {
     MatterMetadataInput,
+    ResearchPassage,
+    ResearchSourceResult,
     WorkProduct,
     WorkProductDraftInput,
     WorkProductReadResponse,
@@ -4672,6 +4674,24 @@ export async function deletePlaybook(playbookId: string): Promise<void> {
     return apiRequest("playbooks.save", `/playbooks/${encodeURIComponent(playbookId)}`, {
         method: "DELETE",
     });
+}
+
+function researchSourcePath(projectId: string) {
+    return `/projects/${encodeURIComponent(projectId)}/research/sources`;
+}
+
+export function listResearchPassages(
+    projectId: string,
+    scope: { jurisdiction: string; source_id: string; as_of: string },
+    signal: AbortSignal,
+): Promise<ResearchSourceResult> {
+    return apiRequest("research.read", `${researchSourcePath(projectId)}?${new URLSearchParams(scope)}`, { signal });
+}
+
+export function readResearchPassage(
+    projectId: string, versionId: string, sectionId: string, signal: AbortSignal,
+): Promise<ResearchPassage> {
+    return apiRequest("research.read", `${researchSourcePath(projectId)}/${encodeURIComponent(versionId)}/${encodeURIComponent(sectionId)}`, { signal });
 }
 
 // Matter drafts use cookie authentication and immutable, explicitly selected revisions.

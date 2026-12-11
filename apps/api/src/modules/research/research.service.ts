@@ -31,9 +31,13 @@ const versions: ResearchPassage[] = [
 
 type Actor = { projectId: string; userId: string; userEmail?: string };
 
+export function isResearchFixtureEnabled(projectId: string) {
+    return process.env.NODE_ENV !== "production" &&
+        isUuid(projectId) && projectId === process.env.NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID;
+}
+
 async function canReadFixture(db: Db, actor: Actor) {
-    if (process.env.NODE_ENV === "production") return false;
-    if (!isUuid(actor.projectId) || actor.projectId !== process.env.NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID) return false;
+    if (!isResearchFixtureEnabled(actor.projectId)) return false;
     return (await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db)).ok;
 }
 

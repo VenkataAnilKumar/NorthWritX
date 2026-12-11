@@ -158,6 +158,7 @@ function activeSectionFromSegments(
     segments: string[],
 ): ProjectWorkspaceSection {
     if (segments[0] === "drafts") return "drafts";
+    if (segments[0] === "research") return "research";
     if (segments[0] === "overview") return "overview";
     if (segments[0] === "assistant") return "assistant";
     if (segments[0] === "tabular-reviews") return "reviews";
@@ -168,7 +169,7 @@ function shouldShowWorkspaceShell(segments: string[]) {
     if (segments.length === 0) return true;
     if (segments.length === 2 && segments[0] === "folders") return true;
     if (segments.length !== 1) return false;
-    return segments[0] === "drafts" || segments[0] === "overview" || segments[0] === "assistant" || segments[0] === "tabular-reviews";
+    return segments[0] === "research" || segments[0] === "drafts" || segments[0] === "overview" || segments[0] === "assistant" || segments[0] === "tabular-reviews";
 }
 
 export function ProjectWorkspaceProvider({
@@ -188,7 +189,7 @@ export function ProjectWorkspaceProvider({
     const [projectLoading, setProjectLoading] = useState(true);
     const [searchBySection, setSearchBySection] = useState<
         Record<ProjectWorkspaceSection, string>
-    >({ overview: "", documents: "", assistant: "", reviews: "", drafts: "" });
+    >({ overview: "", documents: "", assistant: "", reviews: "", drafts: "", research: "" });
     const [projectChats, setProjectChats] = useState<Chat[] | null>(null);
     const [projectChatsLoading, setProjectChatsLoading] = useState(false);
     const [accessModalOpen, setAccessModalOpen] = useState(false);
@@ -758,7 +759,7 @@ export function ProjectSectionToolbar({
     actions?: ReactNode;
     backAction?: (() => void) | null;
 }) {
-    const { activeSection, projectId, navigateTo } = useProjectWorkspace();
+    const { activeSection, projectId, project, navigateTo } = useProjectWorkspace();
 
     return (
         <TableToolbar
@@ -772,13 +773,14 @@ export function ProjectSectionToolbar({
                           { id: "assistant", label: "Conversations" },
                           { id: "reviews", label: "Reviews" },
                           { id: "drafts", label: "Drafts" },
+                          ...(project?.research_fixture_enabled ? [{ id: "research", label: "Research" }] : []),
                       ]
             }
             active={activeSection}
             onChange={(next) => {
                 const href =
-                    next === "drafts"
-                        ? `/projects/${projectId}/drafts`
+                    next === "drafts" || next === "research"
+                        ? `/projects/${projectId}/${next}`
                         : next === "overview"
                         ? `/projects/${projectId}/overview`
                         : next === "assistant"
