@@ -10,7 +10,8 @@ On December 11, 2026, Venkata approved the first research scope. It covers elect
 | --- | --- |
 | Ontario e-Laws statute and reuse terms | Selected source for the current English consolidation of the Electronic Commerce Act, 2000, S.O. 2000, c. 17. The statute page and provincial copyright page returned HTTP 403 from the development environment on December 9 and again on December 11, 2026. The consolidation date and permission for retrieval, local storage, quotation and memo export remain unverified. [Statute](https://www.ontario.ca/laws/statute/00e17) · [Copyright information](https://www.ontario.ca/page/copyright-information) |
 | Ontario Data Catalogue | Its consolidated-statutes entry describes an index of English and French titles, consolidation status and repeal dates. The entry explicitly states that the dataset is outside the Open Government Licence and directs readers to the legislative tables for restrictions. [Catalogue entry](https://data.ontario.ca/dataset/current-consolidated-law-statutes) |
-| Legislative Assembly of Ontario | The Assembly publishes Bill 14, including Schedule F, which sets out the historical Legislation Act, 2006 publication framework. Use it for provenance research. Verify the current statute text and reuse policy on their own terms. [Assembly bill record](https://www.ola.org/en/legislative-business/bills/parliament-38/session-2/bill-14) |
+| Legislative Assembly Royal Assent record | Bill 88 received Royal Assent on October 10, 2000. The historical record places electronic offer and acceptance under section 19. The Assembly's general permission for reuse of Assembly-owned excerpts requires a reasonable, fair, non-commercial use with attribution. Current consolidation, commercial reuse and publication rights for the selected e-Laws text still require separate confirmation. [Bill 88](https://www.ola.org/en/legislative-business/bills/parliament-37/session-1/bill-88) · [Assembly copyright policy](https://www.ola.org/en/office-assembly/copyright-privacy) |
+| Legislative Assembly publication framework | The Assembly publishes Bill 14, including Schedule F, which sets out the historical Legislation Act, 2006 publication framework. Use it for provenance research. Verify the current statute text and reuse policy on their own terms. [Assembly bill record](https://www.ola.org/en/legislative-business/bills/parliament-38/session-2/bill-14) |
 
 Keep the first candidate narrow. Review the sections on electronic form, consent, and contract formation together with definitions or exclusions needed to interpret them. The legal reviewer confirms the applicable sections, consolidation date and assumptions before scoring the memo. Before admitting official text, record the source's terms and scope for each proposed use, the evidence URL and date, and the approved acquisition method. An approved manual snapshot is a candidate route. The initial application path reads a local versioned collection.
 
@@ -51,7 +52,7 @@ The first implementation provides a versioned source lookup behind the Matter's 
 - `GET /projects/:projectId/research/sources?jurisdiction=CA-ON&source_id=synthetic-electronic-agreement&as_of=2025-01-01` selects the version effective on that date. The result distinguishes unavailable versions from sources outside the selected scope.
 - `GET /projects/:projectId/research/sources/:versionId/:sectionId` reopens the exact passage by citation identity with a fresh Matter access check.
 
-This increment prepares the citation retrieval path. The research interface, memo synthesis, durable memo revisions and official source admission are subsequent work.
+The source lookup provides the citation retrieval path for the Matter interface and saved memo. Official source admission and automated synthesis remain open.
 
 ### Matter Research interface
 
@@ -73,4 +74,19 @@ The Research module owns the typed memo record. It uses the existing Matter acce
 
 The connected Chromium check passed against a production web build on the database migrated from `7fb51fe`. It saved a memo, reopened it after reload with the original 2024 passage, repeated the save without creating a duplicate, and rejected a version outside the selected date. Direct API checks verified viewer read access, viewer write denial, and cross-organization read denial. The existing Matter draft workflow also passed on a fresh database with the new schema.
 
-The review follow-up keeps the selected date fixed while a memo has unsaved text. A confirmed discard clears the draft and unlocks the date. Saved memos page by creation time and ID with a Matter-scoped cursor. The production Chromium check used 51 synthetic memos and verified older and newer navigation, cancellation of a discard, and preservation of the original passage after saving.
+The review follow-up keeps the question, jurisdiction and selected date fixed while a memo has unsaved text. A confirmed discard clears the draft and unlocks the date. Saved memos page by creation time and ID with a Matter-scoped cursor. The production Chromium check used 51 synthetic memos and verified older and newer navigation, cancellation of a discard, and preservation of the original passage after saving.
+
+
+## Phase 5B verification and outstanding acceptance
+
+| Requirement | Synthetic workflow | Official-source acceptance |
+| --- | --- | --- |
+| RS01 Answer Engine | The reviewer writes the finding after reading a versioned passage. The UI returns a coverage gap before a memo can be drafted for the excluded jurisdiction. | Evaluate factual and statutory answers against the pinned official sections and the agreed legal rubric. |
+| RS02 Bearings | The reviewer enters the question, jurisdiction and as-of date before requesting a passage. | Confirm jurisdiction and temporal scope against the admitted collection. |
+| RS03 Source Filters | Federal scope returns no passage. Ontario returns the exact as-of version or an unavailable-version result. | Verify statutory coverage and effective dates on the official snapshot. |
+| RS04 Source Labels and Synthesis | The passage and memo identify the synthetic source, jurisdiction, section, version and digest. A link with a different digest produces an unavailable-passage state. | Verify statutory provenance and review claim support. |
+| RS06 Research Memo | An editor can save a finding and exact passage snapshot. Reviewers reopen it after reload and can navigate older records. The database enforces write permission and repeat saves preserve one memo. | Review the memo against the official source and verify the selected export path. |
+
+The December 11 connected check passed on a production Chromium build with the database migrated from `7fb51fe`. It exercised the federal coverage gap, unavailable date, memo save and replay, old-version citation after reload, mismatched digest, viewer write denial, cross-organization read denial and pagination across 51 memos. The local focused suite passed 50 tests. The synthetic workflow is verified.
+
+The current source admission decision is **pending**. The December 11 check again received HTTP 403 for e-Laws, the consolidation tables and Ontario's copyright page. The available Assembly and catalogue records document the historical authority and catalogue scope. Official-source acceptance needs a verified current consolidation and applicable terms for retrieval, storage, quotation and export, plus a named legal reviewer and the reviewed memo.

@@ -11,7 +11,7 @@ import { listResearchMemos, listResearchPassages, readResearchMemo, readResearch
 import { notifyError } from "@/app/lib/userFacingError";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 
-type Citation = { version: string; section: string };
+type Citation = { version: string; section: string; digest?: string };
 
 function researchPath(projectId: string) {
     return `/projects/${encodeURIComponent(projectId)}/research`;
@@ -32,7 +32,7 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
                     {projectLoading ? <p role="status">Loading research…</p>
                         : !enabled ? <p role="status">Research is unavailable for this Matter.</p>
                         : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} />
-                        : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section])} projectId={projectId} citation={citation} />
+                        : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section, citation.digest])} projectId={projectId} citation={citation} />
                         : <SourceLookup key={`${projectId}:${project.access_role}`} projectId={projectId} canSave={canDo("content.edit")} />}
                 </div>
             </section>
@@ -42,6 +42,8 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
 
 function SourceLookup({ projectId, canSave }: { projectId: string; canSave: boolean }) {
     const [date, setDate] = useState("");
+    const [question, setQuestion] = useState("");
+    const [jurisdiction, setJurisdiction] = useState("CA-ON");
     const [result, setResult] = useState<ResearchSourceResult>();
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -52,7 +54,7 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
 
     async function search(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (pending.current || !date || draftDirty) return;
+        if (pending.current || !date || !question.trim() || draftDirty) return;
         const controller = new AbortController();
         pending.current = controller;
         setResult(undefined);
@@ -60,7 +62,7 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
         setBusy(true);
         try {
             const next = await listResearchPassages(projectId, {
-                jurisdiction: "CA-ON",
+                jurisdiction,
                 source_id: "synthetic-electronic-agreement",
                 as_of: date,
             }, controller.signal);
@@ -76,38 +78,54 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
         }
     }
 
+    function resetResult() {
+        setResult(undefined);
+        setFailed(false);
+    }
+
     return (
         <>
             <GlassCardUI>
-                <form onSubmit={search} className="flex flex-wrap items-end gap-4 p-5">
+                <form onSubmit={search} className="grid gap-4 p-5 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                        <FieldLabel htmlFor="research-question">Research question</FieldLabel>
+                        <FormTextInput id="research-question" required maxLength={1000} value={question}
+                            disabled={busy || draftDirty} onChange={event => { setQuestion(event.target.value); resetResult(); }} />
+                    </div>
+                    <div>
+                        <FieldLabel htmlFor="research-jurisdiction">Jurisdiction</FieldLabel>
+                        <select id="research-jurisdiction" className={`${FORM_CONTROL_GLASS_CLASS} h-10`} value={jurisdiction}
+                            disabled={busy || draftDirty} onChange={event => { setJurisdiction(event.target.value); resetResult(); }}>
+                            <option value="CA-ON">Ontario</option>
+                            <option value="CA-FED">Federal</option>
+                        </select>
+                    </div>
                     <div>
                         <FieldLabel htmlFor="research-date">As-of date</FieldLabel>
                         <FormTextInput id="research-date" type="date" required value={date} disabled={busy || draftDirty}
                             onChange={event => {
                                 if (draftDirty) return;
                                 setDate(event.target.value);
-                                setResult(undefined);
-                                setFailed(false);
+                                resetResult();
                             }} />
                     </div>
-                    <PillButtonUI type="submit" tone="white" disabled={busy || draftDirty}>Find passage</PillButtonUI>
+                    <div className="sm:col-span-2">
+                        <PillButtonUI type="submit" tone="white" disabled={busy || draftDirty || !question.trim()}>Find passage</PillButtonUI>
+                    </div>
                 </form>
             </GlassCardUI>
-            {draftDirty && <p className="text-sm text-muted-foreground">Save or discard the draft memo before changing the source date.</p>}
+            {draftDirty && <p className="text-sm text-muted-foreground">Save or discard the draft memo before changing the research scope.</p>}
             {busy && <p role="status">Finding the source version…</p>}
             {failed && <p role="status">Could not load the passage. Try again.</p>}
-            {result?.status === "out_of_scope" && <p role="status">This source is outside the selected collection.</p>}
+            {result?.status === "out_of_scope" && <p role="status">The selected collection only covers Ontario. It contains no federal sources.</p>}
             {result?.status === "unavailable_version" && <p role="status">No source version is available for that date.</p>}
             {result?.status === "available" && result.passages.map(passage => (
                 <PassageCard key={`${passage.version_id}:${passage.section_id}`} passage={passage}>
-                    <Link className="text-sm underline underline-offset-4" href={{
-                        pathname: researchPath(projectId),
-                        query: { version: passage.version_id, section: passage.section_id },
-                    }}>Open exact passage</Link>
+                    <PassageLink projectId={projectId} passage={passage} />
                 </PassageCard>
             ))}
             {canSave && result?.status === "available" && result.passages.length === 1 &&
-                <MemoForm projectId={projectId} asOf={date} passage={result.passages[0]} onDirtyChange={setDraftDirty} />}
+                <MemoForm projectId={projectId} question={question} asOf={date} passage={result.passages[0]} onDirtyChange={setDraftDirty} />}
             <MemoList projectId={projectId} />
         </>
     );
@@ -115,11 +133,11 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
 
 function PinnedPassage({ projectId, citation }: { projectId: string; citation: Citation }) {
     const [state, setState] = useState<ResearchPassage | "unavailable">();
-    const { version, section } = citation;
+    const { version, section, digest } = citation;
     useEffect(() => {
         const controller = new AbortController();
         void readResearchPassage(projectId, version, section, controller.signal).then(passage => {
-            if (!controller.signal.aborted) setState(passage);
+            if (!controller.signal.aborted) setState(!digest || digest === passage.content_sha256 ? passage : "unavailable");
         }).catch(error => {
             if (!controller.signal.aborted) {
                 setState("unavailable");
@@ -127,7 +145,7 @@ function PinnedPassage({ projectId, citation }: { projectId: string; citation: C
             }
         });
         return () => controller.abort();
-    }, [projectId, version, section]);
+    }, [projectId, version, section, digest]);
 
     return (
         <>
@@ -137,6 +155,13 @@ function PinnedPassage({ projectId, citation }: { projectId: string; citation: C
                 : <PassageCard passage={state} />}
         </>
     );
+}
+
+function PassageLink({ projectId, passage }: { projectId: string; passage: ResearchPassage }) {
+    return <Link className="text-sm underline underline-offset-4" href={{
+        pathname: researchPath(projectId),
+        query: { version: passage.version_id, section: passage.section_id, digest: passage.content_sha256 },
+    }}>Open exact passage</Link>;
 }
 
 function PassageCard({ passage, children }: { passage: ResearchPassage; children?: React.ReactNode }) {
@@ -154,11 +179,10 @@ function PassageCard({ passage, children }: { passage: ResearchPassage; children
     );
 }
 
-function MemoForm({ projectId, asOf, passage, onDirtyChange }: {
-    projectId: string; asOf: string; passage: ResearchPassage; onDirtyChange: (dirty: boolean) => void;
+function MemoForm({ projectId, question, asOf, passage, onDirtyChange }: {
+    projectId: string; question: string; asOf: string; passage: ResearchPassage; onDirtyChange: (dirty: boolean) => void;
 }) {
     const router = useRouter();
-    const [question, setQuestion] = useState("");
     const [finding, setFinding] = useState("");
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -194,36 +218,26 @@ function MemoForm({ projectId, asOf, passage, onDirtyChange }: {
             <form className="space-y-4 p-5" onSubmit={save}>
                 <h2 className="font-medium">Draft memo</h2>
                 <div>
-                    <FieldLabel htmlFor="memo-question">Research question</FieldLabel>
-                    <FormTextInput id="memo-question" value={question} maxLength={1000} required disabled={busy}
-                        onChange={event => {
-                            requestId.current = null;
-                            setQuestion(event.target.value);
-                            onDirtyChange(Boolean(event.target.value || finding));
-                        }} />
-                </div>
-                <div>
                     <FieldLabel htmlFor="memo-finding">Finding</FieldLabel>
                     <textarea id="memo-finding" value={finding} maxLength={20000} required disabled={busy} rows={4}
                         className={`${FORM_CONTROL_GLASS_CLASS} py-2`}
                         onChange={event => {
                             requestId.current = null;
                             setFinding(event.target.value);
-                            onDirtyChange(Boolean(question || event.target.value));
+                            onDirtyChange(Boolean(event.target.value));
                         }} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <PillButtonUI type="submit" tone="white" disabled={busy}>{busy ? "Saving…" : "Save memo"}</PillButtonUI>
-                    {(question || finding) && <PillButtonUI type="button" tone="white" disabled={busy}
+                    {finding && <PillButtonUI type="button" tone="white" disabled={busy}
                         onClick={() => setConfirmDiscard(true)}>Discard draft</PillButtonUI>}
                 </div>
             </form>
             <ConfirmPopup open={confirmDiscard} title="Discard this draft memo?"
-                message="Your unsaved question and finding will be cleared." confirmLabel="Discard draft"
+                message="Your unsaved finding will be cleared." confirmLabel="Discard draft"
                 cancelLabel="Keep editing" confirmVariant="danger" confirmDisabled={busy} onCancel={() => setConfirmDiscard(false)}
                 onConfirm={() => {
                     requestId.current = null;
-                    setQuestion("");
                     setFinding("");
                     onDirtyChange(false);
                     setConfirmDiscard(false);
@@ -300,7 +314,9 @@ function SavedMemo({ projectId, id }: { projectId: string; id: string }) {
                         <p className="text-sm text-muted-foreground">Ontario · As of {state.value.as_of} · Synthetic fixture</p>
                     </header>
                     <p className="whitespace-pre-wrap break-words">{state.value.finding}</p>
-                    <PassageCard passage={state.value.passage} />
+                    <PassageCard passage={state.value.passage}>
+                        <PassageLink projectId={projectId} passage={state.value.passage} />
+                    </PassageCard>
                 </article>}
         </>
     );

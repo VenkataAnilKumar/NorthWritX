@@ -20,6 +20,17 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await page.getByRole("button", { name: "Research", exact: true }).click();
     const research = page.getByRole("region", { name: "Matter research" });
     await expect(research.getByRole("heading", { name: "Research", exact: true })).toBeVisible();
+    const question = "How can the buyer accept this synthetic offer?";
+    await page.getByLabel("Research question").fill("What federal filing rules apply?");
+    await page.getByLabel("Jurisdiction").selectOption("CA-FED");
+    await page.getByLabel("As-of date").fill("2024-06-01");
+    await page.getByRole("button", { name: "Find passage" }).click();
+    await expect(research.getByText("The selected collection only covers Ontario. It contains no federal sources.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open exact passage" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save memo" })).toHaveCount(0);
+
+    await page.getByLabel("Jurisdiction").selectOption("CA-ON");
+    await page.getByLabel("Research question").fill(question);
     await page.getByLabel("As-of date").fill("2026-01-01");
     await page.getByRole("button", { name: "Find passage" }).click();
     await expect(research.getByText("No source version is available for that date.")).toBeVisible();
@@ -36,24 +47,23 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await expect(page.getByRole("link", { name: "Back to source lookup" })).toBeVisible();
 
     await page.getByRole("link", { name: "Back to source lookup" }).click();
+    await page.getByLabel("Research question").fill(question);
     await page.getByLabel("As-of date").fill("2024-06-01");
     await page.getByRole("button", { name: "Find passage" }).click();
     const dateField = page.getByLabel("As-of date");
-    await page.getByLabel("Research question").fill("Temporary unsaved question");
+    await page.getByLabel("Finding").fill("Temporary unsaved finding");
     await expect(dateField).toBeDisabled();
     await page.getByRole("button", { name: "Discard draft", exact: true }).click();
     const discard = page.getByRole("dialog", { name: "Discard this draft memo?" });
     await discard.getByRole("button", { name: "Keep editing" }).click();
-    await expect(page.getByLabel("Research question")).toHaveValue("Temporary unsaved question");
+    await expect(page.getByLabel("Finding")).toHaveValue("Temporary unsaved finding");
     await expect(dateField).toBeDisabled();
     await page.getByRole("button", { name: "Discard draft", exact: true }).click();
     await discard.getByRole("button", { name: "Discard draft", exact: true }).click();
-    await expect(page.getByLabel("Research question")).toHaveValue("");
+    await expect(page.getByLabel("Finding")).toHaveValue("");
     await expect(dateField).toBeEnabled();
 
-    const question = "How can the buyer accept this synthetic offer?";
     const finding = "The 2024 fixture requires the offer to identify the receiving address.";
-    await page.getByLabel("Research question").fill(question);
     await page.getByLabel("Finding").fill(finding);
     const sent = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/research/memos"));
     await page.getByRole("button", { name: "Save memo", exact: true }).click();
@@ -63,6 +73,16 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: question })).toBeVisible();
     await expect(excerpt).toBeVisible();
+    const memoUrl = page.url();
+    await page.getByRole("link", { name: "Open exact passage" }).click();
+    await expect(page).toHaveURL(/version=synthetic-electronic-agreement-2024.*digest=[a-f0-9]{64}/);
+    await expect(excerpt).toBeVisible();
+    const mismatched = new URL(page.url());
+    mismatched.searchParams.set("digest", "0".repeat(64));
+    await page.goto(mismatched.toString(), { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("The cited passage is unavailable.")).toBeVisible();
+    await expect(excerpt).toHaveCount(0);
+    await page.goto(memoUrl, { waitUntil: "domcontentloaded" });
     const memosUrl = `/api/projects/${fixture.matterId}/research/memos`;
     const headers = { Origin: new URL(page.url()).origin };
     const replay = await page.request.post(memosUrl, { headers, data: memoInput });
