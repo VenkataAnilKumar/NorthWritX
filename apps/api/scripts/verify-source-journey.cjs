@@ -340,6 +340,7 @@ alter role supabase_auth_admin set search_path=auth;`);
                 evidence.research_memo = memo;
             }
             await call(b, `${memoPath}/${memo.id}`, undefined, 'GET', [404]);
+            if (researchOntario) await call(b, `${memoPath}/${memo.id}/assessments`, undefined, 'GET', [404]);
             await rest('/org_members', { org_id: orgA.id, user_id: b.id, role: 'member' });
             await call(a, `/projects/${matterA.id}/access`, { email: b.email, role: 'viewer' });
             await call(b, `${memoPath}/${memo.id}`);
@@ -347,6 +348,18 @@ alter role supabase_auth_admin set search_path=auth;`);
                 id: crypto.randomUUID(), as_of: memo.as_of, question: memo.question, finding: memo.finding,
                 version_id: memo.passage.version_id, section_id: memo.passage.section_id,
             }, 'POST', [403]);
+            if (researchOntario) {
+                const assessmentsPath = `${memoPath}/${memo.id}/assessments`;
+                const review = await call(b, assessmentsPath);
+                assert.equal(review.items.length, 1);
+                const [assessment] = review.items;
+                const { claim, rationale, state, evidence: refs } = assessment;
+                assert.equal(state, 'verified');
+                assert.equal(refs[0].content_sha256, memo.passage.content_sha256);
+                await call(b, assessmentsPath, { id: crypto.randomUUID(), claim, rationale, state, evidence: refs }, 'POST', [403]);
+                await call(b, `${memoPath}/${otherMatter.id}/assessments`, undefined, 'GET', [404]);
+                evidence.research_assessment = assessment;
+            }
         });
         evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
         evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';

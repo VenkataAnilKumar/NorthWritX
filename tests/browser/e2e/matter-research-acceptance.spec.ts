@@ -157,8 +157,24 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     await expect(page).toHaveURL(/memo=[0-9a-f-]+/);
     await expect(research.getByText(finding, { exact: true })).toBeVisible();
     const memoUrl = page.url();
+    const citeCheck = research.getByRole("region", { name: "CiteCheck" });
+    const claim = "Section 19(2) allows the parties to agree otherwise.";
+    const rationale = "Section 19(2) expressly makes subsection (1) subject to the parties' agreement.";
+    await citeCheck.getByLabel("Claim from the finding").fill(claim);
+    await citeCheck.getByLabel("Assessment", { exact: true }).selectOption("verified");
+    await citeCheck.getByLabel("Rationale").fill(rationale);
+    const saveAssessment = citeCheck.getByRole("button", { name: "Save assessment", exact: true });
+    await expect(saveAssessment).toBeDisabled();
+    await citeCheck.getByRole("checkbox", { name: "s. 19", exact: true }).check();
+    const sentAssessment = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/assessments"));
+    await saveAssessment.click();
+    const assessmentInput = (await sentAssessment).postDataJSON();
+    await expect(citeCheck.getByText("Assessment saved.")).toBeVisible();
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(research.getByRole("heading", { name: question })).toBeVisible();
+    await expect(citeCheck.getByText(rationale, { exact: true })).toBeVisible();
+    await expect(citeCheck.locator("p").filter({ hasText: /^Verified$/ })).toBeVisible();
+    await expect(citeCheck.getByRole("link", { name: "s. 19", exact: true })).toHaveAttribute("href", "#research-passage-19");
     await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
     for (const label of sectionLabels) {
         await research.getByRole("link", { name: `Open exact passage for ${label}`, exact: true }).click();
@@ -175,4 +191,13 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     expect((await replay.json()).id).toBe(memoInput.id);
     const invalid = await page.request.post(memosUrl, { headers, data: { ...memoInput, as_of: "2026-11-28" } });
     expect(invalid.status()).toBe(409);
+    const assessmentsUrl = `${memosUrl}/${memoInput.id}/assessments`;
+    const assessmentReplay = await page.request.post(assessmentsUrl, { headers, data: assessmentInput });
+    expect(assessmentReplay.ok()).toBe(true);
+    expect((await assessmentReplay.json()).id).toBe(assessmentInput.id);
+    const staleAssessment = await page.request.post(assessmentsUrl, { headers, data: {
+        ...assessmentInput, id: crypto.randomUUID(),
+        evidence: [{ ...assessmentInput.evidence[0], content_sha256: "0".repeat(64) }],
+    } });
+    expect(staleAssessment.status()).toBe(409);
 });

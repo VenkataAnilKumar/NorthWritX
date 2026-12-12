@@ -3,7 +3,10 @@ import { sendServiceFailure } from "../../lib/serviceResult";
 import { createServerSupabase } from "../../lib/supabase";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { requireAuth } from "../../middleware/auth";
-import { listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage, saveResearchMemo } from "./research.service";
+import {
+    listResearchAssessments, listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage,
+    saveResearchAssessment, saveResearchMemo,
+} from "./research.service";
 
 export const researchRouter = Router({ mergeParams: true });
 researchRouter.use(requireAuth, (_req, res, next) => {
@@ -51,6 +54,18 @@ researchRouter.post("/memos", asyncRoute(async (req, res) => {
 
 researchRouter.get("/memos/:memoId", asyncRoute(async (req, res) => {
     const result = await readResearchMemo(createServerSupabase(), actor(req, res), req.params.memoId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.get("/memos/:memoId/assessments", asyncRoute(async (req, res) => {
+    const result = await listResearchAssessments(createServerSupabase(), actor(req, res), req.params.memoId, req.query.before);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.post("/memos/:memoId/assessments", asyncRoute(async (req, res) => {
+    const result = await saveResearchAssessment(createServerSupabase(), actor(req, res), req.params.memoId, req.body);
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);
 }));

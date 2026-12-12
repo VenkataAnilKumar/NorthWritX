@@ -10,6 +10,7 @@ import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/compo
 import { listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage, saveResearchMemo } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
+import { ResearchCiteCheck } from "./ResearchCiteCheck";
 
 type Citation = { version: string; section: string; digest?: string };
 
@@ -36,7 +37,7 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
                     </header>
                     {projectLoading ? <p role="status">Loading research…</p>
                         : !sourceId ? <p role="status">Research is unavailable for this Matter.</p>
-                        : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} />
+                        : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} canSave={canDo("content.edit")} />
                         : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section, citation.digest])} projectId={projectId} citation={citation} />
                         : <SourceLookup key={`${projectId}:${sourceId}:${project?.access_role}`} projectId={projectId}
                             sourceId={sourceId} fixedCollection={Boolean(collection)} canSave={canDo("content.edit")} />}
@@ -325,7 +326,7 @@ function MemoListPage({ projectId, before, newer, older }: {
     );
 }
 
-function SavedMemo({ projectId, id }: { projectId: string; id: string }) {
+function SavedMemo({ projectId, id, canSave }: { projectId: string; id: string; canSave: boolean }) {
     const load = useCallback((signal: AbortSignal) => readResearchMemo(projectId, id, signal), [projectId, id]);
     const state = useMemoRead<ResearchMemo>(load, "open a research memo");
     return (
@@ -339,10 +340,14 @@ function SavedMemo({ projectId, id }: { projectId: string; id: string }) {
                         <p className="text-sm text-muted-foreground">Ontario · As of {state.value.as_of} · {state.value.passage.source_type === "ontario_statute" ? "Ontario legislation" : "Synthetic fixture"}</p>
                     </header>
                     <p className="whitespace-pre-wrap break-words">{state.value.finding}</p>
+                    {state.value.passage.source_type === "ontario_statute" &&
+                        <ResearchCiteCheck projectId={projectId} memo={state.value} canSave={canSave} />}
                     {[state.value.passage, ...(state.value.passage.supporting_passages ?? [])].map(passage => (
-                        <PassageCard key={`${passage.version_id}:${passage.section_id}`} passage={passage}>
-                            <PassageLink projectId={projectId} passage={passage} />
-                        </PassageCard>
+                        <div key={`${passage.version_id}:${passage.section_id}`} id={`research-passage-${passage.section_id}`}>
+                            <PassageCard passage={passage}>
+                                <PassageLink projectId={projectId} passage={passage} />
+                            </PassageCard>
+                        </div>
                     ))}
                 </article>}
         </>

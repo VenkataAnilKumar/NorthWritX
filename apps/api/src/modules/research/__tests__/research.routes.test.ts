@@ -2,10 +2,12 @@ import express, { type NextFunction, type Request, type Response } from "express
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { researchRouter } from "../research.routes";
+import { ontarioPassages } from "../research.ontario";
 
 const access = vi.hoisted(() => vi.fn());
+const from = vi.hoisted(() => vi.fn());
 vi.mock("../../../lib/access", () => ({ checkProjectAccess: access }));
-vi.mock("../../../lib/supabase", () => ({ createServerSupabase: () => ({}) }));
+vi.mock("../../../lib/supabase", () => ({ createServerSupabase: () => ({ from }) }));
 vi.mock("../../../middleware/auth", () => ({
     requireAuth(req: Request, res: Response, next: NextFunction) {
         if (req.headers.authorization !== "Bearer fixture-user") {
@@ -27,9 +29,36 @@ const lookup = (as_of: string, jurisdiction = scope.jurisdiction, source_id = sc
 
 beforeEach(() => {
     access.mockReset().mockResolvedValue({ ok: true });
+    from.mockReset();
     vi.stubEnv("NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID", matter);
     vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", "");
     vi.stubEnv("NODE_ENV", "test");
+});
+
+describe("Ontario CiteCheck assessment history", () => {
+    it("preserves the historical state while withholding claim, rationale and references when a digest no longer matches", async () => {
+        vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", matter);
+        const memoId = "1122976d-d28d-4ed2-8a16-b869bd23e59d";
+        const passage = ontarioPassages[0];
+        const metadata = { id: "d28cdf9a-fe3e-47a4-aa45-a16cef86118a", reviewer_id: "reviewer",
+            created_at: "2026-12-12T12:00:00Z" };
+        from.mockImplementation(table => {
+            const query = {
+                select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+                maybeSingle: vi.fn().mockResolvedValue({ data: { id: memoId, passage } }),
+                limit: vi.fn().mockResolvedValue({ data: [{ ...metadata, claim: "Superseded claim",
+                    rationale: "Historical rationale", state: "verified", evidence: [{
+                        source_id: passage.source_id, version_id: passage.version_id, section_id: passage.section_id,
+                        content_sha256: "0".repeat(64),
+                    }] }] }),
+            };
+            expect(["research_memos", "research_assessments"]).toContain(table);
+            return query;
+        });
+        const response = await request(app).get(`/projects/${matter}/research/memos/${memoId}/assessments`)
+            .set("Authorization", "Bearer fixture-user").expect(200);
+        expect(response.body).toEqual({ items: [{ ...metadata, state: "unavailable", historical_state: "verified" }], next_cursor: null });
+    });
 });
 
 describe("Ontario statute collection", () => {

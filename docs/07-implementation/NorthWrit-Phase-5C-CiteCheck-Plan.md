@@ -1,6 +1,6 @@
 # Phase 5C — CiteCheck and evidence continuity
 
-**Status.** Proposed first increment and calibration cases. Phase 5B closed the bounded Ontario memo pilot. Phase 5C starts with the saved memo's passages and the existing synthetic contract fixture. [Phase 5B acceptance](NorthWrit-Phase-5B-Ontario-Memo-Review.md#acceptance-record) · [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md#evidence-and-citecheck-contract)
+**Status.** The first implementation supports reviewer-led assessment of claims from saved Ontario memos. Phase 5B closed the bounded Ontario memo pilot. Contract-source and continuity cases remain planned. [Phase 5B acceptance](NorthWrit-Phase-5B-Ontario-Memo-Review.md#acceptance-record) · [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md#evidence-and-citecheck-contract)
 
 ## Requirements
 
@@ -40,6 +40,10 @@ At assessment save, require Matter editor access and validate the exact revision
 Use the immutable Phase 5B memo ID as the initial revision. A substantive change to a claim, its date or its evidence creates a successor revision with an explicit predecessor reference. Record the prior and replacement evidence references when an authorized reviewer confirms that an executed amendment supersedes a cited term. In the fixture, the reviewer links the 47-day amendment to the original 30-day clause before marking the current assessment stale. Uploads alone leave the assessment in place.
 
 Record the affected claim, memo revision, exact evidence references, assessment state, rationale, actor and time. Apply the dependency change and current-review status together, retain the historical assessment and require a fresh assessment for the successor. A reviewer can record Verified or Contradicted only when the required passages are inspectable. Start with reviewer-led save and reopen through the existing Matter entry point. Model-assisted suggestions can follow under an approved inference route.
+
+### Ontario implementation boundary
+
+The first increment runs in the existing designated Ontario pilot Matter. CiteCheck records a literal claim from an immutable memo, the reviewer's rationale and any selected exact passages from that memo. Owners and editors can add assessments. Readers can reopen the history. The API verifies references against both the saved snapshot and the authorized Ontario collection. If an existing assessment's evidence stops resolving, its historical state is retained while claim, rationale and references are withheld from the CiteCheck result. The database rechecks the actor's Matter role and keeps retrying the same request idempotent. Document-source permissions, supersession and predecessor-linked revisions belong to the next increment.
 
 ## Test and review
 

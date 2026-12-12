@@ -1,5 +1,8 @@
 import type {
     MatterMetadataInput,
+    ResearchAssessment,
+    ResearchAssessmentInput,
+    ResearchAssessmentPage,
     ResearchMemo,
     ResearchMemoInput,
     ResearchMemoPage,
@@ -4712,6 +4715,21 @@ export function readResearchMemo(projectId: string, id: string, signal: AbortSig
 
 export function saveResearchMemo(projectId: string, input: ResearchMemoInput, signal: AbortSignal): Promise<ResearchMemo> {
     return apiRequest("research.save", researchMemoPath(projectId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+
+export function listResearchAssessments(
+    projectId: string, memoId: string, signal: AbortSignal, before: string | null,
+): Promise<ResearchAssessmentPage> {
+    const path = `${researchMemoPath(projectId)}/${encodeURIComponent(memoId)}/assessments`;
+    return apiRequest("research.read", before ? `${path}?before=${encodeURIComponent(before)}` : path, { signal });
+}
+
+export function saveResearchAssessment(
+    projectId: string, memoId: string, input: ResearchAssessmentInput, signal: AbortSignal,
+): Promise<ResearchAssessment> {
+    return apiRequest("research.save", `${researchMemoPath(projectId)}/${encodeURIComponent(memoId)}/assessments`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
 }

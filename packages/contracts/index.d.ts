@@ -862,3 +862,23 @@ export type ResearchMemo = {
 export type ResearchMemoSummary = Pick<ResearchMemo, "id" | "question" | "as_of" | "created_at">;
 
 export type ResearchMemoPage = { items: ResearchMemoSummary[]; next_cursor: string | null };
+
+export type ResearchAssessmentState = "verified" | "unverified" | "contradicted";
+
+export type ResearchEvidenceRef = Pick<ResearchPassage, "source_id" | "version_id" | "section_id" | "content_sha256">;
+
+export type ResearchAssessmentInput = {
+    id: string;
+    claim: string;
+    rationale: string;
+    state: ResearchAssessmentState;
+    evidence: ResearchEvidenceRef[];
+};
+
+export type ResearchAssessment = {
+    id: string;
+    reviewer_id: string | null;
+    created_at: string;
+} & (Omit<ResearchAssessmentInput, "id"> | { state: "unavailable"; historical_state: ResearchAssessmentState });
+
+export type ResearchAssessmentPage = { items: ResearchAssessment[]; next_cursor: string | null };
