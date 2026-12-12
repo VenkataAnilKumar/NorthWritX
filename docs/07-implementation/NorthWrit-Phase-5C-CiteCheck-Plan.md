@@ -45,6 +45,14 @@ Record the affected claim, memo revision, exact evidence references, assessment 
 
 The first increment runs in the existing designated Ontario pilot Matter. CiteCheck records a literal claim from an immutable memo, the reviewer's rationale and any selected exact passages from that memo. Owners and editors can add assessments. Readers can reopen the history. The API verifies references against both the saved snapshot and the authorized Ontario collection. If an existing assessment's evidence stops resolving, its historical state is retained while claim, rationale and references are withheld from the CiteCheck result. The database rechecks the actor's Matter role and keeps retrying the same request idempotent. Document-source permissions, supersession and predecessor-linked revisions belong to the next increment.
 
+On December 12, 2026, a clean `7be5673` candidate passed Chromium on the production web build with the isolated database upgraded from `7fb51fe`. The reviewer recorded a section 19(2) assessment with exact evidence, reopened it after reload and replayed the save without duplication. The workflow rejected a mismatched digest. API checks confirmed viewer read access, viewer write denial and cross-organization denial. The focused API suite passed 53 tests, including redaction of an unavailable assessment. This technical run used assessment `ca541f4d-863f-49f2-88f1-39a79546a1e1` in a disposable Matter. Legal calibration and the full continuity suite remain open.
+
+```bash
+node apps/api/scripts/verify-source-journey.cjs --research-browser --research-ontario --production-web \
+  --schema-baseline 7fb51fe --api-port 3184 --web-port 3185 --gateway-port 56131 \
+  --evidence /tmp/northwrit-ontario-citecheck.json
+```
+
 ## Test and review
 
 ### Legal calibration
