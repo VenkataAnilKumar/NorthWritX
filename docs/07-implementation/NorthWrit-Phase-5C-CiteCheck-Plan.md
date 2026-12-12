@@ -23,34 +23,54 @@ Open CiteCheck from the saved memo. Show the individual claim, the cited passage
 | Contradicted | An inspected passage directly conflicts with the asserted claim. Show the conflicting text. |
 | Unavailable | An identified source or passage cannot be inspected because it is missing, inaccessible, withdrawn, or fails the version or digest check. |
 
-Track current evidence separately from the historical assessment. For example, a 30-day term can be verified against the original agreement and later marked superseded for a current review when an executed amendment replaces it. Loss of access prevents current inspection and hides protected text. It leaves the historical audit record subject to its own access controls.
+Track current evidence separately from the historical assessment. An assessment can retain its historical result while its evidence is superseded or unavailable for the current review. Apply current source permissions when presenting either view.
 
 ## Architecture and implementation order
 
-1. Resolve exact citations through the existing Research module using Matter access, source ID, version, section and digest. Recheck access on open and before recording a review. The Assistant's document annotation verifier locates quotes in extracted text. CiteCheck uses quote integrity as an input and requires a separate claim-support decision.
-2. Store the assessed claim, assessed memo revision, exact evidence references, assessment state, rationale, actor and time. Use the Matter's editor boundary for writes. A changed claim, selected date or cited dependency requires a new assessment linked to that revision. Retain the original assessment and avoid invalidating it for unrelated uploads.
-3. Implement reviewer-led assessment first. The server determines whether evidence can be inspected. A reviewer can record Verified or Contradicted only when the passages required for that assessment can be inspected. Model-assisted suggestions and their evaluation can follow under the approved inference route.
-4. Exercise save, reopen, stale evidence and unauthorized access in a real Matter workflow. Preserve the published text notices for the Ontario passages. Keep the saved-memo UI and underlying source retrieval available as the existing Phase 5B entry points.
+### Resolve and authorize evidence
+
+Bind each reference to its source kind, source ID, immutable version, passage locator and digest. Use Research for the permitted Ontario collection and the existing authorized exact-version document resolver for attachments. Match the digest on the server. Use the Assistant's quote locator to help identify text and have the reviewer assess claim support. Preserve the Ontario reproduction notices on authorized passages.
+
+Recheck Matter access and exact source access on every memo, assessment and passage read before serializing protected text. Saved snapshots remain within the same authorization boundary. A user with Matter access but without access to a referenced source sees **Unavailable** and a generic reason, with the protected excerpt, restricted metadata and any rationale quoting that source withheld. A user without Matter access receives no memo or assessment. When an open view learns about revocation through refresh or a rejected save, clear the affected evidence from that view.
+
+At assessment save, require Matter editor access and validate the exact revision and all evidence links the assessment relies on. Bind the final write to the authorization and dependency versions observed during validation. A revocation or dependency change before commit rejects the stale save and preserves the last assessment. Exercise this race in a disposable Matter test.
+
+### Record changes and assess claims
+
+Use the immutable Phase 5B memo ID as the initial revision. A substantive change to a claim, its date or its evidence creates a successor revision with an explicit predecessor reference. Record the prior and replacement evidence references when an authorized reviewer confirms that an executed amendment supersedes a cited term. In the fixture, the reviewer links the 47-day amendment to the original 30-day clause before marking the current assessment stale. Uploads alone leave the assessment in place.
+
+Record the affected claim, memo revision, exact evidence references, assessment state, rationale, actor and time. Apply the dependency change and current-review status together, retain the historical assessment and require a fresh assessment for the successor. A reviewer can record Verified or Contradicted only when the required passages are inspectable. Start with reviewer-led save and reopen through the existing Matter entry point. Model-assisted suggestions can follow under an approved inference route.
 
 ## Test and review
 
-Use the cases below as calibration candidates. Have a legal reviewer confirm the labels and material conditions before freezing the scored set. The source locators in the Ontario cases refer to the same approved English version used by the Phase 5B memo. The contract scenarios use a synthetic agreement and amendment.
+### Legal calibration
+
+Have a legal reviewer confirm the provisional labels and material conditions before freezing the scored claims. Use the approved English Ontario snapshot and the synthetic agreement and amendment. A missing or inadequate citation leaves the claim Unverified when no identified passage failed an access or integrity check.
 
 | Case | Claim or action | Supplied evidence | Proposed result |
 | --- | --- | --- | --- |
 | 01 | The parties can express an offer and acceptance by email on the approved facts. | Electronic Commerce Act, ss. 3(1), 19(1)(a) and 19(2) | Verified within the stated conditions |
 | 02 | Electronic form alone is insufficient to invalidate the contract. | Electronic Commerce Act, s. 19(3) | Verified |
 | 03 | The amendment sets notice at 47 days. | Executed synthetic amendment | Verified |
-| 04 | Section 19 establishes the time at which the reply was received. | Electronic Commerce Act, s. 19 | Unverified |
+| 04 | The buyer's reply was received before the offer expired. | Electronic Commerce Act, s. 19, with no receipt or expiry evidence | Unverified |
 | 05 | The agreement has a particular insurance minimum. | Agreement references an insurance schedule, with no passage cited for the amount | Unverified |
-| 06 | A live statute URL establishes the claim. | URL only | Unverified |
+| 06 | The parties can express offer and acceptance by email on the approved facts. | Statute URL without an inspected passage | Unverified |
 | 07 | Section 19(1) applies even if the parties agree otherwise. | Electronic Commerce Act, s. 19(2) | Contradicted |
 | 08 | A contract is invalid solely because it is electronic. | Electronic Commerce Act, s. 19(3) | Contradicted |
 | 09 | The operative amended notice period remains 30 days. | Original 30-day term and replacement 47-day amendment | Contradicted for the operative claim |
-| 10 | Inspect the stated insurance amount using the missing schedule. | Exact reference to the missing schedule | Unavailable |
-| 11 | Reopen an Ontario section with a mismatched digest. | Existing version and section with the wrong digest | Unavailable |
-| 12 | Reopen a cited attachment after source access is withdrawn. | Previously pinned version now inaccessible to the reviewer | Unavailable for current inspection |
 
-Keep continuity and permissions as separate checks. Adding the executed amendment marks the original term superseded for a current review while preserving its historical assessment. Adding an unrelated document preserves the current assessment. Editing the finding creates a fresh review requirement. A user without Matter access receives neither a claim assessment nor protected evidence.
+Report expected versus observed labels by case and by state. For later automated support assessment, report false Verified results divided by all observed Verified results and supported-claim recall as correctly Verified claims divided by all reviewer-labelled Verified claims. Count a wrong label or abstention on a supported claim as missed. An automated **Unavailable** response on inspectable evidence is a wrong label. A zero denominator makes that metric unevaluable and leaves the gate open. Propose zero false Verified results and at least 90% supported-claim recall, which requires all three supported cases in this starter set. Legal review must approve the frozen set and thresholds before live scoring.
 
-For the scored pilot, freeze the reviewed dataset before running any candidate. Report a four-by-four expected-versus-observed count, per-state counts, and false Verified results divided by all results marked Verified. Report a zero denominator as unevaluable. A proposed first-pilot bar is zero false Verified results and correct handling of every access, version and digest case in the frozen set. Exercise and verify all four states in reviewer-led acceptance. Legal review must agree to the scored labels and numeric thresholds before live scoring. Record scope and runtime separately from the quality result.
+### Workflow acceptance
+
+Score the following checks separately from the legal calibration. Exercise all four states through the reviewer-led workflow and record pass or fail for each required behavior.
+
+| Case | Action | Required outcome |
+| --- | --- | --- |
+| 10 | Inspect the cited but missing insurance schedule. | Unavailable. The existing agreement stays accessible. |
+| 11 | Reopen an Ontario section with a mismatched version or digest. | Unavailable. The UI shows no substitute passage. |
+| 12 | Revoke access to a cited attachment while the reviewer has the memo open. | Refresh with Matter access yields Unavailable for the revoked evidence. Memo, citation and assessment endpoints withhold the affected text and metadata. |
+| 13 | Revoke source access or change a dependency between validation and assessment commit. | Reject the stale save without a new assessment. Reopening preserves the historical result within current access limits. |
+| 14 | Upload the amendment, then explicitly link it as a replacement for the cited 30-day clause. | Upload preserves the result. The confirmed link marks the current assessment stale, creates a predecessor-linked revision and preserves the historical result. |
+| 15 | Upload an unrelated document or change a claim or its as-of date. | Unrelated upload preserves the current result. Changing a claim or date creates a successor that needs review. |
+| 16 | Open or save with viewer access, then repeat with no Matter access. | Viewer can read authorized evidence and cannot save. A user without Matter access receives no assessment or source data. |
