@@ -86,11 +86,13 @@ export async function readResearchPassage(
     actor: Actor,
     versionId: string,
     sectionId: string,
+    digest?: unknown,
 ): Promise<ServiceResult<ResearchPassage>> {
     const collection = await readCollection(db, actor);
     if (!collection) return failure("not_found", "Research collection not found.");
     const passage = collection.find(version => version.version_id === versionId && version.section_id === sectionId);
-    return passage ? ok(passage) : failure("not_found", "Research passage not found.");
+    return passage && (digest === undefined || digest === passage.content_sha256)
+        ? ok(passage) : failure("not_found", "Research passage not found.");
 }
 
 const memoFields = "id,question,finding,as_of,passage,created_at";
@@ -156,11 +158,23 @@ export async function listResearchMemos(
 }
 
 export async function readResearchMemo(db: Db, actor: Actor, id: string): Promise<ServiceResult<ResearchMemo>> {
-    if (!isUuid(id) || !(await readCollection(db, actor))) return failure("not_found", "Research memo not found.");
+    const collection = isUuid(id) && await readCollection(db, actor);
+    if (!collection) return failure("not_found", "Research memo not found.");
     const { data, error } = await db.from("research_memos").select(memoFields)
         .eq("project_id", actor.projectId).eq("id", id).maybeSingle();
     if (error) return internalFailure(error);
-    return data ? ok(data as ResearchMemo) : failure("not_found", "Research memo not found.");
+    if (!data) return failure("not_found", "Research memo not found.");
+    const memo = data as ResearchMemo;
+    if (memo.passage.source_type !== "ontario_statute") return ok(memo);
+    const unavailable: string[] = [];
+    function checkSnapshot(passage: ResearchPassage) {
+        if (collection && collection.some(candidate => matchesEvidence(candidate, passage))) return passage;
+        unavailable.push(passage.section_id);
+        return { ...passage, text: "" };
+    }
+    const { supporting_passages: supporting, ...primary } = memo.passage;
+    const passage = { ...checkSnapshot(primary), supporting_passages: supporting?.map(checkSnapshot) };
+    return ok(unavailable.length ? { ...memo, passage, unavailable_sections: unavailable } : memo);
 }
 
 const evidenceInput = z.object({
@@ -178,17 +192,35 @@ const assessmentInput = z.object({
     evidence: z.array(evidenceInput).max(5),
 }).strict();
 
-type AssessmentRow = ResearchAssessmentInput & { reviewer_id: string | null; created_at: string };
-const assessmentFields = "id,reviewer_id,created_at,claim,rationale,state,evidence";
+type AssessmentRow = ResearchAssessmentInput & { claim_context: string | null; reviewer_id: string | null; created_at: string };
+const assessmentFields = "id,reviewer_id,created_at,claim,claim_context,rationale,state,evidence";
+
+function matchesEvidence(passage: ResearchPassage, ref: ResearchEvidenceRef) {
+    return passage.source_id === ref.source_id && passage.version_id === ref.version_id &&
+        passage.section_id === ref.section_id && passage.content_sha256 === ref.content_sha256;
+}
 
 function evidenceAvailable(memo: ResearchMemo, references: ResearchEvidenceRef[]) {
     const pinned = [memo.passage, ...(memo.passage.supporting_passages ?? [])];
-    return references.every(ref => {
-        const matches = (passage: ResearchPassage) => passage.source_id === ref.source_id &&
-            passage.version_id === ref.version_id && passage.section_id === ref.section_id &&
-            passage.content_sha256 === ref.content_sha256;
-        return pinned.some(matches) && ontarioPassages.some(matches);
-    });
+    return references.every(ref => pinned.some(passage => matchesEvidence(passage, ref)) &&
+        ontarioPassages.some(passage => matchesEvidence(passage, ref)));
+}
+
+const sentenceSegmenter = new Intl.Segmenter("en-CA", { granularity: "sentence" });
+
+function claimContext(finding: string, claim: string): string | null {
+    if (!claim) return null;
+    const sentences = sentenceSegmenter.segment(finding);
+    let context: string | null = null;
+    for (let at = finding.indexOf(claim); at >= 0; at = finding.indexOf(claim, at + 1)) {
+        const first = sentences.containing(at);
+        const last = sentences.containing(at + claim.length - 1);
+        if (!first || !last) return null;
+        const match = finding.slice(first.index, last.index + last.segment.length).trim();
+        if (context !== null && context !== match) return null;
+        context = match;
+    }
+    return context;
 }
 
 async function readOntarioMemo(db: Db, actor: Actor, memoId: string): Promise<ServiceResult<ResearchMemo>> {
@@ -207,7 +239,8 @@ export async function saveResearchAssessment(
     const input = assessmentInput.safeParse(body);
     if (!input.success) return failure("validation", "Provide a claim, assessment, rationale and exact evidence references.");
     const review = input.data;
-    if (!memo.data.finding.includes(review.claim)) return failure("validation", "Use an exact claim from the saved finding.");
+    const context = claimContext(memo.data.finding, review.claim);
+    if (!context) return failure("validation", "Copy an exact claim with enough surrounding words to identify it in the saved finding.");
     if (review.state !== "unverified" && !review.evidence.length)
         return failure("validation", "Select evidence for a Verified or Contradicted assessment.");
     if (new Set(review.evidence.map(ref => ref.section_id)).size !== review.evidence.length)
@@ -217,10 +250,11 @@ export async function saveResearchAssessment(
 
     const { data, error } = await db.rpc("save_research_assessment", {
         p_project_id: actor.projectId, p_memo_id: memoId, p_actor_id: actor.userId,
-        p_actor_email: actor.userEmail ?? null, p_review: review,
+        p_actor_email: actor.userEmail ?? null, p_review: { ...review, claim_context: context },
     }).select(assessmentFields).single();
     if (error?.code === "P0002") return failure("not_found", "Research memo or assessment not found.");
     if (error?.code === "42501") return failure("forbidden", "Saving an assessment requires Matter editor access.");
+    if (error?.code === "55P03") return failure("conflict", "Matter access is changing. Reload the memo before assessing it.");
     if (error?.code === "P0001") return failure("conflict", "The claim or request changed. Reload the memo before assessing it.");
     if (error) return internalFailure(error);
     return ok(data as AssessmentRow);
@@ -244,7 +278,7 @@ export async function listResearchAssessments(
     if (error) return internalFailure(error);
     const rows = data as AssessmentRow[];
     const items = rows.slice(0, memoPageSize).map((row): ResearchAssessment => evidenceAvailable(memo.data, row.evidence)
-        ? row
+        ? { ...row, claim_context: row.claim_context ?? claimContext(memo.data.finding, row.claim) }
         : { id: row.id, reviewer_id: row.reviewer_id, created_at: row.created_at, state: "unavailable", historical_state: row.state });
     return ok({ items, next_cursor: rows.length > memoPageSize ? items[items.length - 1].id : null });
 }

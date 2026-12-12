@@ -34,7 +34,7 @@ researchRouter.get("/sources", asyncRoute(async (req, res) => {
 
 researchRouter.get("/sources/:versionId/:sectionId", asyncRoute(async (req, res) => {
     const result = await readResearchPassage(
-        createServerSupabase(), actor(req, res), req.params.versionId, req.params.sectionId,
+        createServerSupabase(), actor(req, res), req.params.versionId, req.params.sectionId, req.query.digest,
     );
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);

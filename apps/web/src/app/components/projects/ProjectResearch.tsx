@@ -7,16 +7,13 @@ import type { ResearchMemo, ResearchMemoPage, ResearchPassage, ResearchSourceRes
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
 import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
-import { listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage, saveResearchMemo } from "@/app/lib/northwritApi";
+import { listResearchMemos, listResearchPassages, NorthWritApiError, readResearchMemo, readResearchPassage, saveResearchMemo } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 import { ResearchCiteCheck } from "./ResearchCiteCheck";
+import { PassageLink, researchPath } from "./ResearchPassageLink";
 
-type Citation = { version: string; section: string; digest?: string };
-
-function researchPath(projectId: string) {
-    return `/projects/${encodeURIComponent(projectId)}/research`;
-}
+type Citation = { version: string; section: string; digest?: string; returnMemo?: string };
 
 export function ProjectResearch({ citation, memoId }: { citation?: Citation; memoId?: string }) {
     const { project, projectId, projectLoading, canDo } = useProjectWorkspace();
@@ -148,15 +145,16 @@ function SourceLookup({ projectId, sourceId, fixedCollection, canSave }: {
 
 function PinnedPassage({ projectId, citation }: { projectId: string; citation: Citation }) {
     const [state, setState] = useState<ResearchPassage | "unavailable">();
-    const { version, section, digest } = citation;
+    const { version, section, digest, returnMemo } = citation;
     useEffect(() => {
         const controller = new AbortController();
-        void readResearchPassage(projectId, version, section, controller.signal).then(passage => {
-            if (!controller.signal.aborted) setState(!digest || digest === passage.content_sha256 ? passage : "unavailable");
+        void readResearchPassage(projectId, version, section, controller.signal, digest).then(passage => {
+            if (!controller.signal.aborted) setState(passage);
         }).catch(error => {
             if (!controller.signal.aborted) {
                 setState("unavailable");
-                notifyError(error, { action: "open a cited research passage", operation: "research.read" });
+                if (!(error instanceof NorthWritApiError && error.status === 404))
+                    notifyError(error, { action: "open a cited research passage", operation: "research.read" });
             }
         });
         return () => controller.abort();
@@ -164,19 +162,14 @@ function PinnedPassage({ projectId, citation }: { projectId: string; citation: C
 
     return (
         <>
-            <Link className="text-sm underline underline-offset-4" href={researchPath(projectId)}>Back to source lookup</Link>
+            <Link className="text-sm underline underline-offset-4" href={{
+                pathname: researchPath(projectId), query: returnMemo ? { memo: returnMemo } : {},
+            }}>{returnMemo ? "Back to saved memo" : "Back to source lookup"}</Link>
             {!state ? <p role="status">Loading the cited passage…</p>
                 : state === "unavailable" ? <p role="status">The cited passage is unavailable.</p>
                 : <PassageCard passage={state} />}
         </>
     );
-}
-
-function PassageLink({ projectId, passage }: { projectId: string; passage: ResearchPassage }) {
-    return <Link className="text-sm underline underline-offset-4" href={{
-        pathname: researchPath(projectId),
-        query: { version: passage.version_id, section: passage.section_id, digest: passage.content_sha256 },
-    }}>{passage.source_type === "ontario_statute" ? `Open exact passage for ${passage.provenance.section_label}` : "Open exact passage"}</Link>;
 }
 
 function PassageCard({ passage, children }: { passage: ResearchPassage; children?: React.ReactNode }) {
@@ -327,6 +320,18 @@ function MemoListPage({ projectId, before, newer, older }: {
 }
 
 function SavedMemo({ projectId, id, canSave }: { projectId: string; id: string; canSave: boolean }) {
+    const [reviewReload, setReviewReload] = useState(0);
+    const [writeDenied, setWriteDenied] = useState(false);
+    return <SavedMemoContent key={reviewReload} projectId={projectId} id={id} canSave={canSave && !writeDenied}
+        revalidate={denied => {
+            if (denied) setWriteDenied(true);
+            setReviewReload(value => value + 1);
+        }} />;
+}
+
+function SavedMemoContent({ projectId, id, canSave, revalidate }: {
+    projectId: string; id: string; canSave: boolean; revalidate: (denied: boolean) => void;
+}) {
     const load = useCallback((signal: AbortSignal) => readResearchMemo(projectId, id, signal), [projectId, id]);
     const state = useMemoRead<ResearchMemo>(load, "open a research memo");
     return (
@@ -341,13 +346,13 @@ function SavedMemo({ projectId, id, canSave }: { projectId: string; id: string; 
                     </header>
                     <p className="whitespace-pre-wrap break-words">{state.value.finding}</p>
                     {state.value.passage.source_type === "ontario_statute" &&
-                        <ResearchCiteCheck projectId={projectId} memo={state.value} canSave={canSave} />}
+                        <ResearchCiteCheck projectId={projectId} memo={state.value} canSave={canSave} revalidate={revalidate} />}
                     {[state.value.passage, ...(state.value.passage.supporting_passages ?? [])].map(passage => (
-                        <div key={`${passage.version_id}:${passage.section_id}`} id={`research-passage-${passage.section_id}`}>
-                            <PassageCard passage={passage}>
-                                <PassageLink projectId={projectId} passage={passage} />
+                        state.value.unavailable_sections?.includes(passage.section_id)
+                            ? <p key={passage.section_id} role="status">The cited passage is unavailable.</p>
+                            : <PassageCard key={`${passage.version_id}:${passage.section_id}`} passage={passage}>
+                                <PassageLink projectId={projectId} passage={passage} memoId={id} />
                             </PassageCard>
-                        </div>
                     ))}
                 </article>}
         </>

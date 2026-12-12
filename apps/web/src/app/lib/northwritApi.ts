@@ -4695,9 +4695,10 @@ export function listResearchPassages(
 }
 
 export function readResearchPassage(
-    projectId: string, versionId: string, sectionId: string, signal: AbortSignal,
+    projectId: string, versionId: string, sectionId: string, signal: AbortSignal, digest?: string,
 ): Promise<ResearchPassage> {
-    return apiRequest("research.read", `${researchSourcePath(projectId)}/${encodeURIComponent(versionId)}/${encodeURIComponent(sectionId)}`, { signal });
+    const path = `${researchSourcePath(projectId)}/${encodeURIComponent(versionId)}/${encodeURIComponent(sectionId)}`;
+    return apiRequest("research.read", digest === undefined ? path : `${path}?${new URLSearchParams({ digest })}`, { signal });
 }
 
 function researchMemoPath(projectId: string) {

@@ -355,10 +355,44 @@ alter role supabase_auth_admin set search_path=auth;`);
                 const [assessment] = review.items;
                 const { claim, rationale, state, evidence: refs } = assessment;
                 assert.equal(state, 'verified');
+                assert.equal(assessment.claim_context, 'Section 19(2) allows the parties to agree otherwise.');
                 assert.equal(refs[0].content_sha256, memo.passage.content_sha256);
                 await call(b, assessmentsPath, { id: crypto.randomUUID(), claim, rationale, state, evidence: refs }, 'POST', [403]);
                 await call(b, `${memoPath}/${otherMatter.id}/assessments`, undefined, 'GET', [404]);
                 evidence.research_assessment = assessment;
+
+                await check('CiteCheck rejects an in-flight assessment after editor revocation', async () => {
+                    const accessPath = `/projects/${matterA.id}/access`;
+                    await call(a, accessPath, { email: b.email, role: 'editor' });
+                    const blocker = spawn('docker', ['exec', '-i', db, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres'],
+                        { stdio: ['pipe', 'pipe', 'pipe'] });
+                    const blockerClosed = new Promise((resolve, reject) => {
+                        blocker.once('error', reject);
+                        blocker.once('close', resolve);
+                    });
+                    let output = '';
+                    blocker.stdout.on('data', chunk => { output += chunk; });
+                    let saveOutcome;
+                    try {
+                        // Pause the save inside its transaction on the immutable memo row.
+                        blocker.stdin.write(`begin; select id from public.research_memos where id = '${memo.id}' for update; select 'memo_locked';\n`);
+                        await until('transaction holds memo lock', () => output.includes('memo_locked'), 10000);
+                        saveOutcome = call(b, assessmentsPath, { id: crypto.randomUUID(), claim, rationale, state, evidence: refs }, 'POST', [404])
+                            .then(() => null, error => error);
+                        await until('assessment save waiting inside database', () => docker([
+                            'exec', db, 'psql', '-XqAt', '-U', 'postgres', '-c',
+                            "select exists(select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%save_research_assessment%');",
+                        ]).trim() === 't', 15000);
+                        await call(a, `${accessPath}/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+                    } finally {
+                        blocker.stdin.end('rollback;\n');
+                        await blockerClosed;
+                    }
+                    const saveError = await saveOutcome;
+                    if (saveError) throw saveError;
+                    const afterRevocation = await call(a, assessmentsPath);
+                    assert.deepEqual(afterRevocation.items.map(item => item.id), [assessment.id]);
+                });
             }
         });
         evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';

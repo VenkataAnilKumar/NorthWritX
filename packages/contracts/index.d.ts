@@ -856,6 +856,7 @@ export type ResearchMemo = {
     finding: string;
     as_of: string;
     passage: ResearchPassage & { supporting_passages?: ResearchPassage[] };
+    unavailable_sections?: string[];
     created_at: string;
 };
 
@@ -879,6 +880,7 @@ export type ResearchAssessment = {
     id: string;
     reviewer_id: string | null;
     created_at: string;
-} & (Omit<ResearchAssessmentInput, "id"> | { state: "unavailable"; historical_state: ResearchAssessmentState });
+} & ((Omit<ResearchAssessmentInput, "id"> & { claim_context: string | null }) |
+    { state: "unavailable"; historical_state: ResearchAssessmentState });
 
 export type ResearchAssessmentPage = { items: ResearchAssessment[]; next_cursor: string | null };

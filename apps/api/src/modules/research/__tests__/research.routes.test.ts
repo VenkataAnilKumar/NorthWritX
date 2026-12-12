@@ -36,6 +36,44 @@ beforeEach(() => {
 });
 
 describe("Ontario CiteCheck assessment history", () => {
+    it("withholds an archived passage whose current digest no longer matches", async () => {
+        vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", matter);
+        const memoId = "1122976d-d28d-4ed2-8a16-b869bd23e59d";
+        const [primary, supporting] = ontarioPassages;
+        const memo = { id: memoId, finding: "Saved finding.", passage: {
+            ...primary, content_sha256: "0".repeat(64), supporting_passages: [supporting],
+        } };
+        from.mockReturnValue({ select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: memo }) });
+        const response = await request(app).get(`/projects/${matter}/research/memos/${memoId}`)
+            .set("Authorization", "Bearer fixture-user").expect(200);
+        expect(response.body.unavailable_sections).toEqual([primary.section_id]);
+        expect(response.body.passage.text).toBe("");
+        expect(response.body.passage.supporting_passages).toEqual([supporting]);
+    });
+
+    it("recovers the enclosing sentence for a legacy assessment and preserves a stored context", async () => {
+        vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", matter);
+        const memoId = "1122976d-d28d-4ed2-8a16-b869bd23e59d";
+        const passage = ontarioPassages[0];
+        const context = "Section 19 applies unless the parties agree otherwise.";
+        const claim = "Section 19 applies";
+        const row = { id: "d28cdf9a-fe3e-47a4-aa45-a16cef86118a", reviewer_id: "reviewer",
+            created_at: "2026-12-12T12:00:00Z", claim, rationale: "Read the qualification.",
+            state: "verified", claim_context: null, evidence: [] };
+        from.mockImplementation(table => ({
+            select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: { id: memoId, finding: context, passage } }),
+            limit: vi.fn().mockResolvedValue({ data: table === "research_assessments" ? [
+                row, { ...row, claim_context: "Previously recorded context." },
+            ] : [] }),
+        }));
+        const response = await request(app).get(`/projects/${matter}/research/memos/${memoId}/assessments`)
+            .set("Authorization", "Bearer fixture-user").expect(200);
+        expect(response.body.items.map((item: { claim_context: string }) => item.claim_context))
+            .toEqual([context, "Previously recorded context."]);
+    });
+
     it("preserves the historical state while withholding claim, rationale and references when a digest no longer matches", async () => {
         vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", matter);
         const memoId = "1122976d-d28d-4ed2-8a16-b869bd23e59d";
@@ -111,6 +149,8 @@ describe("synthetic Matter research sources", () => {
         const response = await request(app).get(`${path}/${oldPassage.version_id}/${oldPassage.section_id}`)
             .set("Authorization", "Bearer fixture-user").expect("Cache-Control", "private, no-store").expect(200);
         expect(response.body).toEqual(oldPassage);
+        await request(app).get(`${path}/${oldPassage.version_id}/${oldPassage.section_id}`)
+            .set("Authorization", "Bearer fixture-user").query({ digest: "0".repeat(64) }).expect(404);
         expect(access).toHaveBeenCalledWith(matter, "fixture-reader", undefined, expect.anything());
     });
 

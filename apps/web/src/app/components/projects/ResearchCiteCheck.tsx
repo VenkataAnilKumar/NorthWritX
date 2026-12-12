@@ -5,8 +5,9 @@ import type { ResearchAssessmentPage, ResearchAssessmentState, ResearchMemo, Res
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { TABLE_CHECKBOX_CLASS } from "@/app/components/shared/TablePrimitive";
 import { FieldLabel, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
-import { listResearchAssessments, saveResearchAssessment } from "@/app/lib/northwritApi";
+import { listResearchAssessments, NorthWritApiError, saveResearchAssessment } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
+import { PassageLink } from "./ResearchPassageLink";
 
 const labels = {
     unverified: "Unverified",
@@ -19,8 +20,8 @@ function sectionLabel(passage: ResearchPassage) {
     return passage.source_type === "ontario_statute" ? passage.provenance.section_label : passage.section_id;
 }
 
-export function ResearchCiteCheck({ projectId, memo, canSave }: {
-    projectId: string; memo: ResearchMemo; canSave: boolean;
+export function ResearchCiteCheck({ projectId, memo, canSave, revalidate }: {
+    projectId: string; memo: ResearchMemo; canSave: boolean; revalidate: (denied: boolean) => void;
 }) {
     const [claim, setClaim] = useState("");
     const [rationale, setRationale] = useState("");
@@ -31,7 +32,8 @@ export function ResearchCiteCheck({ projectId, memo, canSave }: {
     const [refresh, setRefresh] = useState(0);
     const requestId = useRef<string | null>(null);
     const pending = useRef<AbortController | null>(null);
-    const passages = [memo.passage, ...(memo.passage.supporting_passages ?? [])];
+    const passages = [memo.passage, ...(memo.passage.supporting_passages ?? [])]
+        .filter(passage => !memo.unavailable_sections?.includes(passage.section_id));
     const claimMatches = Boolean(claim.trim()) && memo.finding.includes(claim.trim());
     const canSubmit = claimMatches && Boolean(rationale.trim()) && (state === "unverified" || selectedSections.length > 0);
 
@@ -64,8 +66,11 @@ export function ResearchCiteCheck({ projectId, memo, canSave }: {
                 setRefresh(value => value + 1);
             }
         } catch (error) {
-            if (!controller.signal.aborted)
+            if (!controller.signal.aborted) {
                 notifyError(error, { action: "save the assessment", operation: "research.save" });
+                if (error instanceof NorthWritApiError && [401, 403, 404, 409].includes(error.status))
+                    revalidate(error.status !== 409);
+            }
         } finally {
             pending.current = null;
             if (!controller.signal.aborted) setSaving(false);
@@ -179,12 +184,16 @@ function AssessmentPage({ projectId, memoId, passages, before, newer, older }: {
                             ? <p>Evidence cannot be inspected. Historical assessment was {labels[item.historical_state]}.</p>
                             : <>
                                 <p className="whitespace-pre-wrap break-words">{item.claim}</p>
+                                {item.claim_context && item.claim_context !== item.claim && <blockquote className="text-muted-foreground">
+                                    <span className="font-medium">Finding context</span>
+                                    <p className="whitespace-pre-wrap break-words">{item.claim_context}</p>
+                                </blockquote>}
                                 <p className="whitespace-pre-wrap break-words text-muted-foreground">{item.rationale}</p>
                                 <ul className="flex flex-wrap gap-3">{item.evidence.map(ref => {
                                     const passage = passages.find(candidate => candidate.version_id === ref.version_id &&
                                         candidate.section_id === ref.section_id && candidate.content_sha256 === ref.content_sha256);
                                     return passage && <li key={ref.section_id}>
-                                        <a className="underline underline-offset-4" href={`#research-passage-${ref.section_id}`}>{sectionLabel(passage)}</a>
+                                        <PassageLink projectId={projectId} passage={passage} memoId={memoId} />
                                     </li>;
                                 })}</ul>
                             </>}

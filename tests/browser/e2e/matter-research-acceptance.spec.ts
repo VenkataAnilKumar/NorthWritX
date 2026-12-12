@@ -158,7 +158,8 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     await expect(research.getByText(finding, { exact: true })).toBeVisible();
     const memoUrl = page.url();
     const citeCheck = research.getByRole("region", { name: "CiteCheck" });
-    const claim = "Section 19(2) allows the parties to agree otherwise.";
+    const claim = "Section 19(2) allows the parties";
+    const context = "Section 19(2) allows the parties to agree otherwise.";
     const rationale = "Section 19(2) expressly makes subsection (1) subject to the parties' agreement.";
     await citeCheck.getByLabel("Claim from the finding").fill(claim);
     await citeCheck.getByLabel("Assessment", { exact: true }).selectOption("verified");
@@ -173,8 +174,15 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(research.getByRole("heading", { name: question })).toBeVisible();
     await expect(citeCheck.getByText(rationale, { exact: true })).toBeVisible();
+    await expect(citeCheck.getByText(context, { exact: true })).toBeVisible();
     await expect(citeCheck.locator("p").filter({ hasText: /^Verified$/ })).toBeVisible();
-    await expect(citeCheck.getByRole("link", { name: "s. 19", exact: true })).toHaveAttribute("href", "#research-passage-19");
+    const reopenedCitation = page.waitForResponse(response => response.request().method() === "GET" &&
+        response.url().includes("/research/sources/on-eca-2000-2020-05-15-through-2026-11-27/19"));
+    await citeCheck.getByRole("link", { name: "Open exact passage for s. 19", exact: true }).click();
+    expect((await reopenedCitation).ok()).toBe(true);
+    await expect(page).toHaveURL(/section=19&digest=[a-f0-9]{64}/);
+    await research.getByRole("link", { name: "Back to saved memo" }).click();
+    await expect(page).toHaveURL(memoUrl);
     await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
     for (const label of sectionLabels) {
         await research.getByRole("link", { name: `Open exact passage for ${label}`, exact: true }).click();
@@ -195,9 +203,21 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     const assessmentReplay = await page.request.post(assessmentsUrl, { headers, data: assessmentInput });
     expect(assessmentReplay.ok()).toBe(true);
     expect((await assessmentReplay.json()).id).toBe(assessmentInput.id);
-    const staleAssessment = await page.request.post(assessmentsUrl, { headers, data: {
-        ...assessmentInput, id: crypto.randomUUID(),
-        evidence: [{ ...assessmentInput.evidence[0], content_sha256: "0".repeat(64) }],
-    } });
-    expect(staleAssessment.status()).toBe(409);
+    await page.route(`**${assessmentsUrl}`, async route => {
+        if (route.request().method() !== "POST") return route.continue();
+        const input = route.request().postDataJSON();
+        await route.continue({ postData: { ...input, evidence: [{ ...input.evidence[0], content_sha256: "0".repeat(64) }] } });
+    });
+    const staleAssessment = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith(assessmentsUrl));
+    const memoRefetch = page.waitForResponse(response => response.request().method() === "GET" && response.url().endsWith(`${memosUrl}/${memoInput.id}`));
+    const historyRefetch = page.waitForResponse(response => response.request().method() === "GET" && response.url().endsWith(assessmentsUrl));
+    await citeCheck.getByLabel("Claim from the finding").fill(claim);
+    await citeCheck.getByLabel("Assessment", { exact: true }).selectOption("verified");
+    await citeCheck.getByLabel("Rationale").fill(rationale);
+    await citeCheck.getByRole("checkbox", { name: "s. 19", exact: true }).check();
+    await saveAssessment.click();
+    expect((await staleAssessment).status()).toBe(409);
+    expect((await memoRefetch).ok()).toBe(true);
+    expect((await historyRefetch).ok()).toBe(true);
+    await expect(citeCheck.getByText(context, { exact: true })).toHaveCount(1);
 });
