@@ -1,6 +1,6 @@
 # Phase 5B Ontario research memo review
 
-**Review status.** Historical source preflight completed on December 11, 2026. The current consolidation, e-Laws reuse terms and named legal reviewer are pending. Use this packet to review the first official-source memo when the source is admitted.
+**Review status.** The English Word download was reviewed on December 12, 2026. Its consolidation start and the provisions for the draft memo are recorded below. Current e-Laws coverage, reuse terms and a named legal reviewer remain pending.
 
 ## Research question
 
@@ -19,13 +19,19 @@ The Legislative Assembly's Royal Assent record for Bill 88 is dated October 10, 
 | Electronic form alone does not invalidate the contract or make it unenforceable. | s. 19(3) | Keep the conclusion within that rule. Identify other formation or enforceability issues as outside the question if they arise. |
 | Consent, scope and exclusions can affect application. | Current provisions to confirm during source review | Identify any relevant definitions, consent rules or exclusions before approving the finding. Cite each provision relied on. |
 
+## Draft finding for legal review
+
+On the stated facts, the offer and unqualified acceptance may be expressed by email under s. 19(1)(a). The parties agreed to use email and the offer expressly invited a reply, which addresses consent under s. 3(1) and the ability to agree otherwise under s. 19(2). Section 19(3) removes electronic form alone as a ground for invalidity or unenforceability. It leaves other formation and enforceability questions open.
+
+Check s. 26 for other laws governing the use of electronic documents, and ss. 28 and 31 for prescribed requirements and excluded documents. The reviewer should confirm any applicable regulations. If the scenario turns on when the reply was received, assess the designated address and retrievability under s. 22(3)(a). The current scenario only asks whether email can express the offer and acceptance.
+
 ## Source admission record
 
 | Field | Current record |
 | --- | --- |
 | Publisher and source | Government of Ontario, e-Laws, Electronic Commerce Act, 2000. [Canonical statute](https://www.ontario.ca/laws/statute/00e17) |
-| Version | Pending. Record the English consolidation heading, effective or consolidation interval, acquisition date, approved file or canonical URL, and SHA-256 digest. |
-| Acquisition and reuse | Pending. Record the permitted acquisition method and terms covering local storage, display, quotation and memo export. Preserve any applicable attribution and accuracy requirements. [Ontario copyright information](https://www.ontario.ca/page/copyright-information) |
+| Version | English `00e17_e.doc`, supplied by the user and reviewed December 12, 2026. The heading gives a consolidation start of May 15, 2020 and refers to the e-Laws currency date for its end. The file contains no fixed end date in the heading. It lists the last amendment as 2019, c. 7, Sched. 49, s. 10. File SHA-256 `175a1605201b829810aa5cee1084725586a356c8d66215df4319848f8a2e34e4`. Confirm the currency date against e-Laws before marking the evaluation date covered. |
+| Acquisition and reuse | Manual user upload recorded for review. Admission remains pending until the applicable terms for local storage, in-product display, quotation and memo export are verified. Preserve any applicable attribution and accuracy requirements. [Ontario copyright information](https://www.ontario.ca/page/copyright-information) |
 | Current access | Canonical, print-query and French e-Laws pages returned HTTP 403 in the development environment. Ontario's copyright page returned HTTP 403. The official catalogue and Assembly pages were reachable. The Assembly policy limits its general permission for Assembly-owned excerpts to non-commercial use with attribution. [Statutes catalogue](https://data.ontario.ca/dataset/current-consolidated-law-statutes) · [Assembly copyright policy](https://www.ola.org/en/office-assembly/copyright-privacy) |
 
 ## Acceptance record
