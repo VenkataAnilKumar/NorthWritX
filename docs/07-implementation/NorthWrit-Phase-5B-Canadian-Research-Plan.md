@@ -4,7 +4,7 @@ A lawyer researching an Ontario commercial agreement scopes a question, reads th
 
 ## Requirements and source decisions
 
-On December 11, 2026, Venkata approved the first research scope. It covers electronic offer and acceptance in a synthetic Ontario commercial agreement, using the relevant English provisions of the Electronic Commerce Act when the official source is admitted. The legal reviewer assignment remains open.
+On December 11, 2026, Venkata approved the first research scope. It covers electronic offer and acceptance in a synthetic Ontario commercial agreement, using the relevant English provisions of the Electronic Commerce Act when the official source is admitted. Venkata was named legal reviewer on December 12, 2026.
 
 | Source | Review result |
 | --- | --- |
@@ -91,4 +91,4 @@ The December 11 connected check passed on a production Chromium build with the d
 
 The first memo's facts, historical section 19 checkpoints and legal scoring criteria are ready for review. [Ontario memo review packet](NorthWrit-Phase-5B-Ontario-Memo-Review.md)
 
-The statutory reproduction conditions and the November 27, 2026 evaluation date are recorded. Application admission is pending implementation and verification of exact quotations, the Crown notice and the unofficial-version statement. Official-source acceptance also needs a named legal reviewer and a reviewed memo saved through the Matter workflow.
+The statutory reproduction conditions and the November 27, 2026 evaluation date are recorded. Application admission is pending implementation and verification of exact quotations, the Crown notice and the unofficial-version statement. Official-source acceptance also requires Venkata's sign-off on the memo saved through the Matter workflow.

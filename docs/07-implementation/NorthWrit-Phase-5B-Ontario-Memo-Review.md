@@ -1,6 +1,6 @@
 # Phase 5B Ontario research memo review
 
-**Review status.** The English Word download and the December 12, 2026 e-Laws page capture were reviewed. The capture establishes coverage through November 27, 2026. The Ontario copyright policy excerpt supplied on December 12 permits accurate reproduction of the statutory text subject to the conditions below. Application verification and legal reviewer assignment remain open.
+**Review status.** The English Word download and the December 12, 2026 e-Laws page capture were reviewed. The capture establishes coverage through November 27, 2026. The Ontario copyright policy excerpt supplied on December 12 permits accurate reproduction of the statutory text subject to the conditions below. Venkata was named legal reviewer on December 12, 2026. Application verification and legal sign-off remain open.
 
 ## Research question
 
@@ -50,6 +50,6 @@ Check s. 26 for other laws governing the use of electronic documents, and ss. 28
 | Claim and citation | Score each finding against the pinned section and exact passage. Verify quotation accuracy, the Crown notice and the unofficial-version statement wherever the app reproduces the text. Each accepted legal claim retains its applicable conditions. A missing, conflicting or unsupported passage remains visible as an evidence gap. |
 | Scope and continuity | An out-of-scope federal question and an unavailable date yield coverage gaps. Reopening the saved memo resolves the original citation and a mismatched digest produces an unavailable-passage state. |
 | Matter authorization | Confirm the permitted editor and reader paths and verify denial for an unrelated user. Verify export only after its intended route and source reuse are approved. |
-| Sign-off | Record the named legal reviewer, candidate revision, admitted source version, reviewed memo revision, findings, unresolved limits and approval decision. |
+| Sign-off | Venkata will review the saved memo. Record the candidate revision, admitted source version, reviewed memo revision, findings, unresolved limits and approval decision. |
 
 The synthetic browser journey and its test results are recorded in the Phase 5B plan. [Synthetic verification](NorthWrit-Phase-5B-Canadian-Research-Plan.md#phase-5b-verification-and-outstanding-acceptance)
