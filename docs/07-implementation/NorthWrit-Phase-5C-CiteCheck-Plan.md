@@ -47,6 +47,8 @@ The first increment runs in the existing designated Ontario pilot Matter. CiteCh
 
 On December 12, 2026, a clean `7be5673` candidate passed Chromium on the production web build with the isolated database upgraded from `7fb51fe`. The reviewer recorded a section 19(2) assessment with exact evidence, reopened it after reload and replayed the save without duplication. The workflow rejected a mismatched digest. API checks confirmed viewer read access, viewer write denial and cross-organization denial. The focused API suite passed 53 tests, including redaction of an unavailable assessment. This technical run used assessment `ca541f4d-863f-49f2-88f1-39a79546a1e1` in a disposable Matter. Legal calibration and the full continuity suite remain open.
 
+The review follow-up passed on clean `f42a335` with the database upgraded from `7be5673`. Reopening an assessment citation called the exact-passage API with the pinned digest. A rejected save reloaded the memo and history. Assessment `5faaf042-41a2-4d2c-b3f2-db13924bc20f` retained the complete section 19(2) sentence around the selected excerpt. In the concurrency test, an editor's save waited on the memo row while the owner's revocation committed. The save was denied, and the database retained only the original assessment. The focused API suite passed 55 tests, including redaction of mismatched memo passages and context recovery for older assessments.
+
 ```bash
 node apps/api/scripts/verify-source-journey.cjs --research-browser --research-ontario --production-web \
   --schema-baseline 7fb51fe --api-port 3184 --web-port 3185 --gateway-port 56131 \
