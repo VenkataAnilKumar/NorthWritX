@@ -90,7 +90,7 @@ node apps/api/scripts/verify-source-journey.cjs --research-browser --research-on
   --evidence /tmp/northwrit-ontario-research.json
 ```
 
-The December 12, 2026 run passed in Chromium against a production web build and a disposable database upgraded from `7fb51fe`. The browser saved the Ontario memo, reloaded it, opened each exact citation, checked both reproduction notices, replayed the save without a duplicate, and confirmed the date and federal coverage gaps. The API verified the five stored passage snapshots and their digests, denied a cross-organization read, allowed a Matter viewer to read and denied the viewer a write. Each reproduced excerpt matched the supplied e-Laws capture after layout whitespace normalization. The saved memo evidence for Venkata's review is identified by `1c9be599-2108-4642-ad00-68d8fb25de86`.
+The December 12, 2026 run passed in Chromium on clean candidate `b8681a2` against a production web build and a disposable database upgraded from `7fb51fe`. The interface identified the fixed electronic-contract collection and explained how it uses the question and filters. The browser saved the qualified finding, reloaded it, opened each exact citation, checked both reproduction notices, replayed the save without a duplicate, and confirmed the date and federal coverage gaps. The API verified the five stored passage snapshots and their digests, denied a cross-organization read, allowed a Matter viewer to read and denied the viewer a write. Each reproduced excerpt matched the supplied e-Laws capture after layout whitespace normalization. The saved memo evidence for Venkata's review is identified by `8a04cf26-91f1-40f7-b4bd-a53ca8566474`.
 
 ## Phase 5B verification and outstanding acceptance
 
