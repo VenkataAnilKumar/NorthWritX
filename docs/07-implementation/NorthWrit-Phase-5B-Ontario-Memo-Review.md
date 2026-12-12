@@ -1,6 +1,6 @@
 # Phase 5B Ontario research memo review
 
-**Review status.** The English Word download and the December 12, 2026 e-Laws page capture were reviewed. The capture establishes coverage through November 27, 2026. Reuse terms and a named legal reviewer remain pending.
+**Review status.** The English Word download and the December 12, 2026 e-Laws page capture were reviewed. The capture establishes coverage through November 27, 2026. The Ontario copyright policy excerpt supplied on December 12 permits accurate reproduction of the statutory text subject to the conditions below. Application verification and legal reviewer assignment remain open.
 
 ## Research question
 
@@ -31,15 +31,23 @@ Check s. 26 for other laws governing the use of electronic documents, and ss. 28
 | --- | --- |
 | Publisher and source | Government of Ontario, e-Laws, Electronic Commerce Act, 2000. [Canonical statute](https://www.ontario.ca/laws/statute/00e17) |
 | Version | The user-supplied English e-Laws PDF capture dated December 12, 2026 marks the version current and shows a consolidation period of May 15, 2020 through the November 27, 2026 e-Laws currency date. The last amendment is 2019, c. 7, Sched. 49, s. 10. PDF SHA-256 `46b43d416cf103c8cbfaa2b17c3c03d35268a73e4bd6b4abda7617c5fbba7f0d`. The English `00e17_e.doc` agrees on the start date and last amendment. Word SHA-256 `175a1605201b829810aa5cee1084725586a356c8d66215df4319848f8a2e34e4`. |
-| Acquisition and reuse | Manual user upload recorded for review. Admission remains pending until the applicable terms for local storage, in-product display, quotation and memo export are verified. Preserve any applicable attribution and accuracy requirements. [Ontario copyright information](https://www.ontario.ca/page/copyright-information) |
+| Acquisition and reuse | Use the supplied PDF and Word file as evidence for manual acquisition. The user supplied Ontario.ca's legal-materials copyright policy excerpt on December 12, 2026. It permits any person to reproduce Ontario statutory text and images without permission or charge and expressly exempts Ontario legal materials from the commercial licensing requirement. Apply the conditions below. [Ontario copyright information](https://www.ontario.ca/page/copyright-information) |
 | Current access | Canonical, print-query and French e-Laws pages returned HTTP 403 in the development environment. Ontario's copyright page returned HTTP 403. The official catalogue and Assembly pages were reachable. The Assembly policy limits its general permission for Assembly-owned excerpts to non-commercial use with attribution. [Statutes catalogue](https://data.ontario.ca/dataset/current-consolidated-law-statutes) · [Assembly copyright policy](https://www.ola.org/en/office-assembly/copyright-privacy) |
+
+### Conditions for use in NorthWrit
+
+| Use | Required handling |
+| --- | --- |
+| Manual acquisition and local storage | Use the reviewed snapshot of the selected Act. Preserve the version, canonical source, exact excerpts, source and passage digests, and reuse conditions. The reproduction policy supplies the basis for copying the statutory text. Automated access requires its own acquisition decision. |
+| In-product passage display and quotation | Reproduce the text accurately. Keep excerpts visually distinct from analysis and identify any omissions. Carry the Crown notice in the form `© King's Printer for Ontario, [year of first publication]` and the statement `This reproduction is not an official version.` Confirm the first-publication year before rendering the notice. Link to e-Laws and retain the section and consolidation date. [Legislation Act, 2006](https://www.ontario.ca/laws/statute/06l21) |
+| Memo export | When an export reproduces statutory text, include the same accuracy, notice and version information in the exported file. Verify the output when a Research export route is available. |
 
 ## Acceptance record
 
 | Check | Required evidence |
 | --- | --- |
 | Applicable version | The reviewer records the chosen as-of date, exact consolidation and any provisions that qualify or exclude the scenario. |
-| Claim and citation | Score each finding against the pinned section and exact passage. Each accepted legal claim retains its applicable conditions. A missing, conflicting or unsupported passage remains visible as an evidence gap. |
+| Claim and citation | Score each finding against the pinned section and exact passage. Verify quotation accuracy, the Crown notice and the unofficial-version statement wherever the app reproduces the text. Each accepted legal claim retains its applicable conditions. A missing, conflicting or unsupported passage remains visible as an evidence gap. |
 | Scope and continuity | An out-of-scope federal question and an unavailable date yield coverage gaps. Reopening the saved memo resolves the original citation and a mismatched digest produces an unavailable-passage state. |
 | Matter authorization | Confirm the permitted editor and reader paths and verify denial for an unrelated user. Verify export only after its intended route and source reuse are approved. |
 | Sign-off | Record the named legal reviewer, candidate revision, admitted source version, reviewed memo revision, findings, unresolved limits and approval decision. |
