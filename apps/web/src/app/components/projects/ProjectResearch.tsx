@@ -30,7 +30,7 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
                     <header>
                         <h1 className="text-xl font-medium text-foreground">Research</h1>
                         {collection && <p className="mt-1 text-sm text-muted-foreground">
-                            Selected English provisions of {collection.title}. Coverage from {collection.coverage_from} through {collection.coverage_through}.
+                            Fixed collection of English provisions on electronic contracts from {collection.title}. Coverage from {collection.coverage_from} through {collection.coverage_through}.
                         </p>}
                         {fixtureEnabled && <p className="mt-1 text-sm text-muted-foreground">Synthetic practice collection for Ontario. Fixture coverage runs from January 2024 through December 2025.</p>}
                     </header>
@@ -39,14 +39,16 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
                         : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} />
                         : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section, citation.digest])} projectId={projectId} citation={citation} />
                         : <SourceLookup key={`${projectId}:${sourceId}:${project?.access_role}`} projectId={projectId}
-                            sourceId={sourceId} canSave={canDo("content.edit")} />}
+                            sourceId={sourceId} fixedCollection={Boolean(collection)} canSave={canDo("content.edit")} />}
                 </div>
             </section>
         </>
     );
 }
 
-function SourceLookup({ projectId, sourceId, canSave }: { projectId: string; sourceId: string; canSave: boolean }) {
+function SourceLookup({ projectId, sourceId, fixedCollection, canSave }: {
+    projectId: string; sourceId: string; fixedCollection: boolean; canSave: boolean;
+}) {
     const [date, setDate] = useState("");
     const [question, setQuestion] = useState("");
     const [jurisdiction, setJurisdiction] = useState("CA-ON");
@@ -58,7 +60,7 @@ function SourceLookup({ projectId, sourceId, canSave }: { projectId: string; sou
 
     useEffect(() => () => pending.current?.abort(), []);
 
-    async function search(event: FormEvent<HTMLFormElement>) {
+    async function loadPassages(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (pending.current || !date || !question.trim() || draftDirty) return;
         const controller = new AbortController();
@@ -76,7 +78,7 @@ function SourceLookup({ projectId, sourceId, canSave }: { projectId: string; sou
         } catch (error) {
             if (!controller.signal.aborted) {
                 setFailed(true);
-                notifyError(error, { action: "find a research passage", operation: "research.read" });
+                notifyError(error, { action: "load research passages", operation: "research.read" });
             }
         } finally {
             pending.current = null;
@@ -92,11 +94,15 @@ function SourceLookup({ projectId, sourceId, canSave }: { projectId: string; sou
     return (
         <>
             <GlassCardUI>
-                <form onSubmit={search} className="grid gap-4 p-5 sm:grid-cols-2">
+                <form onSubmit={loadPassages} className="grid gap-4 p-5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                         <FieldLabel htmlFor="research-question">Research question</FieldLabel>
                         <FormTextInput id="research-question" required maxLength={1000} value={question}
+                            aria-describedby={fixedCollection ? "research-question-purpose" : undefined}
                             disabled={busy || draftDirty} onChange={event => { setQuestion(event.target.value); resetResult(); }} />
+                        {fixedCollection && <p id="research-question-purpose" className="mt-1 text-sm text-muted-foreground">
+                            The question is saved with the memo. Jurisdiction and date determine which provisions are shown.
+                        </p>}
                     </div>
                     <div>
                         <FieldLabel htmlFor="research-jurisdiction">Jurisdiction</FieldLabel>
@@ -116,7 +122,9 @@ function SourceLookup({ projectId, sourceId, canSave }: { projectId: string; sou
                             }} />
                     </div>
                     <div className="sm:col-span-2">
-                        <PillButtonUI type="submit" tone="white" disabled={busy || draftDirty || !question.trim()}>Find passage</PillButtonUI>
+                        <PillButtonUI type="submit" tone="white" disabled={busy || draftDirty || !question.trim()}>
+                            {fixedCollection ? "Open electronic contract provisions" : "Find passage"}
+                        </PillButtonUI>
                     </div>
                 </form>
             </GlassCardUI>

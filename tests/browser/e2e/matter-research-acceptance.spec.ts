@@ -124,20 +124,30 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     test.skip(!fixture.researchOntario, "This run uses the synthetic collection");
     const research = await openResearch(page, fixture);
     const question = "Two Ontario businesses agree to use email for their routine services agreement. The supplier sends an offer inviting reply to a named address and the buyer replies with unqualified acceptance. Can both be expressed by email?";
-    const finding = "On the stated facts, the supplier may make the offer and the buyer may express acceptance by email under s. 19(1)(a). The parties agreed to use email, satisfying the consent issue under s. 3(1), and the offer invited a reply. Section 19(2) allows the parties to agree otherwise. Under s. 19(3), electronic form alone does not invalidate the contract or make it unenforceable. Other formation or enforceability issues remain open. Check other applicable laws under s. 26 and prescribed requirements or excluded documents under ss. 28 and 31 if the facts change.";
+    const finding = [
+        "On the stated facts, the supplier may make the offer and the buyer may express acceptance by email under s. 19(1)(a).",
+        "The parties agreed to use email, addressing consent under s. 3(1), and the offer invited a reply.",
+        "Section 19(2) allows the parties to agree otherwise. Under s. 19(3), electronic form alone does not invalidate the contract or make it unenforceable.",
+        "This conclusion assumes no other applicable law or regulation requires a different form or method or excludes the transaction (ss. 26, 28 and 31).",
+        "The memo addresses whether the offer and acceptance can be expressed by email. Other formation or enforceability issues remain open.",
+    ].join(" ");
     const notice = "© King's Printer for Ontario, 2000. This reproduction is not an official version.";
     const sectionLabels = ["s. 19", "s. 3(1)", "s. 26", "s. 28", "s. 31"];
-    await expect(research.getByText(/Selected English provisions of Electronic Commerce Act/)).toBeVisible();
+    await expect(research.getByText(/Fixed collection of English provisions on electronic contracts from Electronic Commerce Act/)).toBeVisible();
+    await expect(page.getByLabel("Research question")).toHaveAccessibleDescription(
+        "The question is saved with the memo. Jurisdiction and date determine which provisions are shown.",
+    );
+    const openProvisions = research.getByRole("button", { name: "Open electronic contract provisions", exact: true });
     await page.getByLabel("Research question").fill(question);
     await page.getByLabel("As-of date").fill("2026-11-28");
-    await page.getByRole("button", { name: "Find passage" }).click();
+    await openProvisions.click();
     await expect(research.getByText("No source version is available for that date.")).toBeVisible();
     await page.getByLabel("As-of date").fill("2026-11-27");
     await page.getByLabel("Jurisdiction").selectOption("CA-FED");
-    await page.getByRole("button", { name: "Find passage" }).click();
+    await openProvisions.click();
     await expect(research.getByText("The selected collection only covers Ontario. It contains no federal sources.")).toBeVisible();
     await page.getByLabel("Jurisdiction").selectOption("CA-ON");
-    await page.getByRole("button", { name: "Find passage" }).click();
+    await openProvisions.click();
     await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
     await expect(research.getByText("All 5 displayed passages will be saved with this memo.")).toBeVisible();
     await page.getByLabel("Finding").fill(finding);

@@ -23,7 +23,7 @@ The Legislative Assembly's Royal Assent record for Bill 88 is dated October 10, 
 
 On the stated facts, the offer and unqualified acceptance may be expressed by email under s. 19(1)(a). The parties agreed to use email and the offer expressly invited a reply, which addresses consent under s. 3(1) and the ability to agree otherwise under s. 19(2). Section 19(3) removes electronic form alone as a ground for invalidity or unenforceability. It leaves other formation and enforceability questions open.
 
-Check s. 26 for other laws governing the use of electronic documents, and ss. 28 and 31 for prescribed requirements and excluded documents. The reviewer should confirm any applicable regulations. If the scenario turns on when the reply was received, assess the designated address and retrievability under s. 22(3)(a). The current scenario only asks whether email can express the offer and acceptance.
+The conclusion assumes no other applicable law or regulation requires a different form or method or excludes the transaction (ss. 26, 28 and 31). The reviewer should confirm that assumption for the stated facts. If the scenario turns on when the reply was received, assess the designated address and retrievability under s. 22(3)(a). The current scenario only asks whether email can express the offer and acceptance.
 
 ## Source admission record
 
