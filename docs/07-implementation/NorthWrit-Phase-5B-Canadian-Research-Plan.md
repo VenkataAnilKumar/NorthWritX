@@ -106,4 +106,4 @@ The synthetic connected Chromium check passed on December 11 and again after add
 
 The first memo's facts, historical section 19 checkpoints and legal scoring criteria are ready for review. [Ontario memo review packet](NorthWrit-Phase-5B-Ontario-Memo-Review.md)
 
-The statutory reproduction conditions and the November 27, 2026 evaluation date are recorded. The Ontario pilot's connected workflow passed. Final official-source acceptance awaits Venkata's sign-off on the saved memo. The pilot verifies source lookup and memo save and reopen. Folio export remains planned separately.
+The bounded Phase 5B Ontario pilot is accepted. Venkata approved the qualified finding and its pinned citations on December 12, 2026, for the saved memo from candidate `b8681a2` and the November 27, 2026 as-of date. This closes acceptance for the fixed collection and manually authored memo workflow. Automated synthesis and Folio export remain separate delivery work. [Legal sign-off record](NorthWrit-Phase-5B-Ontario-Memo-Review.md#acceptance-record)

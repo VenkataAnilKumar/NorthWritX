@@ -1,6 +1,6 @@
 # Phase 5B Ontario research memo review
 
-**Review status.** The English Word download and the December 12, 2026 e-Laws page capture were reviewed. The capture establishes coverage through November 27, 2026. The Ontario copyright policy excerpt supplied on December 12 permits accurate reproduction of the statutory text subject to the conditions below. The connected NorthWrit pilot saved and reopened the attributed memo. Legal sign-off by Venkata remains pending.
+**Review status.** Venkata approved the revised memo on December 12, 2026. The connected NorthWrit pilot saved and reopened the attributed memo. The English e-Laws capture establishes coverage through November 27, 2026, and the supplied Ontario copyright policy permits accurate reproduction under the conditions below.
 
 ## Research question
 
@@ -50,6 +50,6 @@ The conclusion assumes no other applicable law or regulation requires a differen
 | Claim and citation | Score each finding against the pinned section and exact passage. Verify quotation accuracy, the Crown notice and the unofficial-version statement wherever the app reproduces the text. Each accepted legal claim retains its applicable conditions. A missing, conflicting or unsupported passage remains visible as an evidence gap. |
 | Scope and continuity | An out-of-scope federal question and an unavailable date yield coverage gaps. Reopening the saved memo resolves the original citation and a mismatched digest produces an unavailable-passage state. |
 | Matter authorization | Confirm the permitted editor and reader paths and verify denial for an unrelated user. Verify export only after its intended route and source reuse are approved. |
-| Sign-off | Venkata will review the saved response for memo `8a04cf26-91f1-40f7-b4bd-a53ca8566474` from clean candidate `b8681a2`, including the stated assumption and five exact citations. Record the findings, unresolved limits and approval decision against that memo and source version. |
+| Sign-off | Venkata approved memo `8a04cf26-91f1-40f7-b4bd-a53ca8566474` on December 12, 2026, from clean candidate `b8681a2` and source version `on-eca-2000-2020-05-15-through-2026-11-27`. Approval covers the stated Ontario email offer and acceptance scenario, the qualified finding and its five pinned citations. The finding assumes no applicable law or regulation requires a different form or method or excludes the transaction. |
 
 Both the synthetic and Ontario browser records are described in the Phase 5B plan. [Ontario verification](NorthWrit-Phase-5B-Canadian-Research-Plan.md#ontario-statute-pilot) · [Synthetic verification](NorthWrit-Phase-5B-Canadian-Research-Plan.md#phase-5b-verification-and-outstanding-acceptance)
