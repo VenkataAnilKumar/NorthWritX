@@ -22,6 +22,7 @@ const acceptance = args.includes('--acceptance');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
 const researchBrowser = args.includes('--research-browser');
+const researchOntario = args.includes('--research-ontario');
 const connectedBrowser = acceptance || shieldBrowser || researchBrowser;
 const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
@@ -116,6 +117,7 @@ async function main() {
     assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
     assert(!shieldLargeFixture || shieldLive, '--shield-large-fixture requires --shield-live');
     assert(!researchBrowser || (!acceptance && !shieldLive), 'Run --research-browser separately');
+    assert(!researchOntario || researchBrowser, 'Use --research-ontario with --research-browser');
     assert(!shieldLive || !acceptance, 'Run --shield-live separately from --acceptance');
     for(const port of [apiPort,gatewayPort,authPort,restPort,...(connectedBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
     const disk=fs.statfsSync(repo);
@@ -289,13 +291,18 @@ alter role supabase_auth_admin set search_path=auth;`);
         await startApi();
     };
     if (researchBrowser) {
-        await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id });
+        const setting = researchOntario ? 'NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID' : 'NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID';
+        const sourceId = researchOntario ? 'on-eca-2000' : 'synthetic-electronic-agreement';
+        const asOf = researchOntario ? '2026-11-27' : '2024-06-01';
+        await restartApi({ [setting]: matterA.id });
         await call(a, '/user/onboarding', {});
         await check('Connected Research UI reopens an exact passage and persists its memo', async () => {
-            const query = 'jurisdiction=CA-ON&source_id=synthetic-electronic-agreement&as_of=2024-06-01';
+            const query = `jurisdiction=CA-ON&source_id=${sourceId}&as_of=${asOf}`;
             await call(b, `/projects/${matterA.id}/research/sources?${query}`, undefined, 'GET', [404]);
-            const { passages: [passage] } = await call(a, `/projects/${matterA.id}/research/sources?${query}`);
-            for (let index = 1; index <= 50; index++) {
+            const { passages } = await call(a, `/projects/${matterA.id}/research/sources?${query}`);
+            const [passage] = passages;
+            const archiveCount = researchOntario ? 0 : 50;
+            for (let index = 1; index <= archiveCount; index++) {
                 await rest('/rpc/save_research_memo', {
                     p_project_id: matterA.id, p_actor_id: a.id, p_actor_email: a.email,
                     p_memo: { id: crypto.randomUUID(), question: `Archive fixture ${index}`,
@@ -306,18 +313,32 @@ alter role supabase_auth_admin set search_path=auth;`);
             await runConnectedMatter({
                 repo, work, webPort, apiUrl, until, signal: cancellation.signal,
                 research: true, production: productionWeb,
-                fixture: { matterId: matterA.id, unavailableMatterId: otherMatter.id, owner: { email: a.email, password: a.password } },
+                fixture: { matterId: matterA.id, unavailableMatterId: otherMatter.id, researchOntario,
+                    owner: { email: a.email, password: a.password } },
             });
             const memoPath = `/projects/${matterA.id}/research/memos`;
             const { items, next_cursor } = await call(a, memoPath);
-            assert.equal(items.length, 50);
-            assert(next_cursor);
-            const older = await call(a, `${memoPath}?before=${next_cursor}`);
-            assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 1']);
-            assert.equal(older.next_cursor, null);
+            assert.equal(items.length, researchOntario ? 1 : 50);
+            if (!researchOntario) {
+                assert(next_cursor);
+                const older = await call(a, `${memoPath}?before=${next_cursor}`);
+                assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 1']);
+                assert.equal(older.next_cursor, null);
+            }
             await call(a, `${memoPath}?before=bad-cursor`, undefined, 'GET', [400]);
             const memo = await call(a, `${memoPath}/${items[0].id}`);
-            assert.equal(memo.passage.version_id, 'synthetic-electronic-agreement-2024');
+            assert.equal(memo.passage.version_id, passage.version_id);
+            if (researchOntario) {
+                const { supporting_passages: supporting, ...primary } = memo.passage;
+                assert.deepEqual([primary, ...supporting], passages);
+                assert.equal(memo.as_of, asOf);
+                for (const entry of passages) {
+                    const pinned = await call(a, `/projects/${matterA.id}/research/sources/${entry.version_id}/${entry.section_id}`);
+                    assert.deepEqual(pinned, entry);
+                    assert.equal(crypto.createHash('sha256').update(entry.text).digest('hex'), entry.content_sha256);
+                }
+                evidence.research_memo = memo;
+            }
             await call(b, `${memoPath}/${memo.id}`, undefined, 'GET', [404]);
             await rest('/org_members', { org_id: orgA.id, user_id: b.id, role: 'member' });
             await call(a, `/projects/${matterA.id}/access`, { email: b.email, role: 'viewer' });

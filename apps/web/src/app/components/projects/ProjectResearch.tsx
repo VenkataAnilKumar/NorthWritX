@@ -19,7 +19,9 @@ function researchPath(projectId: string) {
 
 export function ProjectResearch({ citation, memoId }: { citation?: Citation; memoId?: string }) {
     const { project, projectId, projectLoading, canDo } = useProjectWorkspace();
-    const enabled = project?.id === projectId && project.research_fixture_enabled;
+    const collection = project?.id === projectId ? project.research_ontario_collection : undefined;
+    const fixtureEnabled = project?.id === projectId && project.research_fixture_enabled;
+    const sourceId = collection?.source_id ?? (fixtureEnabled ? "synthetic-electronic-agreement" : undefined);
     return (
         <>
             <ProjectSectionToolbar />
@@ -27,20 +29,24 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
                 <div className="mx-auto max-w-5xl space-y-5">
                     <header>
                         <h1 className="text-xl font-medium text-foreground">Research</h1>
-                        {enabled && <p className="mt-1 text-sm text-muted-foreground">Synthetic practice collection for Ontario. Fixture coverage runs from January 2024 through December 2025.</p>}
+                        {collection && <p className="mt-1 text-sm text-muted-foreground">
+                            Selected English provisions of {collection.title}. Coverage from {collection.coverage_from} through {collection.coverage_through}.
+                        </p>}
+                        {fixtureEnabled && <p className="mt-1 text-sm text-muted-foreground">Synthetic practice collection for Ontario. Fixture coverage runs from January 2024 through December 2025.</p>}
                     </header>
                     {projectLoading ? <p role="status">Loading research…</p>
-                        : !enabled ? <p role="status">Research is unavailable for this Matter.</p>
+                        : !sourceId ? <p role="status">Research is unavailable for this Matter.</p>
                         : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} />
                         : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section, citation.digest])} projectId={projectId} citation={citation} />
-                        : <SourceLookup key={`${projectId}:${project.access_role}`} projectId={projectId} canSave={canDo("content.edit")} />}
+                        : <SourceLookup key={`${projectId}:${sourceId}:${project?.access_role}`} projectId={projectId}
+                            sourceId={sourceId} canSave={canDo("content.edit")} />}
                 </div>
             </section>
         </>
     );
 }
 
-function SourceLookup({ projectId, canSave }: { projectId: string; canSave: boolean }) {
+function SourceLookup({ projectId, sourceId, canSave }: { projectId: string; sourceId: string; canSave: boolean }) {
     const [date, setDate] = useState("");
     const [question, setQuestion] = useState("");
     const [jurisdiction, setJurisdiction] = useState("CA-ON");
@@ -63,7 +69,7 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
         try {
             const next = await listResearchPassages(projectId, {
                 jurisdiction,
-                source_id: "synthetic-electronic-agreement",
+                source_id: sourceId,
                 as_of: date,
             }, controller.signal);
             if (!controller.signal.aborted) setResult(next);
@@ -124,8 +130,8 @@ function SourceLookup({ projectId, canSave }: { projectId: string; canSave: bool
                     <PassageLink projectId={projectId} passage={passage} />
                 </PassageCard>
             ))}
-            {canSave && result?.status === "available" && result.passages.length === 1 &&
-                <MemoForm projectId={projectId} question={question} asOf={date} passage={result.passages[0]} onDirtyChange={setDraftDirty} />}
+            {canSave && result?.status === "available" && result.passages[0] &&
+                <MemoForm projectId={projectId} question={question} asOf={date} passages={result.passages} onDirtyChange={setDraftDirty} />}
             <MemoList projectId={projectId} />
         </>
     );
@@ -161,27 +167,35 @@ function PassageLink({ projectId, passage }: { projectId: string; passage: Resea
     return <Link className="text-sm underline underline-offset-4" href={{
         pathname: researchPath(projectId),
         query: { version: passage.version_id, section: passage.section_id, digest: passage.content_sha256 },
-    }}>Open exact passage</Link>;
+    }}>{passage.source_type === "ontario_statute" ? `Open exact passage for ${passage.provenance.section_label}` : "Open exact passage"}</Link>;
 }
 
 function PassageCard({ passage, children }: { passage: ResearchPassage; children?: React.ReactNode }) {
+    const provenance = passage.source_type === "ontario_statute" ? passage.provenance : undefined;
     return (
         <GlassCardUI>
             <article className="space-y-3 p-5">
                 <div>
                     <h2 className="font-medium text-foreground">{passage.title}</h2>
-                    <p className="text-sm text-muted-foreground">Ontario · {passage.section_id} · version effective {passage.effective_from}</p>
+                    {provenance ? <p className="text-sm text-muted-foreground">
+                        Ontario legislation · {provenance.section_label} · {passage.effective_from} to {provenance.currency_date}
+                    </p> : <p className="text-sm text-muted-foreground">Ontario · {passage.section_id} · version effective {passage.effective_from}</p>}
                 </div>
-                <blockquote className="border-l border-border pl-4 text-sm leading-relaxed">{passage.text}</blockquote>
+                <blockquote className="whitespace-pre-line border-l border-border pl-4 text-sm leading-relaxed">{passage.text}</blockquote>
+                {provenance && <footer className="space-y-1 text-sm text-muted-foreground">
+                    <p>{provenance.copyright_notice} {provenance.version_notice}</p>
+                    <a className="underline underline-offset-4" href={provenance.canonical_url}>Ontario e-Laws source</a>
+                </footer>}
                 {children}
             </article>
         </GlassCardUI>
     );
 }
 
-function MemoForm({ projectId, question, asOf, passage, onDirtyChange }: {
-    projectId: string; question: string; asOf: string; passage: ResearchPassage; onDirtyChange: (dirty: boolean) => void;
+function MemoForm({ projectId, question, asOf, passages, onDirtyChange }: {
+    projectId: string; question: string; asOf: string; passages: ResearchPassage[]; onDirtyChange: (dirty: boolean) => void;
 }) {
+    const [passage] = passages;
     const router = useRouter();
     const [finding, setFinding] = useState("");
     const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -217,6 +231,9 @@ function MemoForm({ projectId, question, asOf, passage, onDirtyChange }: {
         <GlassCardUI>
             <form className="space-y-4 p-5" onSubmit={save}>
                 <h2 className="font-medium">Draft memo</h2>
+                {passages.length > 1 && <p className="text-sm text-muted-foreground">
+                    All {passages.length} displayed passages will be saved with this memo.
+                </p>}
                 <div>
                     <FieldLabel htmlFor="memo-finding">Finding</FieldLabel>
                     <textarea id="memo-finding" value={finding} maxLength={20000} required disabled={busy} rows={4}
@@ -311,12 +328,14 @@ function SavedMemo({ projectId, id }: { projectId: string; id: string }) {
                 : <article className="space-y-4">
                     <header>
                         <h2 className="break-words text-lg font-medium">{state.value.question}</h2>
-                        <p className="text-sm text-muted-foreground">Ontario · As of {state.value.as_of} · Synthetic fixture</p>
+                        <p className="text-sm text-muted-foreground">Ontario · As of {state.value.as_of} · {state.value.passage.source_type === "ontario_statute" ? "Ontario legislation" : "Synthetic fixture"}</p>
                     </header>
                     <p className="whitespace-pre-wrap break-words">{state.value.finding}</p>
-                    <PassageCard passage={state.value.passage}>
-                        <PassageLink projectId={projectId} passage={state.value.passage} />
-                    </PassageCard>
+                    {[state.value.passage, ...(state.value.passage.supporting_passages ?? [])].map(passage => (
+                        <PassageCard key={`${passage.version_id}:${passage.section_id}`} passage={passage}>
+                            <PassageLink projectId={projectId} passage={passage} />
+                        </PassageCard>
+                    ))}
                 </article>}
         </>
     );

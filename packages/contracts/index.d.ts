@@ -807,18 +807,35 @@ export type WorkProductRecovery = Omit<WorkProductRecoveryInput,"expected_user_i
 };
 export type WorkProductRecoverySummary = Omit<WorkProductRecovery,"fields"> & { title: string };
 
+export type OntarioResearchCollection = {
+    source_id: string;
+    title: string;
+    coverage_from: string;
+    coverage_through: string;
+};
+
 export type ResearchPassage = {
     source_id: string;
     version_id: string;
     section_id: string;
     title: string;
     jurisdiction: "CA-ON";
-    source_type: "synthetic_statute";
     effective_from: string;
     effective_until: string;
     content_sha256: string;
     text: string;
-};
+} & ({ source_type: "synthetic_statute" } | {
+    source_type: "ontario_statute";
+    provenance: {
+        section_label: string;
+        canonical_url: string;
+        currency_date: string;
+        acquired_on: string;
+        source_sha256: string;
+        copyright_notice: string;
+        version_notice: string;
+    };
+});
 
 export type ResearchSourceResult =
     | { status: "available"; passages: ResearchPassage[] }
@@ -838,7 +855,7 @@ export type ResearchMemo = {
     question: string;
     finding: string;
     as_of: string;
-    passage: ResearchPassage;
+    passage: ResearchPassage & { supporting_passages?: ResearchPassage[] };
     created_at: string;
 };
 

@@ -52,7 +52,7 @@ The first implementation provides a versioned source lookup behind the Matter's 
 - `GET /projects/:projectId/research/sources?jurisdiction=CA-ON&source_id=synthetic-electronic-agreement&as_of=2025-01-01` selects the version effective on that date. The result distinguishes unavailable versions from sources outside the selected scope.
 - `GET /projects/:projectId/research/sources/:versionId/:sectionId` reopens the exact passage by citation identity with a fresh Matter access check.
 
-The source lookup provides the citation retrieval path for the Matter interface and saved memo. Official source admission and automated synthesis remain open.
+The source lookup provides the citation retrieval path for the Matter interface and saved memo. Automated synthesis remains open.
 
 ### Matter Research interface
 
@@ -76,6 +76,21 @@ The connected Chromium check passed against a production web build on the databa
 
 The review follow-up keeps the question, jurisdiction and selected date fixed while a memo has unsaved text. A confirmed discard clears the draft and unlocks the date. Saved memos page by creation time and ID with a Matter-scoped cursor. The production Chromium check used 51 synthetic memos and verified older and newer navigation, cancellation of a discard, and preservation of the original passage after saving.
 
+### Ontario statute pilot
+
+`NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID` enables the English statute snapshot for one designated Matter on a non-production API. Use a dedicated Matter for this collection. Existing Matter permissions govern lookup, memo reads, and exact citation reads. Only owners and editors can save. The publication cutoff is inclusive through November 27, 2026. A later date or federal jurisdiction returns a coverage gap.
+
+The snapshot contains sections 19, 3(1), 26, 28 and 31. The citation card shows the statutory section, consolidation dates, canonical e-Laws link, Crown acknowledgement and unofficial-version notice. The Crown notice uses 2000, the year of the original Ontario annual statute chapter. The saved memo pins the five passages with their source and passage digests. The existing memo JSON payload carries the supporting passages alongside the primary passage, so existing single-passage memo records can still be read with no schema migration.
+
+Use the isolated Chromium workflow to save and reopen the memo and generate a review record from the saved response. The run uses synthetic contract facts, the verified statute excerpts and a disposable database. The reviewer can inspect the saved response after the isolated database is removed.
+
+```bash
+node apps/api/scripts/verify-source-journey.cjs --research-browser --research-ontario --production-web \
+  --schema-baseline 7fb51fe --api-port 3184 --web-port 3185 --gateway-port 56131 \
+  --evidence /tmp/northwrit-ontario-research.json
+```
+
+The December 12, 2026 run passed in Chromium against a production web build and a disposable database upgraded from `7fb51fe`. The browser saved the Ontario memo, reloaded it, opened each exact citation, checked both reproduction notices, replayed the save without a duplicate, and confirmed the date and federal coverage gaps. The API verified the five stored passage snapshots and their digests, denied a cross-organization read, allowed a Matter viewer to read and denied the viewer a write. Each reproduced excerpt matched the supplied e-Laws capture after layout whitespace normalization. The saved memo evidence for Venkata's review is identified by `1c9be599-2108-4642-ad00-68d8fb25de86`.
 
 ## Phase 5B verification and outstanding acceptance
 
@@ -87,8 +102,8 @@ The review follow-up keeps the question, jurisdiction and selected date fixed wh
 | RS04 Source Labels and Synthesis | The passage and memo identify the synthetic source, jurisdiction, section, version and digest. A link with a different digest produces an unavailable-passage state. | Verify statutory provenance and review claim support. |
 | RS06 Research Memo | An editor can save a finding and exact passage snapshot. Reviewers reopen it after reload and can navigate older records. The database enforces write permission and repeat saves preserve one memo. | Review the memo against the official source and verify the selected export path. |
 
-The December 11 connected check passed on a production Chromium build with the database migrated from `7fb51fe`. It exercised the federal coverage gap, unavailable date, memo save and replay, old-version citation after reload, mismatched digest, viewer write denial, cross-organization read denial and pagination across 51 memos. The local focused suite passed 50 tests. The synthetic workflow is verified.
+The synthetic connected Chromium check passed on December 11 and again after adding the Ontario collection on December 12. The production web build used the database migrated from `7fb51fe`. The run exercised the federal coverage gap, unavailable date, memo save and replay, old-version citation after reload, mismatched digest, viewer write denial, cross-organization read denial and pagination across 51 memos. The December 12 focused API suite passed 52 tests.
 
 The first memo's facts, historical section 19 checkpoints and legal scoring criteria are ready for review. [Ontario memo review packet](NorthWrit-Phase-5B-Ontario-Memo-Review.md)
 
-The statutory reproduction conditions and the November 27, 2026 evaluation date are recorded. Application admission is pending implementation and verification of exact quotations, the Crown notice and the unofficial-version statement. Official-source acceptance also requires Venkata's sign-off on the memo saved through the Matter workflow.
+The statutory reproduction conditions and the November 27, 2026 evaluation date are recorded. The Ontario pilot's connected workflow passed. Final official-source acceptance awaits Venkata's sign-off on the saved memo. The pilot verifies source lookup and memo save and reopen. Folio export remains planned separately.

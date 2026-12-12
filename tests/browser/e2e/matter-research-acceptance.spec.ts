@@ -1,15 +1,18 @@
 import fs from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("matter research opens an exact historical passage after reload", async ({ page }) => {
-    test.setTimeout(180_000);
-    page.setDefaultTimeout(20_000);
-    page.setDefaultNavigationTimeout(60_000);
-    const fixture = JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8")) as {
-        matterId: string;
-        unavailableMatterId: string;
-        owner: { email: string; password: string };
-    };
+type ResearchFixture = {
+    matterId: string;
+    unavailableMatterId: string;
+    researchOntario?: boolean;
+    owner: { email: string; password: string };
+};
+
+async function readFixture(): Promise<ResearchFixture> {
+    return JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8"));
+}
+
+async function openResearch(page: Page, fixture: ResearchFixture) {
     await page.goto("/login", { waitUntil: "domcontentloaded" });
     await page.locator("#email").fill(fixture.owner.email);
     await page.locator("#password").fill(fixture.owner.password);
@@ -20,6 +23,16 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await page.getByRole("button", { name: "Research", exact: true }).click();
     const research = page.getByRole("region", { name: "Matter research" });
     await expect(research.getByRole("heading", { name: "Research", exact: true })).toBeVisible();
+    return research;
+}
+
+test("matter research opens an exact historical passage after reload", async ({ page }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(20_000);
+    page.setDefaultNavigationTimeout(60_000);
+    const fixture = await readFixture();
+    test.skip(Boolean(fixture.researchOntario), "This run uses the Ontario statute collection");
+    const research = await openResearch(page, fixture);
     const question = "How can the buyer accept this synthetic offer?";
     await page.getByLabel("Research question").fill("What federal filing rules apply?");
     await page.getByLabel("Jurisdiction").selectOption("CA-FED");
@@ -101,4 +114,55 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await page.goto(`/projects/${fixture.unavailableMatterId}/research`, { waitUntil: "domcontentloaded" });
     await expect(research.getByRole("status")).toHaveText("Research is unavailable for this Matter.");
     await expect(page.getByRole("button", { name: "Research", exact: true })).toHaveCount(0);
+});
+
+test("Ontario research saves and reopens an attributed statute memo", async ({ page }) => {
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(20_000);
+    page.setDefaultNavigationTimeout(60_000);
+    const fixture = await readFixture();
+    test.skip(!fixture.researchOntario, "This run uses the synthetic collection");
+    const research = await openResearch(page, fixture);
+    const question = "Two Ontario businesses agree to use email for their routine services agreement. The supplier sends an offer inviting reply to a named address and the buyer replies with unqualified acceptance. Can both be expressed by email?";
+    const finding = "On the stated facts, the supplier may make the offer and the buyer may express acceptance by email under s. 19(1)(a). The parties agreed to use email, satisfying the consent issue under s. 3(1), and the offer invited a reply. Section 19(2) allows the parties to agree otherwise. Under s. 19(3), electronic form alone does not invalidate the contract or make it unenforceable. Other formation or enforceability issues remain open. Check other applicable laws under s. 26 and prescribed requirements or excluded documents under ss. 28 and 31 if the facts change.";
+    const notice = "© King's Printer for Ontario, 2000. This reproduction is not an official version.";
+    const sectionLabels = ["s. 19", "s. 3(1)", "s. 26", "s. 28", "s. 31"];
+    await expect(research.getByText(/Selected English provisions of Electronic Commerce Act/)).toBeVisible();
+    await page.getByLabel("Research question").fill(question);
+    await page.getByLabel("As-of date").fill("2026-11-28");
+    await page.getByRole("button", { name: "Find passage" }).click();
+    await expect(research.getByText("No source version is available for that date.")).toBeVisible();
+    await page.getByLabel("As-of date").fill("2026-11-27");
+    await page.getByLabel("Jurisdiction").selectOption("CA-FED");
+    await page.getByRole("button", { name: "Find passage" }).click();
+    await expect(research.getByText("The selected collection only covers Ontario. It contains no federal sources.")).toBeVisible();
+    await page.getByLabel("Jurisdiction").selectOption("CA-ON");
+    await page.getByRole("button", { name: "Find passage" }).click();
+    await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
+    await expect(research.getByText("All 5 displayed passages will be saved with this memo.")).toBeVisible();
+    await page.getByLabel("Finding").fill(finding);
+    const sent = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/research/memos"));
+    await page.getByRole("button", { name: "Save memo", exact: true }).click();
+    const memoInput = (await sent).postDataJSON();
+    await expect(page).toHaveURL(/memo=[0-9a-f-]+/);
+    await expect(research.getByText(finding, { exact: true })).toBeVisible();
+    const memoUrl = page.url();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(research.getByRole("heading", { name: question })).toBeVisible();
+    await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
+    for (const label of sectionLabels) {
+        await research.getByRole("link", { name: `Open exact passage for ${label}`, exact: true }).click();
+        await expect(page).toHaveURL(/version=on-eca-2000-2020-05-15-through-2026-11-27.*digest=[a-f0-9]{64}/);
+        await expect(research.getByText(`Ontario legislation · ${label} · 2020-05-15 to 2026-11-27`, { exact: true })).toBeVisible();
+        await expect(research.getByText(notice, { exact: true })).toBeVisible();
+        await expect(research.getByRole("link", { name: "Ontario e-Laws source" })).toHaveAttribute("href", "https://www.ontario.ca/laws/statute/00e17");
+        await page.goto(memoUrl, { waitUntil: "domcontentloaded" });
+    }
+    const memosUrl = `/api/projects/${fixture.matterId}/research/memos`;
+    const headers = { Origin: new URL(memoUrl).origin };
+    const replay = await page.request.post(memosUrl, { headers, data: memoInput });
+    expect(replay.ok()).toBe(true);
+    expect((await replay.json()).id).toBe(memoInput.id);
+    const invalid = await page.request.post(memosUrl, { headers, data: { ...memoInput, as_of: "2026-11-28" } });
+    expect(invalid.status()).toBe(409);
 });

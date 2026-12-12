@@ -22,13 +22,47 @@ app.use("/projects/:projectId/research", researchRouter);
 const matter = "88fffdbf-537c-438e-a299-48b2ade04b43";
 const path = `/projects/${matter}/research/sources`;
 const scope = { jurisdiction: "CA-ON", source_id: "synthetic-electronic-agreement" };
-const lookup = (as_of: string, jurisdiction = scope.jurisdiction) =>
-    request(app).get(path).set("Authorization", "Bearer fixture-user").query({ ...scope, jurisdiction, as_of });
+const lookup = (as_of: string, jurisdiction = scope.jurisdiction, source_id = scope.source_id) =>
+    request(app).get(path).set("Authorization", "Bearer fixture-user").query({ jurisdiction, source_id, as_of });
 
 beforeEach(() => {
     access.mockReset().mockResolvedValue({ ok: true });
     vi.stubEnv("NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID", matter);
+    vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", "");
     vi.stubEnv("NODE_ENV", "test");
+});
+
+describe("Ontario statute collection", () => {
+    it("bounds the supplied consolidation and exposes only the configured collection", async () => {
+        vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", matter);
+        const start = await lookup("2020-05-15", "CA-ON", "on-eca-2000").expect(200);
+        const end = await lookup("2026-11-27", "CA-ON", "on-eca-2000").expect(200);
+        expect(start.body).toEqual(end.body);
+        expect(end.body.passages.map((passage: { section_id: string }) => passage.section_id))
+            .toEqual(["19", "3-1", "26", "28", "31"]);
+        expect(end.body.passages[0]).toMatchObject({
+            source_type: "ontario_statute",
+            provenance: {
+                currency_date: "2026-11-27",
+                copyright_notice: "© King's Printer for Ontario, 2000.",
+                version_notice: "This reproduction is not an official version.",
+            },
+        });
+        for (const date of ["2020-05-14", "2026-11-28"]) {
+            expect((await lookup(date, "CA-ON", "on-eca-2000").expect(200)).body.status)
+                .toBe("unavailable_version");
+        }
+        expect((await lookup("2025-01-01").expect(200)).body.status).toBe("out_of_scope");
+    });
+
+    it("denies Ontario source lookup and exact citations in production", async () => {
+        vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", matter);
+        vi.stubEnv("NODE_ENV", "production");
+        await lookup("2026-11-27", "CA-ON", "on-eca-2000").expect(404);
+        await request(app).get(`${path}/on-eca-2000-2020-05-15-through-2026-11-27/19`)
+            .set("Authorization", "Bearer fixture-user").expect(404);
+        expect(access).not.toHaveBeenCalled();
+    });
 });
 
 afterEach(() => vi.unstubAllEnvs());

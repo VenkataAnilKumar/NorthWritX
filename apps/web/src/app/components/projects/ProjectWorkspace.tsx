@@ -773,7 +773,7 @@ export function ProjectSectionToolbar({
                           { id: "assistant", label: "Conversations" },
                           { id: "reviews", label: "Reviews" },
                           { id: "drafts", label: "Drafts" },
-                          ...(project?.research_fixture_enabled ? [{ id: "research", label: "Research" }] : []),
+                          ...(project?.research_fixture_enabled || project?.research_ontario_collection ? [{ id: "research", label: "Research" }] : []),
                       ]
             }
             active={activeSection}

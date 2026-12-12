@@ -5,9 +5,10 @@ import { checkProjectAccess } from "../../lib/access";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
+import { ontarioCollection, ontarioPassages } from "./research.ontario";
 
 const FIXTURE_SOURCE = "synthetic-electronic-agreement";
-const versions: ResearchPassage[] = [
+const fixturePassages: ResearchPassage[] = [
     {
         version_id: "synthetic-electronic-agreement-2024",
         effective_from: "2024-01-01",
@@ -25,8 +26,8 @@ const versions: ResearchPassage[] = [
     source_id: FIXTURE_SOURCE,
     section_id: "formation",
     title: "Synthetic electronic agreement fixture",
-    jurisdiction: "CA-ON",
-    source_type: "synthetic_statute",
+    jurisdiction: "CA-ON" as const,
+    source_type: "synthetic_statute" as const,
     content_sha256: createHash("sha256").update(version.text).digest("hex"),
 }));
 
@@ -34,12 +35,22 @@ type Actor = { projectId: string; userId: string; userEmail?: string };
 
 export function isResearchFixtureEnabled(projectId: string) {
     return process.env.NODE_ENV !== "production" &&
-        isUuid(projectId) && projectId === process.env.NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID;
+        isUuid(projectId) && projectId === process.env.NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID &&
+        !getOntarioResearchCollection(projectId);
 }
 
-async function canReadFixture(db: Db, actor: Actor) {
-    if (!isResearchFixtureEnabled(actor.projectId)) return false;
-    return (await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db)).ok;
+export function getOntarioResearchCollection(projectId: string) {
+    if (process.env.NODE_ENV !== "production" && isUuid(projectId) &&
+        projectId === process.env.NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID) return ontarioCollection;
+    return undefined;
+}
+
+async function readCollection(db: Db, actor: Actor) {
+    const collection = getOntarioResearchCollection(actor.projectId) ? ontarioPassages
+        : isResearchFixtureEnabled(actor.projectId) ? fixturePassages : undefined;
+    if (!collection) return undefined;
+    const access = await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db);
+    return access.ok ? collection : undefined;
 }
 
 function validDate(value: unknown): value is string {
@@ -53,15 +64,17 @@ export async function listResearchPassages(
     actor: Actor,
     scope: { jurisdiction: unknown; sourceId: unknown; asOf: unknown },
 ): Promise<ServiceResult<ResearchSourceResult>> {
-    if (!(await canReadFixture(db, actor))) return failure("not_found", "Research collection not found.");
+    const collection = await readCollection(db, actor);
+    if (!collection) return failure("not_found", "Research collection not found.");
     const { jurisdiction, sourceId, asOf } = scope;
     if (typeof jurisdiction !== "string" || typeof sourceId !== "string" || !validDate(asOf))
         return failure("validation", "Provide a jurisdiction, source identifier and as-of date in YYYY-MM-DD format.");
-    if (jurisdiction !== "CA-ON" || sourceId !== FIXTURE_SOURCE)
+    if (jurisdiction !== "CA-ON" || !collection.some(passage => passage.source_id === sourceId))
         return ok({ status: "out_of_scope", passages: [] });
-    const passage = versions.find(version => version.effective_from <= asOf && asOf < version.effective_until);
-    return passage
-        ? ok({ status: "available", passages: [passage] })
+    const passages = collection.filter(passage => passage.source_id === sourceId &&
+        passage.effective_from <= asOf && asOf < passage.effective_until);
+    return passages.length
+        ? ok({ status: "available", passages })
         : ok({ status: "unavailable_version", passages: [] });
 }
 
@@ -71,8 +84,9 @@ export async function readResearchPassage(
     versionId: string,
     sectionId: string,
 ): Promise<ServiceResult<ResearchPassage>> {
-    if (!(await canReadFixture(db, actor))) return failure("not_found", "Research collection not found.");
-    const passage = versions.find(version => version.version_id === versionId && version.section_id === sectionId);
+    const collection = await readCollection(db, actor);
+    if (!collection) return failure("not_found", "Research collection not found.");
+    const passage = collection.find(version => version.version_id === versionId && version.section_id === sectionId);
     return passage ? ok(passage) : failure("not_found", "Research passage not found.");
 }
 
@@ -87,16 +101,21 @@ const memoInput = z.object({
 }).strict();
 
 export async function saveResearchMemo(db: Db, actor: Actor, body: unknown): Promise<ServiceResult<ResearchMemo>> {
-    if (!(await canReadFixture(db, actor))) return failure("not_found", "Research collection not found.");
+    const collection = await readCollection(db, actor);
+    if (!collection) return failure("not_found", "Research collection not found.");
     const input = memoInput.safeParse(body);
     if (!input.success) return failure("validation", "Provide a question, finding, as-of date, and selected passage.");
     const { id, question, finding, as_of, version_id, section_id } = input.data;
-    const passage = versions.find(version => version.version_id === version_id && version.section_id === section_id &&
-        version.effective_from <= as_of && as_of < version.effective_until);
+    const selectedVersion = collection.filter(passage => passage.version_id === version_id &&
+        passage.effective_from <= as_of && as_of < passage.effective_until);
+    const passage = selectedVersion.find(entry => entry.section_id === section_id);
     if (!passage) return failure("conflict", "The selected passage is unavailable on that date.");
+    const supportingPassages = selectedVersion.filter(entry => entry.section_id !== section_id);
+    // Keep the original primary passage shape for prior memos and idempotent replays.
+    const snapshot = supportingPassages.length ? { ...passage, supporting_passages: supportingPassages } : passage;
     const { data, error } = await db.rpc("save_research_memo", {
         p_project_id: actor.projectId, p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null,
-        p_memo: { id, question, finding, as_of, passage },
+        p_memo: { id, question, finding, as_of, passage: snapshot },
     }).single();
     if (error?.code === "P0002") return failure("not_found", "Matter or memo not found.");
     if (error?.code === "42501") return failure("forbidden", "Saving a memo requires Matter editor access.");
@@ -114,7 +133,7 @@ const memoPageSize = 50;
 export async function listResearchMemos(
     db: Db, actor: Actor, before: unknown,
 ): Promise<ServiceResult<ResearchMemoPage>> {
-    if (!(await canReadFixture(db, actor))) return failure("not_found", "Research collection not found.");
+    if (!(await readCollection(db, actor))) return failure("not_found", "Research collection not found.");
     let query = db.from("research_memos").select("id,question,as_of,created_at").eq("project_id", actor.projectId);
     if (before !== undefined) {
         if (typeof before !== "string" || !isUuid(before)) return failure("validation", "Invalid memo page cursor.");
@@ -134,7 +153,7 @@ export async function listResearchMemos(
 }
 
 export async function readResearchMemo(db: Db, actor: Actor, id: string): Promise<ServiceResult<ResearchMemo>> {
-    if (!isUuid(id) || !(await canReadFixture(db, actor))) return failure("not_found", "Research memo not found.");
+    if (!isUuid(id) || !(await readCollection(db, actor))) return failure("not_found", "Research memo not found.");
     const { data, error } = await db.from("research_memos").select(memoFields)
         .eq("project_id", actor.projectId).eq("id", id).maybeSingle();
     if (error) return internalFailure(error);
