@@ -1,12 +1,12 @@
 # Phase 5B Ontario research memo review
 
-**Review status.** The English Word download was reviewed on December 12, 2026. Its consolidation start and the provisions for the draft memo are recorded below. Current e-Laws coverage, reuse terms and a named legal reviewer remain pending.
+**Review status.** The English Word download and the December 12, 2026 e-Laws page capture were reviewed. The capture establishes coverage through November 27, 2026. Reuse terms and a named legal reviewer remain pending.
 
 ## Research question
 
 Two private Ontario businesses negotiate a routine services agreement. The supplier emails an offer inviting acceptance by reply to a named address. The buyer replies with unqualified acceptance. Assume the parties agreed to use email and the agreement contains no provision requiring another method of acceptance. Can the offer and acceptance be expressed electronically, and what limits should the memo state?
 
-For the evaluation, set Bearings to Ontario legislation, English, and the agreed as-of date. Use the selected version of the Electronic Commerce Act, 2000, S.O. 2000, c. 17. The user journey ends with a saved memo and exact-version citations the reviewer can reopen.
+For the evaluation, set Bearings to Ontario legislation, English, and November 27, 2026, the currency date shown in the capture. Use the selected version of the Electronic Commerce Act, 2000, S.O. 2000, c. 17. The user journey ends with a saved memo and exact-version citations the reviewer can reopen.
 
 ## Historical source preflight
 
@@ -30,7 +30,7 @@ Check s. 26 for other laws governing the use of electronic documents, and ss. 28
 | Field | Current record |
 | --- | --- |
 | Publisher and source | Government of Ontario, e-Laws, Electronic Commerce Act, 2000. [Canonical statute](https://www.ontario.ca/laws/statute/00e17) |
-| Version | English `00e17_e.doc`, supplied by the user and reviewed December 12, 2026. The heading gives a consolidation start of May 15, 2020 and refers to the e-Laws currency date for its end. The file contains no fixed end date in the heading. It lists the last amendment as 2019, c. 7, Sched. 49, s. 10. File SHA-256 `175a1605201b829810aa5cee1084725586a356c8d66215df4319848f8a2e34e4`. Confirm the currency date against e-Laws before marking the evaluation date covered. |
+| Version | The user-supplied English e-Laws PDF capture dated December 12, 2026 marks the version current and shows a consolidation period of May 15, 2020 through the November 27, 2026 e-Laws currency date. The last amendment is 2019, c. 7, Sched. 49, s. 10. PDF SHA-256 `46b43d416cf103c8cbfaa2b17c3c03d35268a73e4bd6b4abda7617c5fbba7f0d`. The English `00e17_e.doc` agrees on the start date and last amendment. Word SHA-256 `175a1605201b829810aa5cee1084725586a356c8d66215df4319848f8a2e34e4`. |
 | Acquisition and reuse | Manual user upload recorded for review. Admission remains pending until the applicable terms for local storage, in-product display, quotation and memo export are verified. Preserve any applicable attribution and accuracy requirements. [Ontario copyright information](https://www.ontario.ca/page/copyright-information) |
 | Current access | Canonical, print-query and French e-Laws pages returned HTTP 403 in the development environment. Ontario's copyright page returned HTTP 403. The official catalogue and Assembly pages were reachable. The Assembly policy limits its general permission for Assembly-owned excerpts to non-commercial use with attribution. [Statutes catalogue](https://data.ontario.ca/dataset/current-consolidated-law-statutes) · [Assembly copyright policy](https://www.ola.org/en/office-assembly/copyright-privacy) |
 
