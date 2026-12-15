@@ -9,6 +9,8 @@ import type {
     ResearchPassage,
     ResearchSourceResult,
     WorkProduct,
+    WorkProductClaimInput,
+    WorkProductClaimReview,
     WorkProductDraftInput,
     WorkProductReadResponse,
     WorkProductSaveResponse,
@@ -4759,6 +4761,19 @@ export function readDraftSourceReview(projectId: string, id: string, versionId: 
 export function recordDraftSourceReplacement(projectId: string, id: string, versionId: string,
     input: WorkProductSourceReplacementInput, signal: AbortSignal): Promise<WorkProductSourceReview> {
     return apiRequest("work_products.save", draftSourceReviewPath(projectId, id, versionId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+function draftClaimReviewPath(projectId: string, id: string, versionId: string) {
+    return `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/claim-review`;
+}
+export function readDraftClaimReview(projectId: string, id: string, versionId: string, before: string | null, signal: AbortSignal): Promise<WorkProductClaimReview> {
+    const path = draftClaimReviewPath(projectId, id, versionId);
+    return apiRequest("work_products.read", before ? `${path}?${new URLSearchParams({ before })}` : path, { signal });
+}
+export function recordDraftClaimAssessment(projectId: string, id: string, versionId: string,
+    input: WorkProductClaimInput, signal: AbortSignal): Promise<WorkProductClaimReview> {
+    return apiRequest("work_products.save", draftClaimReviewPath(projectId, id, versionId), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
 }

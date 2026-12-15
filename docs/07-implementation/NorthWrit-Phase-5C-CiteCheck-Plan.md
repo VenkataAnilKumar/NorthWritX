@@ -63,7 +63,11 @@ A Matter editor can open **Review source replacements** on a saved draft revisio
 
 Draft revisions already store immutable source identities and an explicit predecessor. The replacement record pairs references from those two revisions without copying evidence text. Reads and writes resolve both source lists through the existing authorized version and digest resolver. The transaction restricts new writes to owners or editors on the current revision. A matching retry returns the existing decision. A competing replacement requires a new revision. If an exact source becomes unavailable, the review withholds the source lists and links.
 
-The contract source record captures the confirmed dependency change for a later claim assessment. Contract claim scoring and invalidation of an assessment based on that dependency still require the contract CiteCheck step.
+### Contract claim CiteCheck
+
+From a saved Matter draft, open **Review contract claims**. A reviewer records a claim from the exact draft text, a rationale and, for Verified or Contradicted, one exact excerpt from a pinned source. The saved context preserves the sentence around the claim. The API checks the excerpt against authorized indexed text while matching the file digest and text generation. An absent or unready index cannot establish support.
+
+The historical assessment stays attached to its own revision. An explicit replacement on a successor marks the earlier assessment's evidence superseded. Assessor decisions do not carry forward to a new revision. If the evidence no longer resolves, the assessment history withholds the claim, rationale, source reference and excerpt while exposing the historical label as unavailable evidence. Contract assessment uses one cited passage per entry for this increment. Legal calibration remains open.
 
 The December 15, 2026 isolated run passed 21 checks from clean `7773128`, upgrading the database from `a049919`. Chromium recorded the 47-day amendment as a replacement for the original 30-day source, reopened the record on its historical revision, and confirmed that a viewer could read it and could not record changes. API checks covered idempotent replay, a conflicting attempted rewrite, separate successor history, and an unavailable prior version after a digest change.
 

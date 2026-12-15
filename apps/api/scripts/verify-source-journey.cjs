@@ -484,13 +484,24 @@ alter role supabase_auth_admin set search_path=auth;`);
         const base=`/projects/${matterA.id}/work-products`;
         const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
         await check('saved draft provenance, idempotency, conflicts and restoration',async()=>{
-            initial={request_id:crypto.randomUUID(),expected_version_id:null,title:'Synthetic work product',body:'Original draft <text> & analysis',scope:'Synthetic contract scope',assumptions:'No legal advice; synthetic data',sources:[{document_id:source.id,version_id:version1,content_sha256:hash(bytes1),locator:'Opening paragraph'}]};
+            initial={request_id:crypto.randomUUID(),expected_version_id:null,title:'Synthetic work product',body:'Original draft <text> & analysis. The notice period is 30 days.',scope:'Synthetic contract scope',assumptions:'No legal advice; synthetic data',sources:[{document_id:source.id,version_id:version1,content_sha256:hash(bytes1),locator:'Opening paragraph'}]};
             draft=await call(a,base,initial);firstVersion=draft.version.id;
             assert.equal(draft.version.revision,1);assert.equal(draft.version.created_by,a.id);assert.equal(draft.version.sources[0].filename,'Synthetic-Agreement.docx');
             const duplicate=await call(a,base,initial);assert.equal(duplicate.work_product.id,draft.work_product.id);assert.equal(duplicate.idempotent,true);
+            const claimPath=`${base}/${draft.work_product.id}/versions/${firstVersion}/claim-review`;
+            const claimRequest={id:crypto.randomUUID(),claim:'The notice period is 30 days',state:'verified',rationale:'The original synthetic agreement states the term.',evidence:{source_index:0,excerpt:'the notice period is 30 days.'}};
+            await call(a,claimPath,{...claimRequest,evidence:{source_index:0,excerpt:'the notice period is 90 days.'}},'POST',[409]);
+            const verified=await call(a,claimPath,claimRequest);
+            assert.equal(verified.items[0].evidence_status,'current');
+            assert.equal(verified.items[0].claim_context,'The notice period is 30 days.');
+            assert.deepEqual(await call(a,claimPath,claimRequest),verified);
+            await call(b,claimPath,undefined,'GET',[404]);
             const response=await fetch((await call(a,`/single-documents/${source.id}/url?version_id=${version2}`)).url);const currentBytes=Buffer.from(await response.arrayBuffer());
             const update={...initial,request_id:crypto.randomUUID(),expected_version_id:firstVersion,body:'Updated draft',sources:[{document_id:source.id,version_id:version2,content_sha256:hash(currentBytes),locator:'Current opening'}]};
             const revised=await call(a,`${base}/${draft.work_product.id}/versions`,update);secondDraftVersion=revised.version.id;assert.equal(revised.version.revision,2);assert.equal(revised.version.based_on_version_id,firstVersion);
+            assert.equal((await call(a,claimPath)).items[0].evidence_status,'historical');
+            const successorClaimPath=`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/claim-review`;
+            assert.deepEqual((await call(a,successorClaimPath)).items,[]);
             await call(a,`${base}/${draft.work_product.id}/versions`,{...update,request_id:crypto.randomUUID()},'POST',[409]);
             const retry=await call(a,base,initial);assert.equal(retry.version.id,firstVersion);assert.equal(retry.work_product.current_version_id,secondDraftVersion);
             const history=await call(a,`${base}/${draft.work_product.id}/versions`);assert.equal(history.versions.length,2);assert.deepEqual(history.versions.map(v=>v.revision),[2,1]);
@@ -505,6 +516,10 @@ alter role supabase_auth_admin set search_path=auth;`);
             await call(a,reviewPath,{...link,replacement_index:1},'POST',[409]);
             const confirmed=await call(a,reviewPath,link);
             assert.equal(confirmed.replacements[0].rationale,link.rationale);
+            const superseded=(await call(a,claimPath)).items[0];
+            assert.equal(superseded.evidence_status,'superseded');
+            assert.equal(superseded.state,'verified');
+            assert.equal(superseded.id,claimRequest.id);
             assert.deepEqual(await call(a,reviewPath,link),confirmed);
             await call(a,reviewPath,{...link,rationale:'Do not overwrite the original decision.'},'POST',[409]);
             const restored=await call(a,`${base}/${draft.work_product.id}/versions`,{...initial,request_id:crypto.randomUUID(),expected_version_id:secondDraftVersion});currentDraftVersion=restored.version.id;assert.equal(restored.version.revision,3);assert.equal(restored.version.body,initial.body);assert.equal(restored.version.based_on_version_id,secondDraftVersion);
@@ -535,6 +550,9 @@ alter role supabase_auth_admin set search_path=auth;`);
         await check('changed evidence blocks historical export without rewriting saved history',async()=>{
             await upload(a,'Synthetic-Agreement.docx',await docx('Replacement bytes for old source version'),{document_id:source.id,version_id:version1,expected_content_sha256:hash(bytes1),generate_pdf:false},'document_version_replace');
             const old=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);assert.equal(old.evidence_status,'changed_or_unavailable');assert.equal(old.version.body,initial.body);
+            const stale=(await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}/claim-review`)).items[0];
+            assert.equal(stale.evidence_status,'unavailable');
+            for (const field of ['claim','claim_context','rationale','excerpt','source_index']) assert(!Object.hasOwn(stale,field));
             await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/source-review`,undefined,'GET',[409]);
             await exported(a,matterA.id,draft.work_product.id,firstVersion,409);
             await exported(a,matterA.id,draft.work_product.id,secondDraftVersion);
@@ -747,6 +765,10 @@ alter role supabase_auth_admin set search_path=auth;`);
         await call(a,'/user/onboarding',{}); await call(b,'/user/onboarding',{});
         const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx('connectedjourneyneedle original Ontario contract. The notice period is 30 days.'));
         const amendment=await upload(a,'Connected-Amendment.docx',await docx('Executed amendment: replace the original notice clause with 47 days.'),{scope:'project',project_id:connected.id});
+        await until('connected amendment evidence indexed', async()=>{
+            const indexed=await rest('/rpc/find_document_text',{p_user_id:a.id,p_user_email:a.email,p_workspace:'personal',p_scope:'document',p_query:'47 days',p_document_id:amendment.file.result.id});
+            return indexed.matches.length>0;
+        },90000);
         await check('connected Chromium owner/viewer source draft history DOCX and revocation journey',async()=>{
             const { runConnectedMatter }=require(path.join(repo,'tests/browser/run-isolated-matter.cjs'));
             evidence.runtime.browser_host = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{

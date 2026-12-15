@@ -16,6 +16,7 @@ import { useMatterDrafts } from "./useMatterDrafts";
 import { useProjectDocumentState } from "./useProjectDocumentState";
 import { DraftRevisionComparison } from "./DraftRevisionComparison";
 import { DraftSourceReview } from "./DraftSourceReview";
+import { DraftClaimReview } from "./DraftClaimReview";
 import { notifyError } from "@/app/lib/userFacingError";
 
 const dateLabel = (value: string) => new Date(value).toLocaleString();
@@ -162,6 +163,8 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 </fieldset>
                                 {selected && <p className="text-xs text-muted-foreground">Export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. Unsaved edits are excluded. Exports remain drafts and require professional review.</p>}
                             </form></GlassCardUI>
+                            {!state.readFailed && selected && <DraftClaimReview key={selected.version.id}
+                                projectId={project.id} version={selected.version} />}
                             {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={selected.version.id}
                                 projectId={project.id} productId={selected.work_product.id} versionId={selected.version.id} />}
                             {selected && <GlassCardUI><section aria-label="Revision history" className="min-w-0 space-y-3 p-5">

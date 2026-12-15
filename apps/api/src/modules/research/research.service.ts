@@ -7,6 +7,7 @@ import type {
 import { checkProjectAccess } from "../../lib/access";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import type { Db } from "../../lib/supabase";
+import { claimContext } from "../../lib/claimContext";
 import { isUuid } from "../../lib/uuid";
 import { ontarioCollection, ontarioPassages } from "./research.ontario";
 
@@ -204,23 +205,6 @@ function evidenceAvailable(memo: ResearchMemo, references: ResearchEvidenceRef[]
     const pinned = [memo.passage, ...(memo.passage.supporting_passages ?? [])];
     return references.every(ref => pinned.some(passage => matchesEvidence(passage, ref)) &&
         ontarioPassages.some(passage => matchesEvidence(passage, ref)));
-}
-
-const sentenceSegmenter = new Intl.Segmenter("en-CA", { granularity: "sentence" });
-
-function claimContext(finding: string, claim: string): string | null {
-    if (!claim) return null;
-    const sentences = sentenceSegmenter.segment(finding);
-    let context: string | null = null;
-    for (let at = finding.indexOf(claim); at >= 0; at = finding.indexOf(claim, at + 1)) {
-        const first = sentences.containing(at);
-        const last = sentences.containing(at + claim.length - 1);
-        if (!first || !last) return null;
-        const match = finding.slice(first.index, last.index + last.segment.length).trim();
-        if (context !== null && context !== match) return null;
-        context = match;
-    }
-    return context;
 }
 
 async function readOntarioMemo(db: Db, actor: Actor, memoId: string): Promise<ServiceResult<ResearchMemo>> {

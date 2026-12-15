@@ -806,6 +806,26 @@ export type WorkProductSourceReview = {
   can_record: boolean;
 };
 
+export type WorkProductClaimInput = {
+  id: string;
+  claim: string;
+  rationale: string;
+  state: ResearchAssessmentState;
+  evidence: { source_index: number; excerpt: string } | null;
+};
+export type WorkProductClaimAssessment = Pick<WorkProductClaimInput, "id" | "state"> & {
+  reviewer_id: string | null;
+  created_at: string;
+} & ({ evidence_status: "unavailable" } | {
+  evidence_status: "current" | "historical" | "superseded";
+  claim: string;
+  claim_context: string;
+  rationale: string;
+  source_index: number | null;
+  excerpt: string | null;
+});
+export type WorkProductClaimReview = { items: WorkProductClaimAssessment[]; next_cursor: string | null; can_record: boolean };
+
 export type WorkProductRecoveryFields = Pick<WorkProductDraftInput, "title" | "body" | "scope" | "assumptions" | "sources">;
 export type WorkProductRecoveryInput = {
  expected_user_id: string; sequence: number; work_product_id: string | null;
