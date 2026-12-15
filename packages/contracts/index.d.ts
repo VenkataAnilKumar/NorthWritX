@@ -818,11 +818,18 @@ export type WorkProductClaimInput = {
   rationale: string;
   state: ResearchAssessmentState;
   evidence: { source_index: number; excerpt: string } | null;
+  missing_source?: string;
 };
 export type WorkProductClaimAssessment = Pick<WorkProductClaimInput, "id" | "state"> & {
   reviewer_id: string | null;
   created_at: string;
-} & ({ evidence_status: "unavailable" } | {
+} & ({ evidence_status: "unavailable"; missing_source?: never } | {
+  evidence_status: "unavailable";
+  missing_source: string;
+  claim: string;
+  claim_context: string;
+  rationale: string;
+} | {
   evidence_status: "current" | "historical" | "superseded";
   claim: string;
   claim_context: string;

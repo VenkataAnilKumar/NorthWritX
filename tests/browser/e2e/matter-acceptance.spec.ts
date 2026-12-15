@@ -72,7 +72,8 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await owner.getByRole("button", { name: "Drafts", exact: true }).click();
         await owner.getByRole("button", { name: "New draft", exact: true }).click();
         await owner.getByLabel("Draft title", { exact: true }).fill("Connected advice");
-        await owner.getByLabel("Draft text", { exact: true }).fill("Original connected advice based on the synthetic contract.");
+        const insuranceClaim = "The contract requires at least $2 million in insurance coverage.";
+        await owner.getByLabel("Draft text", { exact: true }).fill(`Original connected advice based on the synthetic contract. ${insuranceClaim}`);
         await owner.getByLabel("Scope", { exact: true }).fill("Ontario synthetic contract");
         await owner.getByLabel("Assumptions", { exact: true }).fill("Synthetic facts only");
         await owner.getByRole("button", { name: "Refresh source list", exact: true }).click();
@@ -86,6 +87,17 @@ test("connected matter source draft export and two-user revocation", async ({ br
         console.log("STEP first draft saved");
         await expect(owner.getByRole("heading", { name: "Revision 1 · Current when loaded", exact: true })).toBeVisible();
         expect(saved.version.sources[0]).toMatchObject({ document_id: source!.id, version_id: source!.current_version_id, content_sha256: source!.content_sha256 });
+        const citeCheck = owner.getByRole("region", { name: "Contract CiteCheck" });
+        await citeCheck.getByRole("button", { name: "Review contract claims" }).click();
+        await citeCheck.getByLabel("Claim from the saved draft").fill(insuranceClaim);
+        await citeCheck.getByLabel("Pinned source").selectOption("missing");
+        await citeCheck.getByLabel("Assessment rationale").fill("The agreement references the schedule, which is absent.");
+        const recordMissing = citeCheck.getByRole("button", { name: "Save contract assessment" });
+        await expect(recordMissing).toBeDisabled();
+        await citeCheck.getByLabel("Missing source name").fill("Insurance Schedule");
+        await recordMissing.click();
+        await expect(citeCheck.getByText("Evidence unavailable · Insurance Schedule", { exact: true })).toBeVisible();
+        await expect(citeCheck.getByRole("option", { name: /Connected-Source.docx/ })).toBeEnabled();
         const amendmentClaim = "The amendment requires 47 days’ notice.";
         await owner.getByLabel("Draft text", { exact: true }).fill(`Revised connected advice. ${amendmentClaim}`);
         await owner.getByRole("button", { name: "Remove source 1", exact: true }).click();
@@ -93,7 +105,6 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await owner.getByLabel("Source 1 locator", { exact: true }).fill("Revised source location");
         await owner.getByRole("button", { name: "Save revision", exact: true }).click();
         await expect(owner.getByRole("heading", { name: "Revision 2 · Current when loaded", exact: true })).toBeVisible();
-        const citeCheck = owner.getByRole("region", { name: "Contract CiteCheck" });
         await citeCheck.getByRole("button", { name: "Review contract claims" }).click();
         await citeCheck.getByLabel("Claim from the saved draft").fill(amendmentClaim);
         await citeCheck.getByLabel("Pinned source").selectOption("0");

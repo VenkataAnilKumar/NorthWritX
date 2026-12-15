@@ -14,6 +14,7 @@ const input = z.object({
     rationale: text(4000),
     state: z.enum(["verified", "unverified", "contradicted"]),
     evidence: z.object({ source_index: z.number().int().min(0).max(49), excerpt: text(4000) }).strict().nullable(),
+    missing_source: text(200).optional(),
 }).strict();
 
 export async function reviewWorkProductClaims(
@@ -26,6 +27,8 @@ export async function reviewWorkProductClaims(
         const parsed = input.safeParse(request.payload);
         if (!parsed.success || (!parsed.data.evidence && parsed.data.state !== "unverified"))
             return failure("validation", "Provide a claim, decision and rationale. Verified and Contradicted assessments require a passage.");
+        if (parsed.data.missing_source && parsed.data.evidence)
+            return failure("validation", "Record the missing source without a passage.");
         const read = await readWorkProductVersion(db, actor, productId, versionId);
         if (!read.ok) return read;
         const { evidence, ...fields } = parsed.data;

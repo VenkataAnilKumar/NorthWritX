@@ -424,7 +424,8 @@ alter role supabase_auth_admin set search_path=auth;`);
         return;
     }
     await check('DOCX staged upload and actual worker processing',async()=>{
-        bytes1=await docx('northwritneedle original agreement: the notice period is 30 days.');
+        bytes1=await docx(['northwritneedle original agreement: the notice period is 30 days.',
+            'The minimum insurance coverage is set out in the Insurance Schedule.']);
         const uploaded=await upload(a,'Synthetic-Agreement.docx',bytes1,{scope:'project',project_id:matterA.id});
         source=uploaded.file.result;assert(source&&source.id,'Document result missing');
         const versions=await call(a,`/single-documents/${source.id}/versions`);version1=versions.current_version_id;assert(version1);
@@ -537,6 +538,29 @@ alter role supabase_auth_admin set search_path=auth;`);
                 await call(b, successorClaimPath, { ...unverified, id: crypto.randomUUID() }, 'POST', [403]);
                 await call(a, `${accessPath}/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
                 await call(b, successorClaimPath, undefined, 'GET', [404]);
+            });
+            await check('named missing insurance schedule stays unavailable while contract evidence remains readable', async () => {
+                const missing = {
+                    id: crypto.randomUUID(), claim: 'The agreement requires at least $2 million in insurance coverage.',
+                    state: 'unverified', rationale: 'The contract references the schedule, but it is absent from this review.',
+                    evidence: null, missing_source: 'Insurance Schedule',
+                };
+                await call(a, successorClaimPath, { ...missing, state: 'verified' }, 'POST', [400]);
+                await call(a, successorClaimPath, { ...missing, evidence: claimRequest.evidence }, 'POST', [400]);
+                const result = await call(a, successorClaimPath, missing);
+                const row = result.items.find(entry => entry.id === missing.id);
+                assert.equal(row.evidence_status, 'unavailable');
+                assert.equal(row.missing_source, missing.missing_source);
+                assert.equal(row.claim, missing.claim);
+                assert(!Object.hasOwn(row, 'excerpt'));
+                assert(result.items.some(entry => entry.state === 'contradicted' && entry.excerpt.includes('47 days')));
+                assert.deepEqual(await call(a, successorClaimPath, missing), result);
+                await call(a, successorClaimPath, { ...missing, missing_source: 'Another schedule' }, 'POST', [409]);
+                assert.deepEqual(await call(a, successorClaimPath), result);
+                const original = await call(a, `/single-documents/${source.id}/url?version_id=${version1}`);
+                const download = await fetch(original.url);
+                assert.equal(download.status, 200);
+                assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes1);
             });
             await call(a,`${base}/${draft.work_product.id}/versions`,{...update,request_id:crypto.randomUUID()},'POST',[409]);
             const retry=await call(a,base,initial);assert.equal(retry.version.id,firstVersion);assert.equal(retry.work_product.current_version_id,secondDraftVersion);
@@ -840,7 +864,10 @@ alter role supabase_auth_admin set search_path=auth;`);
         const connected=await call(a,'/projects',{name:'Connected acceptance matter',memory_enabled:false});
         await call(a,`/projects/${connected.id}/access`,{email:b.email,role:'viewer'});
         await call(a,'/user/onboarding',{}); await call(b,'/user/onboarding',{});
-        const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx('connectedjourneyneedle original Ontario contract. The notice period is 30 days.'));
+        const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx([
+            'connectedjourneyneedle original Ontario contract. The notice period is 30 days.',
+            'The minimum insurance coverage is set out in the Insurance Schedule.',
+        ]));
         const amendment=await upload(a,'Connected-Amendment.docx',await docx('Executed amendment: replace the original notice clause with 47 days.'),{scope:'project',project_id:connected.id});
         await until('connected amendment evidence indexed', async()=>{
             const indexed=await rest('/rpc/find_document_text',{p_user_id:a.id,p_user_email:a.email,p_workspace:'personal',p_scope:'document',p_query:'47 days',p_document_id:amendment.file.result.id});
