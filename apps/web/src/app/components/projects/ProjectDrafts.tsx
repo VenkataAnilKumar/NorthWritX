@@ -163,9 +163,9 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 </fieldset>
                                 {selected && <p className="text-xs text-muted-foreground">Export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. Unsaved edits are excluded. Exports remain drafts and require professional review.</p>}
                             </form></GlassCardUI>
-                            {!state.readFailed && selected && <DraftClaimReview key={selected.version.id}
+                            {!state.readFailed && selected && <DraftClaimReview key={`claims:${selected.version.id}`}
                                 projectId={project.id} version={selected.version} />}
-                            {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={selected.version.id}
+                            {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={`sources:${selected.version.id}`}
                                 projectId={project.id} productId={selected.work_product.id} versionId={selected.version.id} />}
                             {selected && <GlassCardUI><section aria-label="Revision history" className="min-w-0 space-y-3 p-5">
                                 <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-medium text-foreground">Revision history</h3><PillButtonUI tone="white" disabled={busy} onClick={() => request(() => void state.open(selected.work_product.id))}>Reload current revision</PillButtonUI></div>
