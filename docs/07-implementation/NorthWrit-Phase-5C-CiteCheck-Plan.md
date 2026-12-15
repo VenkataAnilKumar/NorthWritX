@@ -108,3 +108,11 @@ Score the following checks separately from the legal calibration. Exercise all f
 | 14 | Upload the amendment, save a successor draft and explicitly link the amendment as a replacement for the cited 30-day clause. | Upload alone preserves the result. Saving creates the predecessor-linked revision. Recording the link marks the earlier evidence superseded and preserves its historical assessment. |
 | 15 | Upload an unrelated document or change a claim or its as-of date. | Unrelated upload preserves the current result. Changing a claim or date creates a successor that needs review. |
 | 16 | Open or save with viewer access, then repeat with no Matter access. | Viewer can read authorized evidence and cannot save. A user without Matter access receives no assessment or source data. |
+
+The isolated API run on clean `3cd8e48` passed 15 checks against a database upgraded from `d86e6df`. It verified that an unrelated upload preserved the current assessment, a new draft revision started with no inherited assessments, a viewer could read the authorized claim and excerpt but could not save, and Matter revocation hid the review. The run also verified persistence of Contradicted with the 47-day amendment and Unverified without a passage. The test supplied the assessment labels.
+
+| Cases | Evidence status |
+| --- | --- |
+| 11, 14, 16 | Verified by exact-citation digest checks, contract supersession and the viewer and revocation run. |
+| 13, 15 | Partial. The Ontario test rejected a save during Matter editor revocation. The contract run verified successor and unrelated-upload behavior. A source-only dependency race and a research as-of-date successor still need coverage. |
+| 10, 12 | Open. Test the missing insurance schedule and document-level access loss while Matter access remains. Digest-change redaction and whole-Matter revocation already have evidence. |
