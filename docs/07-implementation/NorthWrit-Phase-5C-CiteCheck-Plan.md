@@ -111,8 +111,11 @@ Score the following checks separately from the legal calibration. Exercise all f
 
 The isolated API run on clean `3cd8e48` passed 15 checks against a database upgraded from `d86e6df`. It verified that an unrelated upload preserved the current assessment, a new draft revision started with no inherited assessments, a viewer could read the authorized claim and excerpt but could not save, and Matter revocation hid the review. The run also verified persistence of Contradicted with the 47-day amendment and Unverified without a passage. The test supplied the assessment labels.
 
+The isolated API run on clean `0d2f536` passed 16 checks. The owner removed one cited document while the viewer retained Matter access. The draft and claim review withheld the removed source's metadata and excerpt, preserved the historical assessment label, and kept the other source visible with its original position. Direct file access to the removed source was denied.
+
 | Cases | Evidence status |
 | --- | --- |
 | 11, 14, 16 | Verified by exact-citation digest checks, contract supersession and the viewer and revocation run. |
+| 12 | Verified for removal of a cited document while Matter access remains. The fixture removes the document for all Matter users. |
 | 13, 15 | Partial. The Ontario test rejected a save during Matter editor revocation. The contract run verified successor and unrelated-upload behavior. A source-only dependency race and a research as-of-date successor still need coverage. |
-| 10, 12 | Open. Test the missing insurance schedule and document-level access loss while Matter access remains. Digest-change redaction and whole-Matter revocation already have evidence. |
+| 10 | Open. Test an identified but missing insurance schedule while the agreement stays accessible. |
