@@ -1,6 +1,6 @@
 # Phase 5C — CiteCheck and evidence continuity
 
-**Status.** CiteCheck supports reviewer-led assessment of claims from saved Ontario memos. Matter Drafts also supports recording explicit replacement links between contract sources on adjacent saved revisions. Claim-level assessment of contract evidence and legal calibration remain open. [Phase 5B acceptance](NorthWrit-Phase-5B-Ontario-Memo-Review.md#acceptance-record) · [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md#evidence-and-citecheck-contract)
+**Status.** Reviewer-led CiteCheck is implemented for saved Ontario memos and saved contract drafts. Matter Drafts records explicit replacement links between contract sources on adjacent revisions and flags historical assessments that depend on a superseded source. Legal calibration remains open. [Phase 5B acceptance](NorthWrit-Phase-5B-Ontario-Memo-Review.md#acceptance-record) · [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md#evidence-and-citecheck-contract)
 
 ## Requirements
 
@@ -68,6 +68,8 @@ Draft revisions already store immutable source identities and an explicit predec
 From a saved Matter draft, open **Review contract claims**. A reviewer records a claim from the exact draft text, a rationale and, for Verified or Contradicted, one exact excerpt from a pinned source. The saved context preserves the sentence around the claim. The API checks the excerpt against authorized indexed text while matching the file digest and text generation. An absent or unready index cannot establish support.
 
 The historical assessment stays attached to its own revision. An explicit replacement on a successor marks the earlier assessment's evidence superseded. Assessor decisions do not carry forward to a new revision. If the evidence no longer resolves, the assessment history withholds the claim, rationale, source reference and excerpt while exposing the historical label as unavailable evidence. Contract assessment uses one cited passage per entry for this increment. Legal calibration remains open.
+
+On December 15, 2026, 21 connected checks passed from clean candidate `4eaf782` against a production Chromium build and a database upgraded from `d86e6df`. The real API rejected a fabricated quote, reopened the legitimate decision, retained its original state after supersession, and withheld the passage after the source digest changed. Chromium saved and reopened the 47-day claim and showed its historical status after a new revision was saved. The focused API suite passed 72 tests.
 
 The December 15, 2026 isolated run passed 21 checks from clean `7773128`, upgrading the database from `a049919`. Chromium recorded the 47-day amendment as a replacement for the original 30-day source, reopened the record on its historical revision, and confirmed that a viewer could read it and could not record changes. API checks covered idempotent replay, a conflicting attempted rewrite, separate successor history, and an unavailable prior version after a digest change.
 
