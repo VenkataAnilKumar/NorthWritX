@@ -793,7 +793,13 @@ export type WorkProduct = {
 };
 
 export type WorkProductSaveResponse = { work_product: WorkProduct; version: WorkProductVersion; idempotent: boolean };
-export type WorkProductReadResponse = { work_product: WorkProduct; version: WorkProductVersion; evidence_status: "current" | "changed_or_unavailable" };
+export type WorkProductReadResponse = {
+  work_product: WorkProduct;
+  version: WorkProductVersion;
+  evidence_status: "current" | "changed_or_unavailable";
+  /** Original snapshot positions for the visible sources when some are unavailable. */
+  source_indices?: number[];
+};
 export type WorkProductVersionSummary = Pick<WorkProductVersion, "id" | "work_product_id" | "revision" | "title" | "created_by" | "author_label" | "created_at">;
 export type WorkProductVersionPage = { current_version_id: string | null; versions: WorkProductVersionSummary[] };
 

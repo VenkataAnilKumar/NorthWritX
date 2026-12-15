@@ -608,6 +608,47 @@ alter role supabase_auth_admin set search_path=auth;`);
             await call(a,`/projects/${personal.id}`,undefined,'DELETE');
             const removed=await rest(`/work_product_versions?work_product_id=eq.${item.work_product.id}`);assert.equal(removed.length,0);
         });
+        await check('removed contract source is withheld while viewer retains Matter access', async () => {
+            const personal = await call(a, '/projects', { name: 'Synthetic partial evidence matter', memory_enabled: false });
+            await call(a, `/projects/${personal.id}/access`, { email: b.email, role: 'viewer' });
+            const destination = { scope: 'project', project_id: personal.id };
+            const excerpt = 'The notice period is 30 days.';
+            const sourceBytes = await docx(excerpt);
+            const remainingBytes = await docx('A separate clause remains available for review.');
+            const removedDocument = (await upload(a, 'Removed-Notice.docx', sourceBytes, destination)).file.result;
+            const remainingDocument = (await upload(a, 'Retained-Clause.docx', remainingBytes, destination)).file.result;
+            await until('removed notice fixture indexed', async () => {
+                const text = await rest('/rpc/read_document_text', { p_user_id: a.id, p_user_email: a.email,
+                    p_document_id: removedDocument.id, p_version_id: removedDocument.current_version_id });
+                return text?.status === 'ready';
+            });
+            const item = await call(a, `/projects/${personal.id}/work-products`, {
+                ...initial, request_id: crypto.randomUUID(), body: excerpt,
+                sources: [
+                    { document_id: removedDocument.id, version_id: removedDocument.current_version_id, content_sha256: hash(sourceBytes), locator: 'Notice clause' },
+                    { document_id: remainingDocument.id, version_id: remainingDocument.current_version_id, content_sha256: hash(remainingBytes), locator: 'Separate clause' },
+                ],
+            });
+            const revisionPath = `/projects/${personal.id}/work-products/${item.work_product.id}/versions/${item.version.id}`;
+            const claimPath = `${revisionPath}/claim-review`;
+            const review = await call(a, claimPath, {
+                id: crypto.randomUUID(), claim: excerpt, state: 'verified', rationale: 'The saved clause states the notice period.',
+                evidence: { source_index: 0, excerpt },
+            });
+            assert.equal((await call(b, claimPath)).items[0].excerpt, excerpt);
+            await call(a, `/single-documents/${removedDocument.id}`, undefined, 'DELETE', [204]);
+            await call(b, `/projects/${personal.id}`);
+            await call(b, `/single-documents/${removedDocument.id}/file?version_id=${removedDocument.current_version_id}`, undefined, 'GET', [403,404]);
+            const draftAfterRemoval = await call(b, revisionPath);
+            assert.equal(draftAfterRemoval.evidence_status, 'changed_or_unavailable');
+            assert.deepEqual(draftAfterRemoval.source_indices, [1]);
+            assert.deepEqual(draftAfterRemoval.version.sources.map(entry => entry.document_id), [remainingDocument.id]);
+            const unavailable = (await call(b, claimPath)).items[0];
+            assert.equal(unavailable.id, review.items[0].id);
+            assert.equal(unavailable.evidence_status, 'unavailable');
+            assert.equal(unavailable.state, 'verified');
+            for (const field of ['claim','claim_context','rationale','excerpt','source_index']) assert(!Object.hasOwn(unavailable,field));
+        });
         await check('draft tables are backend-only and revisions cannot be directly rewritten',async()=>{
             sql(`do $$ begin
               if has_table_privilege('service_role','public.work_product_versions','UPDATE') or has_table_privilege('authenticated','public.work_product_versions','SELECT') or has_function_privilege('authenticated','public.save_work_product_version(uuid,uuid,uuid,text,jsonb)','EXECUTE') then raise exception 'Unsafe work product privileges'; end if;

@@ -31,9 +31,17 @@ describe("saved work-product boundaries", () => {
         expect(fake.calls[0].args).toMatchObject({ p_actor_id: actor.userId, p_project_id: actor.projectId, p_payload: payload });fake.done();
     });
     it("keeps saved content readable but visibly stale when its evidence changes", async () => {
-        mocks.sources.mockResolvedValue({ ok: false, kind: "conflict", detail: "changed" });
-        const fake = scriptedDb([{ table: "work_products", data: product }, { table: "work_product_versions", data: version }]);
-        expect(await readWorkProductVersion(fake.db, actor, id, id)).toMatchObject({ ok: true, data: { version: { body: "Body" }, evidence_status: "changed_or_unavailable" } });fake.done();
+        const visible = { document_id: id, version_id: id, content_sha256: "a".repeat(64), filename: "Visible.docx", version_number: 2 };
+        const hidden = { ...visible, filename: "Unavailable.docx", content_sha256: "b".repeat(64) };
+        const conflict = { ok: false, kind: "conflict", detail: "changed" };
+        mocks.sources.mockResolvedValueOnce(conflict).mockResolvedValueOnce(conflict)
+            .mockResolvedValueOnce({ ok: true, data: [visible] });
+        const fake = scriptedDb([{ table: "work_products", data: product },
+            { table: "work_product_versions", data: { ...version, sources: [hidden, visible] } }]);
+        expect(await readWorkProductVersion(fake.db, actor, id, id)).toMatchObject({ ok: true, data: {
+            version: { body: "Body", sources: [visible] }, evidence_status: "changed_or_unavailable", source_indices: [1],
+        } });
+        fake.done();
     });
     it("blocks stale evidence before rendering any export", async () => {
         mocks.sources.mockResolvedValue({ ok: false, kind: "conflict", detail: "changed" });

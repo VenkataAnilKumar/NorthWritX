@@ -164,7 +164,7 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 {selected && <p className="text-xs text-muted-foreground">Export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. Unsaved edits are excluded. Exports remain drafts and require professional review.</p>}
                             </form></GlassCardUI>
                             {!state.readFailed && selected && <DraftClaimReview key={`claims:${selected.version.id}`}
-                                projectId={project.id} version={selected.version} />}
+                                projectId={project.id} version={selected.version} sourceIndices={selected.source_indices} />}
                             {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={`sources:${selected.version.id}`}
                                 projectId={project.id} productId={selected.work_product.id} versionId={selected.version.id} />}
                             {selected && <GlassCardUI><section aria-label="Revision history" className="min-w-0 space-y-3 p-5">

@@ -13,7 +13,7 @@ const continuity = {
     historical: "Historical revision. Review the current draft separately.",
     superseded: "Source superseded on a later revision. Review the replacement evidence.",
 };
-type Props = { projectId: string; version: WorkProductVersion };
+type Props = { projectId: string; version: WorkProductVersion; sourceIndices?: number[] };
 
 export function DraftClaimReview(props: Props) {
     const [open, setOpen] = useState(false);
@@ -25,7 +25,7 @@ export function DraftClaimReview(props: Props) {
     </section></GlassCardUI>;
 }
 
-function ClaimReviewContent({ projectId, version }: Props) {
+function ClaimReviewContent({ projectId, version, sourceIndices }: Props) {
     const { work_product_id: productId, id: versionId } = version;
     const [page, setPage] = useState<WorkProductClaimReview | "unavailable">();
     const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -65,7 +65,7 @@ function ClaimReviewContent({ projectId, version }: Props) {
         try {
             const next = await recordDraftClaimAssessment(projectId, productId, versionId, {
                 id: requestId.current, claim, state, rationale,
-                evidence: selected ? { source_index: Number(source), excerpt } : null,
+                evidence: selected ? { source_index: sourceIndices?.[Number(source)] ?? Number(source), excerpt } : null,
             }, controller.signal);
             if (!controller.signal.aborted) {
                 requestId.current = null;
@@ -145,7 +145,9 @@ function ClaimReviewContent({ projectId, version }: Props) {
             if (item.evidence_status === "unavailable") return <li key={item.id} className="text-sm">
                 <p>Evidence unavailable. Historical assessment was {labels[item.state]}.</p>
             </li>;
-            const evidence = item.source_index === null ? undefined : version.sources[item.source_index];
+            const sourcePosition = item.source_index === null ? -1
+                : sourceIndices ? sourceIndices.indexOf(item.source_index) : item.source_index;
+            const evidence = version.sources[sourcePosition];
             return <li key={item.id} className="space-y-1 break-words border-l border-border pl-3 text-sm">
                 <p className="font-medium">{labels[item.state]} · {continuity[item.evidence_status]}</p>
                 <p className="whitespace-pre-wrap">{item.claim}</p>

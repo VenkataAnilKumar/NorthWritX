@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { WorkProduct, WorkProductDraftInput, WorkProductSourceRef, WorkProductVersion, WorkProductSaveResponse, WorkProductReadResponse, WorkProductVersionPage, WorkProductSourceReview } from "@northwrit/contracts";
 import type { Db } from "../../lib/supabase";
 import { checkProjectAccess } from "../../lib/access";
+import { mapWithConcurrency } from "../../lib/concurrency";
 import { can } from "../../lib/permissions";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { resolveWorkProductSources } from "../documents/documents.service";
@@ -68,8 +69,28 @@ export async function readWorkProductVersion(db: Db, actor: Actor, id: string, v
     if (!data) return failure("not_found", "Draft version not found.");
     const version = data as WorkProductVersion;
     const sources = await resolveWorkProductSources(db, { ...actor, sources: version.sources });
-    if (!sources.ok && sources.kind !== "conflict") return sources;
-    return ok({ work_product: access.data.product, version, evidence_status: sources.ok ? "current" as const : "changed_or_unavailable" as const });
+    if (sources.ok) return ok({ work_product: access.data.product, version, evidence_status: "current" });
+    if (sources.kind !== "conflict") return sources;
+
+    // The batch resolver fails if any source is unavailable. Resolve each
+    // remaining slot independently before sending metadata from saved drafts.
+    const resolved = await mapWithConcurrency(version.sources, 4, source =>
+        resolveWorkProductSources(db, { ...actor, sources: [source] }));
+    const visibleSources: WorkProductVersion["sources"] = [];
+    const sourceIndices: number[] = [];
+    for (const [index, entry] of resolved.entries()) {
+        if (!entry.ok) {
+            if (entry.kind !== "conflict") return entry;
+            continue;
+        }
+        const [source] = entry.data;
+        if (source) {
+            visibleSources.push(source);
+            sourceIndices.push(index);
+        }
+    }
+    return ok({ work_product: access.data.product, version: { ...version, sources: visibleSources },
+        evidence_status: "changed_or_unavailable", source_indices: sourceIndices });
 }
 
 export async function listWorkProductVersions(db: Db, actor: Actor, id: string, limit: number, offset: number): Promise<ServiceResult<WorkProductVersionPage>> {
