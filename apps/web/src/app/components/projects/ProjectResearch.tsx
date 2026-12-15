@@ -15,7 +15,7 @@ import { PassageLink, researchPath } from "./ResearchPassageLink";
 
 type Citation = { version: string; section: string; digest?: string; returnMemo?: string };
 
-export function ProjectResearch({ citation, memoId }: { citation?: Citation; memoId?: string }) {
+export function ProjectResearch({ citation, memoId, reviseId }: { citation?: Citation; memoId?: string; reviseId?: string }) {
     const { project, projectId, projectLoading, canDo } = useProjectWorkspace();
     const collection = project?.id === projectId ? project.research_ontario_collection : undefined;
     const fixtureEnabled = project?.id === projectId && project.research_fixture_enabled;
@@ -36,6 +36,9 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
                         : !sourceId ? <p role="status">Research is unavailable for this Matter.</p>
                         : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} canSave={canDo("content.edit")} />
                         : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section, citation.digest])} projectId={projectId} citation={citation} />
+                        : reviseId ? canDo("content.edit")
+                            ? <SuccessorLookup key={`${projectId}:${reviseId}`} projectId={projectId} memoId={reviseId} sourceId={sourceId} fixedCollection={Boolean(collection)} />
+                            : <p role="status">Creating a successor requires Matter editor access.</p>
                         : <SourceLookup key={`${projectId}:${sourceId}:${project?.access_role}`} projectId={projectId}
                             sourceId={sourceId} fixedCollection={Boolean(collection)} canSave={canDo("content.edit")} />}
                 </div>
@@ -44,23 +47,35 @@ export function ProjectResearch({ citation, memoId }: { citation?: Citation; mem
     );
 }
 
-function SourceLookup({ projectId, sourceId, fixedCollection, canSave }: {
-    projectId: string; sourceId: string; fixedCollection: boolean; canSave: boolean;
+function SuccessorLookup({ projectId, memoId, sourceId, fixedCollection }: {
+    projectId: string; memoId: string; sourceId: string; fixedCollection: boolean;
 }) {
-    const [date, setDate] = useState("");
-    const [question, setQuestion] = useState("");
+    const load = useCallback((signal: AbortSignal) => readResearchMemo(projectId, memoId, signal), [projectId, memoId]);
+    const state = useMemoRead<ResearchMemo>(load, "open the predecessor memo");
+    if (!state) return <p role="status">Loading predecessor memo…</p>;
+    if (state === "unavailable" || state.value.passage.source_id !== sourceId)
+        return <p role="status">The predecessor memo is unavailable for this collection.</p>;
+    return <SourceLookup projectId={projectId} sourceId={sourceId} fixedCollection={fixedCollection} canSave predecessor={state.value} />;
+}
+
+function SourceLookup({ projectId, sourceId, fixedCollection, canSave, predecessor }: {
+    projectId: string; sourceId: string; fixedCollection: boolean; canSave: boolean; predecessor?: ResearchMemo;
+}) {
+    const [date, setDate] = useState(predecessor?.as_of ?? "");
+    const [question, setQuestion] = useState(predecessor?.question ?? "");
     const [jurisdiction, setJurisdiction] = useState("CA-ON");
     const [result, setResult] = useState<ResearchSourceResult>();
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const [draftDirty, setDraftDirty] = useState(false);
     const pending = useRef<AbortController | null>(null);
+    const sameDate = date === predecessor?.as_of;
 
     useEffect(() => () => pending.current?.abort(), []);
 
     async function loadPassages(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (pending.current || !date || !question.trim() || draftDirty) return;
+        if (pending.current || !date || sameDate || !question.trim() || draftDirty) return;
         const controller = new AbortController();
         pending.current = controller;
         setResult(undefined);
@@ -91,6 +106,12 @@ function SourceLookup({ projectId, sourceId, fixedCollection, canSave }: {
 
     return (
         <>
+            {predecessor && <p className="text-sm text-muted-foreground">
+                Choose a new as-of date to start a successor to the memo dated {predecessor.as_of}.{" "}
+                <Link className="underline underline-offset-4" href={{ pathname: researchPath(projectId), query: { memo: predecessor.id } }}>
+                    Open predecessor memo
+                </Link>
+            </p>}
             <GlassCardUI>
                 <form onSubmit={loadPassages} className="grid gap-4 p-5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
@@ -120,7 +141,7 @@ function SourceLookup({ projectId, sourceId, fixedCollection, canSave }: {
                             }} />
                     </div>
                     <div className="sm:col-span-2">
-                        <PillButtonUI type="submit" tone="white" disabled={busy || draftDirty || !question.trim()}>
+                        <PillButtonUI type="submit" tone="white" disabled={busy || draftDirty || sameDate || !question.trim()}>
                             {fixedCollection ? "Open electronic contract provisions" : "Find passage"}
                         </PillButtonUI>
                     </div>
@@ -137,7 +158,8 @@ function SourceLookup({ projectId, sourceId, fixedCollection, canSave }: {
                 </PassageCard>
             ))}
             {canSave && result?.status === "available" && result.passages[0] &&
-                <MemoForm projectId={projectId} question={question} asOf={date} passages={result.passages} onDirtyChange={setDraftDirty} />}
+                <MemoForm projectId={projectId} question={question} asOf={date} passages={result.passages}
+                    predecessorId={predecessor?.id} onDirtyChange={setDraftDirty} />}
             <MemoList projectId={projectId} />
         </>
     );
@@ -194,8 +216,9 @@ function PassageCard({ passage, children }: { passage: ResearchPassage; children
     );
 }
 
-function MemoForm({ projectId, question, asOf, passages, onDirtyChange }: {
-    projectId: string; question: string; asOf: string; passages: ResearchPassage[]; onDirtyChange: (dirty: boolean) => void;
+function MemoForm({ projectId, question, asOf, passages, predecessorId, onDirtyChange }: {
+    projectId: string; question: string; asOf: string; passages: ResearchPassage[];
+    predecessorId?: string; onDirtyChange: (dirty: boolean) => void;
 }) {
     const [passage] = passages;
     const router = useRouter();
@@ -217,6 +240,7 @@ function MemoForm({ projectId, question, asOf, passages, onDirtyChange }: {
             const memo = await saveResearchMemo(projectId, {
                 id: requestId.current, question, finding, as_of: asOf,
                 version_id: passage.version_id, section_id: passage.section_id,
+                ...(predecessorId && { based_on_memo_id: predecessorId }),
             }, controller.signal);
             if (!controller.signal.aborted)
                 router.push(`${researchPath(projectId)}?memo=${encodeURIComponent(memo.id)}`);
@@ -343,6 +367,14 @@ function SavedMemoContent({ projectId, id, canSave, revalidate }: {
                     <header>
                         <h2 className="break-words text-lg font-medium">{state.value.question}</h2>
                         <p className="text-sm text-muted-foreground">Ontario · As of {state.value.as_of} · {state.value.passage.source_type === "ontario_statute" ? "Ontario legislation" : "Synthetic fixture"}</p>
+                        <div className="flex flex-wrap gap-3 text-sm">
+                            {state.value.based_on_memo_id && <Link className="underline underline-offset-4" href={{
+                                pathname: researchPath(projectId), query: { memo: state.value.based_on_memo_id },
+                            }}>Open predecessor memo</Link>}
+                            {canSave && <Link className="underline underline-offset-4" href={{
+                                pathname: researchPath(projectId), query: { revise: id },
+                            }}>Start memo for a new as-of date</Link>}
+                        </div>
                     </header>
                     <p className="whitespace-pre-wrap break-words">{state.value.finding}</p>
                     {state.value.passage.source_type === "ontario_statute" &&

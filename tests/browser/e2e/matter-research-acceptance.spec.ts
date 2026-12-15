@@ -220,4 +220,31 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     expect((await memoRefetch).ok()).toBe(true);
     expect((await historyRefetch).ok()).toBe(true);
     await expect(citeCheck.getByText(context, { exact: true })).toHaveCount(1);
+
+    const sameDate = await page.request.post(memosUrl, { headers, data: {
+        ...memoInput, id: crypto.randomUUID(), based_on_memo_id: memoInput.id,
+    } });
+    expect(sameDate.status()).toBe(409);
+    const absentPredecessor = await page.request.post(memosUrl, { headers, data: {
+        ...memoInput, id: crypto.randomUUID(), based_on_memo_id: crypto.randomUUID(), as_of: "2026-11-26",
+    } });
+    expect(absentPredecessor.status()).toBe(404);
+
+    await page.goto(memoUrl, { waitUntil: "domcontentloaded" });
+    await research.getByRole("link", { name: "Start memo for a new as-of date" }).click();
+    await expect(page.getByLabel("Research question")).toHaveValue(question);
+    await expect(openProvisions).toBeDisabled();
+    await page.getByLabel("As-of date").fill("2026-11-26");
+    await openProvisions.click();
+    await expect(page.getByLabel("Finding")).toHaveValue("");
+    await page.getByLabel("Finding").fill("The new as-of date requires a fresh assessment of the scoped question.");
+    const successorSave = page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith(memosUrl));
+    await page.getByRole("button", { name: "Save memo", exact: true }).click();
+    const successor = await (await successorSave).json();
+    expect(successor).toMatchObject({ based_on_memo_id: memoInput.id, as_of: "2026-11-26" });
+    expect(successor.id).not.toBe(memoInput.id);
+    await expect(citeCheck.getByText("No claim assessments yet.")).toBeVisible();
+    await research.getByRole("link", { name: "Open predecessor memo" }).click();
+    await expect(page).toHaveURL(memoUrl);
+    await expect(citeCheck.getByText(context, { exact: true })).toBeVisible();
 });

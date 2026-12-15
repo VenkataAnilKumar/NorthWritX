@@ -318,7 +318,7 @@ alter role supabase_auth_admin set search_path=auth;`);
             });
             const memoPath = `/projects/${matterA.id}/research/memos`;
             const { items, next_cursor } = await call(a, memoPath);
-            assert.equal(items.length, researchOntario ? 1 : 50);
+            assert.equal(items.length, researchOntario ? 2 : 50);
             if (!researchOntario) {
                 assert(next_cursor);
                 const older = await call(a, `${memoPath}?before=${next_cursor}`);
@@ -326,7 +326,8 @@ alter role supabase_auth_admin set search_path=auth;`);
                 assert.equal(older.next_cursor, null);
             }
             await call(a, `${memoPath}?before=bad-cursor`, undefined, 'GET', [400]);
-            const memo = await call(a, `${memoPath}/${items[0].id}`);
+            const original = researchOntario ? items.find(item => item.as_of === asOf) : items[0];
+            const memo = await call(a, `${memoPath}/${original.id}`);
             assert.equal(memo.passage.version_id, passage.version_id);
             if (researchOntario) {
                 const { supporting_passages: supporting, ...primary } = memo.passage;
@@ -338,6 +339,12 @@ alter role supabase_auth_admin set search_path=auth;`);
                     assert.equal(crypto.createHash('sha256').update(entry.text).digest('hex'), entry.content_sha256);
                 }
                 evidence.research_memo = memo;
+                const successorItem = items.find(item => item.as_of === '2026-11-26');
+                const successor = await call(a, `${memoPath}/${successorItem.id}`);
+                assert.equal(successor.based_on_memo_id, memo.id);
+                assert.equal(successor.passage.version_id, memo.passage.version_id);
+                assert.deepEqual((await call(a, `${memoPath}/${successor.id}/assessments`)).items, []);
+                evidence.research_successor_memo = successor;
             }
             await call(b, `${memoPath}/${memo.id}`, undefined, 'GET', [404]);
             if (researchOntario) await call(b, `${memoPath}/${memo.id}/assessments`, undefined, 'GET', [404]);
@@ -561,6 +568,48 @@ alter role supabase_auth_admin set search_path=auth;`);
                 const download = await fetch(original.url);
                 assert.equal(download.status, 200);
                 assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes1);
+            });
+            await check('in-flight contract assessment fails when indexed source evidence changes', async () => {
+                const blocker = spawn('docker', ['exec', '-i', db, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres'],
+                    { stdio: ['pipe', 'pipe', 'pipe'] });
+                const closed = new Promise((resolve, reject) => {
+                    blocker.once('error', reject);
+                    blocker.once('close', resolve);
+                });
+                let output = '';
+                blocker.stdout.on('data', chunk => { output += chunk; });
+                const original = await call(a, successorClaimPath);
+                const request = {
+                    id: crypto.randomUUID(), claim: 'The operative notice period is 30 days.', state: 'contradicted',
+                    rationale: 'The amendment replaced the notice term.',
+                    evidence: { source_index: 0, excerpt: 'the notice period replaces the original term and is 47 days.' },
+                };
+                try {
+                    // Hold the index row lock so the save cannot finish passage validation.
+                    blocker.stdin.write(`create temporary table prior_claim_text as select * from public.document_version_texts where version_id='${version2}';
+                        begin;
+                        update public.document_version_texts set status='pending', text_content=null where version_id='${version2}';
+                        select 'claim_text_locked';\n`);
+                    await until('transaction holds claim source lock', () => output.includes('claim_text_locked'), 10000);
+                    const outcome = call(a, successorClaimPath, request, 'POST', [409]).then(() => null, error => error);
+                    await until('assessment waits on an indexed source row', () => docker([
+                        'exec', db, 'psql', '-XqAt', '-U', 'postgres', '-c',
+                        "select exists(select 1 from pg_stat_activity where wait_event_type='Lock' and query like '%review_work_product_claims%');",
+                    ]).trim() === 't', 15000);
+                    blocker.stdin.write("commit; select 'claim_text_changed';\n");
+                    await until('indexed evidence change commits', () => output.includes('claim_text_changed'), 10000);
+                    const error = await outcome;
+                    if (error) throw error;
+                    const history = await call(a, successorClaimPath);
+                    assert.deepEqual(history.items.map(entry => entry.id), original.items.map(entry => entry.id));
+                    assert(history.items.some(entry => entry.state === 'contradicted' && entry.evidence_status === 'unavailable'));
+                    blocker.stdin.write("update public.document_version_texts t set status=p.status,text_content=p.text_content from prior_claim_text p where t.version_id=p.version_id; select 'claim_text_restored';\n");
+                    await until('indexed evidence fixture restored', () => output.includes('claim_text_restored'), 10000);
+                    assert.deepEqual(await call(a, successorClaimPath), original);
+                } finally {
+                    blocker.stdin.end('rollback;\n');
+                    await closed;
+                }
             });
             await call(a,`${base}/${draft.work_product.id}/versions`,{...update,request_id:crypto.randomUUID()},'POST',[409]);
             const retry=await call(a,base,initial);assert.equal(retry.version.id,firstVersion);assert.equal(retry.work_product.current_version_id,secondDraftVersion);

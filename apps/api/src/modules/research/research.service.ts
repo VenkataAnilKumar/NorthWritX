@@ -96,9 +96,10 @@ export async function readResearchPassage(
         ? ok(passage) : failure("not_found", "Research passage not found.");
 }
 
-const memoFields = "id,question,finding,as_of,passage,created_at";
+const memoFields = "id,question,finding,as_of,passage,created_at,based_on_memo_id";
 const memoInput = z.object({
     id: z.string().refine(isUuid),
+    based_on_memo_id: z.string().refine(isUuid).optional(),
     question: z.string().trim().min(1).max(1000),
     finding: z.string().trim().min(1).max(20000),
     as_of: z.string().refine(validDate),
@@ -111,7 +112,7 @@ export async function saveResearchMemo(db: Db, actor: Actor, body: unknown): Pro
     if (!collection) return failure("not_found", "Research collection not found.");
     const input = memoInput.safeParse(body);
     if (!input.success) return failure("validation", "Provide a question, finding, as-of date, and selected passage.");
-    const { id, question, finding, as_of, version_id, section_id } = input.data;
+    const { id, question, finding, as_of, version_id, section_id, based_on_memo_id } = input.data;
     const selectedVersion = collection.filter(passage => passage.version_id === version_id &&
         passage.effective_from <= as_of && as_of < passage.effective_until);
     const passage = selectedVersion.find(entry => entry.section_id === section_id);
@@ -121,16 +122,16 @@ export async function saveResearchMemo(db: Db, actor: Actor, body: unknown): Pro
     const snapshot = supportingPassages.length ? { ...passage, supporting_passages: supportingPassages } : passage;
     const { data, error } = await db.rpc("save_research_memo", {
         p_project_id: actor.projectId, p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null,
-        p_memo: { id, question, finding, as_of, passage: snapshot },
+        p_memo: { id, question, finding, as_of, passage: snapshot, based_on_memo_id },
     }).single();
     if (error?.code === "P0002") return failure("not_found", "Matter or memo not found.");
     if (error?.code === "42501") return failure("forbidden", "Saving a memo requires Matter editor access.");
-    if (error?.code === "P0001") return failure("conflict", "The memo request was already used. Reload before saving again.");
+    if (error?.code === "P0001") return failure("conflict", "The memo request or predecessor scope changed. A successor needs a different as-of date in the same collection.");
     if (error) return internalFailure(error);
     const saved = data as ResearchMemo;
     return ok({
         id: saved.id, question: saved.question, finding: saved.finding,
-        as_of: saved.as_of, passage: saved.passage, created_at: saved.created_at,
+        as_of: saved.as_of, passage: saved.passage, created_at: saved.created_at, based_on_memo_id: saved.based_on_memo_id ?? null,
     });
 }
 

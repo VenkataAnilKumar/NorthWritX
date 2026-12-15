@@ -885,6 +885,7 @@ export type ResearchSourceResult =
 
 export type ResearchMemoInput = {
     id: string;
+    based_on_memo_id?: string;
     question: string;
     finding: string;
     as_of: string;
@@ -894,6 +895,7 @@ export type ResearchMemoInput = {
 
 export type ResearchMemo = {
     id: string;
+    based_on_memo_id?: string | null;
     question: string;
     finding: string;
     as_of: string;
