@@ -118,4 +118,6 @@ The isolated API run on clean `0d2f536` passed 16 checks. The owner removed one 
 | 11, 14, 16 | Verified by exact-citation digest checks, contract supersession and the viewer and revocation run. |
 | 12 | Verified for removal of a cited document while Matter access remains. The fixture removes the document for all Matter users. |
 | 13, 15 | Partial. The Ontario test rejected a save during Matter editor revocation. The contract run verified successor and unrelated-upload behavior. A source-only dependency race and a research as-of-date successor still need coverage. |
-| 10 | Open. Test an identified but missing insurance schedule while the agreement stays accessible. |
+| 10 | Verified. The reviewer recorded the named Insurance Schedule as unavailable while the original agreement and the other reviewable assessment remained accessible. |
+
+The isolated production Chromium run from clean `e877a1a` passed 25 checks against a database upgraded from `b166e3c`. It recorded the named schedule through the contract review panel and displayed its unavailable status. The API rejected a Verified decision without a passage and refused to mix a named missing source with a pinned excerpt. Repeating the same request preserved one record, and downloading the original agreement returned the original bytes. The focused API suite passed 72 tests.
