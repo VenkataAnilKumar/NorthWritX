@@ -77,6 +77,8 @@ The December 15, 2026 isolated run passed 21 checks from clean `7773128`, upgrad
 
 Have a legal reviewer confirm the provisional labels and material conditions before freezing the scored claims. Use the approved English Ontario snapshot and the synthetic agreement and amendment. A missing or inadequate citation leaves the claim Unverified when no identified passage failed an access or integrity check.
 
+Packet 1 is ready for independent review. It contains the case wording, supplied excerpts and a blank response table. Record reviewer decisions before reconciling them with the engineering labels below. [Legal calibration worksheet](NorthWrit-Phase-5C-Legal-Calibration.md)
+
 | Case | Claim or action | Supplied evidence | Proposed result |
 | --- | --- | --- | --- |
 | 01 | The parties can express an offer and acceptance by email on the approved facts. | Electronic Commerce Act, ss. 3(1), 19(1)(a) and 19(2) | Verified within the stated conditions |
