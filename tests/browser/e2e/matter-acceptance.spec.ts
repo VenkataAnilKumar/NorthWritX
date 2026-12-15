@@ -114,6 +114,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await owner.getByRole("button", { name: "Restore as new revision", exact: true }).click();
         await expect(owner.getByRole("heading", { name: "Revision 3 · Current when loaded", exact: true })).toBeVisible();
         await owner.getByRole("region", { name: "Revision history", exact: true }).getByRole("button", { name: /^Revision 2 ·/ }).click();
+        await expect(owner.getByRole("heading", { name: "Revision 2 · Historical", exact: true })).toBeVisible();
         await review.getByRole("button", { name: "Review source replacements" }).click();
         await expect(review.getByText(reason, { exact: true })).toBeVisible();
         await expect(review.getByRole("button", { name: "Record source replacement" })).toHaveCount(0);
