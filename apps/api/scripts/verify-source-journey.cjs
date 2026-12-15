@@ -481,6 +481,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     });
     if(args.includes('--work-products') || acceptance) {
         let draft, firstVersion, secondDraftVersion, currentDraftVersion, initial;
+        const revisedBody = 'Updated draft. The operative notice period is 30 days. The agreement requires at least $2 million in insurance coverage.';
         const base=`/projects/${matterA.id}/work-products`;
         const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
         await check('saved draft provenance, idempotency, conflicts and restoration',async()=>{
@@ -496,12 +497,47 @@ alter role supabase_auth_admin set search_path=auth;`);
             assert.equal(verified.items[0].claim_context,'The notice period is 30 days.');
             assert.deepEqual(await call(a,claimPath,claimRequest),verified);
             await call(b,claimPath,undefined,'GET',[404]);
+            await check('an unrelated upload preserves the current claim assessment', async () => {
+                await upload(a, 'Unrelated-Calendar.docx', await docx('Synthetic planning calendar.'),
+                    { scope: 'project', project_id: matterA.id });
+                assert.deepEqual(await call(a, claimPath), verified);
+            });
             const response=await fetch((await call(a,`/single-documents/${source.id}/url?version_id=${version2}`)).url);const currentBytes=Buffer.from(await response.arrayBuffer());
-            const update={...initial,request_id:crypto.randomUUID(),expected_version_id:firstVersion,body:'Updated draft',sources:[{document_id:source.id,version_id:version2,content_sha256:hash(currentBytes),locator:'Current opening'}]};
+            const update={...initial,request_id:crypto.randomUUID(),expected_version_id:firstVersion,body:revisedBody,sources:[{document_id:source.id,version_id:version2,content_sha256:hash(currentBytes),locator:'Current opening'}]};
             const revised=await call(a,`${base}/${draft.work_product.id}/versions`,update);secondDraftVersion=revised.version.id;assert.equal(revised.version.revision,2);assert.equal(revised.version.based_on_version_id,firstVersion);
             assert.equal((await call(a,claimPath)).items[0].evidence_status,'historical');
             const successorClaimPath=`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/claim-review`;
             assert.deepEqual((await call(a,successorClaimPath)).items,[]);
+            await check('contract reviewer labels persist and viewer access respects Matter permissions', async () => {
+                const contradicted = {
+                    id: crypto.randomUUID(), claim: 'The operative notice period is 30 days.',
+                    state: 'contradicted', rationale: 'The executed amendment replaces the original term.',
+                    evidence: { source_index: 0, excerpt: 'the notice period replaces the original term and is 47 days.' },
+                };
+                const unverified = {
+                    id: crypto.randomUUID(), claim: 'The agreement requires at least $2 million in insurance coverage.',
+                    state: 'unverified', rationale: 'The draft cites no passage establishing the insurance amount.', evidence: null,
+                };
+                await call(a, successorClaimPath, { ...unverified, state: 'verified' }, 'POST', [400]);
+                const contradictedResponse = await call(a, successorClaimPath, contradicted);
+                assert.equal(contradictedResponse.items[0].state, 'contradicted');
+                assert.equal(contradictedResponse.items[0].excerpt, contradicted.evidence.excerpt);
+                const unverifiedResponse = await call(a, successorClaimPath, unverified);
+                const saved = unverifiedResponse.items.find(item => item.id === unverified.id);
+                assert.equal(saved.state, 'unverified');
+                assert.equal(saved.excerpt, null);
+                assert.equal(saved.source_index, null);
+
+                await rest('/org_members', { org_id: orgA.id, user_id: b.id, role: 'member' });
+                const accessPath = `/projects/${matterA.id}/access`;
+                await call(a, accessPath, { email: b.email, role: 'viewer' });
+                const viewerReview = await call(b, successorClaimPath);
+                assert.equal(viewerReview.can_record, false);
+                assert.deepEqual(viewerReview.items, unverifiedResponse.items);
+                await call(b, successorClaimPath, { ...unverified, id: crypto.randomUUID() }, 'POST', [403]);
+                await call(a, `${accessPath}/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+                await call(b, successorClaimPath, undefined, 'GET', [404]);
+            });
             await call(a,`${base}/${draft.work_product.id}/versions`,{...update,request_id:crypto.randomUUID()},'POST',[409]);
             const retry=await call(a,base,initial);assert.equal(retry.version.id,firstVersion);assert.equal(retry.work_product.current_version_id,secondDraftVersion);
             const history=await call(a,`${base}/${draft.work_product.id}/versions`);assert.equal(history.versions.length,2);assert.deepEqual(history.versions.map(v=>v.revision),[2,1]);
@@ -530,7 +566,7 @@ alter role supabase_auth_admin set search_path=auth;`);
             assert.deepEqual(successorReview.replacements,[]);
             const oldAgain=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);
             assert.deepEqual(oldAgain.version,old.version);
-            const unchanged=await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}`);assert.equal(unchanged.version.body,'Updated draft');
+            const unchanged=await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}`);assert.equal(unchanged.version.body,revisedBody);
             await call(b,base,undefined,'GET',[404]);
             await call(b,base,initial,'POST',[404]);
             await call(a,`/projects/not-a-uuid/work-products`,undefined,'GET',[400]);
