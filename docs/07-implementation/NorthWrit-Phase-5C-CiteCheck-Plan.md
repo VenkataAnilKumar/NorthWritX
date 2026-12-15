@@ -65,6 +65,8 @@ Draft revisions already store immutable source identities and an explicit predec
 
 The contract source record captures the confirmed dependency change for a later claim assessment. Contract claim scoring and invalidation of an assessment based on that dependency still require the contract CiteCheck step.
 
+The December 15, 2026 isolated run passed 21 checks from clean `7773128`, upgrading the database from `a049919`. Chromium recorded the 47-day amendment as a replacement for the original 30-day source, reopened the record on its historical revision, and confirmed that a viewer could read it and could not record changes. API checks covered idempotent replay, a conflicting attempted rewrite, separate successor history, and an unavailable prior version after a digest change.
+
 ### Legal calibration
 
 Have a legal reviewer confirm the provisional labels and material conditions before freezing the scored claims. Use the approved English Ontario snapshot and the synthetic agreement and amendment. A missing or inadequate citation leaves the claim Unverified when no identified passage failed an access or integrity check.
