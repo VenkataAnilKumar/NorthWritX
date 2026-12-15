@@ -1,6 +1,6 @@
 # Phase 5C — CiteCheck and evidence continuity
 
-**Status.** The first implementation supports reviewer-led assessment of claims from saved Ontario memos. Phase 5B closed the bounded Ontario memo pilot. Contract-source and continuity cases remain planned. [Phase 5B acceptance](NorthWrit-Phase-5B-Ontario-Memo-Review.md#acceptance-record) · [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md#evidence-and-citecheck-contract)
+**Status.** CiteCheck supports reviewer-led assessment of claims from saved Ontario memos. Matter Drafts also supports recording explicit replacement links between contract sources on adjacent saved revisions. Claim-level assessment of contract evidence and legal calibration remain open. [Phase 5B acceptance](NorthWrit-Phase-5B-Ontario-Memo-Review.md#acceptance-record) · [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md#evidence-and-citecheck-contract)
 
 ## Requirements
 
@@ -56,6 +56,14 @@ node apps/api/scripts/verify-source-journey.cjs --research-browser --research-on
 ```
 
 ## Test and review
+
+### Contract source continuity increment
+
+A Matter editor can open **Review source replacements** on a saved draft revision. The previous source must be present on the immediate predecessor and absent from the selected revision. The replacement must be new to the selected revision. The editor records why it supersedes the previously cited source. History retains the link on the exact revision where it was recorded. A locator edit or an unrelated upload leaves the record untouched.
+
+Draft revisions already store immutable source identities and an explicit predecessor. The replacement record pairs references from those two revisions without copying evidence text. Reads and writes resolve both source lists through the existing authorized version and digest resolver. The transaction restricts new writes to owners or editors on the current revision. A matching retry returns the existing decision. A competing replacement requires a new revision. If an exact source becomes unavailable, the review withholds the source lists and links.
+
+The contract source record captures the confirmed dependency change for a later claim assessment. Contract claim scoring and invalidation of an assessment based on that dependency still require the contract CiteCheck step.
 
 ### Legal calibration
 

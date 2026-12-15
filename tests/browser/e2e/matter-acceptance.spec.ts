@@ -7,7 +7,7 @@ import JSZip from "../../../apps/api/node_modules/jszip";
 test("connected matter source draft export and two-user revocation", async ({ browser, baseURL }, testInfo) => {
     test.setTimeout(240_000);
     const fixture = JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8")) as {
-        matterId: string; foreignMatterId: string; foreignSourceId: string; sourceFile: string;
+        matterId: string; foreignMatterId: string; foreignSourceId: string; sourceFile: string; amendmentId: string;
         owner: { email: string; password: string }; viewer: { email: string; password: string };
     };
     // APIRequestContext shares these cookies but does not add a browser Origin.
@@ -87,9 +87,21 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await expect(owner.getByRole("heading", { name: "Revision 1 · Current when loaded", exact: true })).toBeVisible();
         expect(saved.version.sources[0]).toMatchObject({ document_id: source!.id, version_id: source!.current_version_id, content_sha256: source!.content_sha256 });
         await owner.getByLabel("Draft text", { exact: true }).fill("Revised connected advice.");
+        await owner.getByRole("button", { name: "Remove source 1", exact: true }).click();
+        await owner.getByLabel("Add matter document", { exact: true }).selectOption(fixture.amendmentId);
         await owner.getByLabel("Source 1 locator", { exact: true }).fill("Revised source location");
         await owner.getByRole("button", { name: "Save revision", exact: true }).click();
         await expect(owner.getByRole("heading", { name: "Revision 2 · Current when loaded", exact: true })).toBeVisible();
+        const review = owner.getByRole("region", { name: "Source replacements" });
+        await review.getByRole("button", { name: "Review source replacements" }).click();
+        await expect(review.getByText("No source replacements recorded for this revision.")).toBeVisible();
+        await review.getByLabel("Previous source", { exact: true }).selectOption("0");
+        await review.getByLabel("Replacement source", { exact: true }).selectOption("0");
+        const reason = "The executed amendment replaces the 30-day notice term with 47 days.";
+        await review.getByRole("textbox", { name: "Why does the new source supersede the earlier one?" }).fill(reason);
+        await review.getByRole("button", { name: "Record source replacement" }).click();
+        await expect(review.getByText(reason, { exact: true })).toBeVisible();
+        await review.getByRole("button", { name: "Hide source replacements" }).click();
         await owner.getByLabel("Compare with revision", { exact: true }).selectOption({ label: "Revision 1" });
         const comparison = owner.getByRole("region", { name: "Revision comparison" });
         await expect(comparison.getByRole("heading", { name: "Revision 1 to revision 2" })).toBeVisible();
@@ -101,6 +113,11 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await expect(owner.getByLabel("Draft text", { exact: true })).toHaveAttribute("readonly", "");
         await owner.getByRole("button", { name: "Restore as new revision", exact: true }).click();
         await expect(owner.getByRole("heading", { name: "Revision 3 · Current when loaded", exact: true })).toBeVisible();
+        await owner.getByRole("region", { name: "Revision history", exact: true }).getByRole("button", { name: /^Revision 2 ·/ }).click();
+        await review.getByRole("button", { name: "Review source replacements" }).click();
+        await expect(review.getByText(reason, { exact: true })).toBeVisible();
+        await expect(review.getByRole("button", { name: "Record source replacement" })).toHaveCount(0);
+        await owner.getByRole("region", { name: "Revision history", exact: true }).getByRole("button", { name: /^Revision 3 ·/ }).click();
         const xml = await downloadXml(owner, "Export revision 3 DOCX");
         console.log("STEP immutable history restore and DOCX download passed");
         for (const marker of ["DRAFT — NOT APPROVED", "Original connected advice", "Ontario synthetic contract", "Synthetic facts only", source!.current_version_id, source!.content_sha256, "Opening paragraph"]) expect(xml).toContain(marker);
@@ -125,6 +142,14 @@ test("connected matter source draft export and two-user revocation", async ({ br
         expect(await downloadXml(viewer, "Export revision 3 DOCX")).toContain("Original connected advice");
         const history = await (await viewer.request.get(`${base}/versions`)).json();
         expect(history.versions.map((item: { revision: number }) => item.revision)).toEqual([3, 2, 1]);
+        const versionTwo = history.versions.find((item: { revision: number }) => item.revision === 2);
+        const viewerSourceReview = `${base}/versions/${versionTwo.id}/source-review`;
+        const viewerReview = await viewer.request.get(viewerSourceReview);
+        expect(viewerReview.status()).toBe(200);
+        expect(await viewerReview.json()).toMatchObject({ can_record: false, replacements: [{ rationale: reason }] });
+        expect((await viewer.request.post(viewerSourceReview, {
+            data: { previous_index: 0, replacement_index: 0, rationale: reason },
+        })).status()).toBe(403);
         const deniedWrite = await viewer.request.post(`${base}/versions`, { data: { request_id: crypto.randomUUID(), expected_version_id: history.current_version_id, title: "Denied", body: "Denied", scope: "", assumptions: "", sources: [] } });
         expect(deniedWrite.status()).toBe(403);
         expect(await deniedWrite.json()).toMatchObject({ detail: expect.stringMatching(/editor/i) });

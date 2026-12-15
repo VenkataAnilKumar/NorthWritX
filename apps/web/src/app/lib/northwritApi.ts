@@ -12,6 +12,8 @@ import type {
     WorkProductDraftInput,
     WorkProductReadResponse,
     WorkProductSaveResponse,
+    WorkProductSourceReplacementInput,
+    WorkProductSourceReview,
     WorkProductVersionPage,
 } from "@northwrit/contracts";
 import type { Operation } from "@northwrit/client";
@@ -4747,6 +4749,18 @@ export function readWorkProduct(projectId: string, id: string, versionId?: strin
 }
 export function listWorkProductVersions(projectId: string, id: string, offset = 0): Promise<WorkProductVersionPage> {
     return apiRequest("work_products.read", `${workProductPath(projectId, id)}/versions?limit=50&offset=${offset}`);
+}
+function draftSourceReviewPath(projectId: string, id: string, versionId: string) {
+    return `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/source-review`;
+}
+export function readDraftSourceReview(projectId: string, id: string, versionId: string, signal: AbortSignal): Promise<WorkProductSourceReview> {
+    return apiRequest("work_products.read", draftSourceReviewPath(projectId, id, versionId), { signal });
+}
+export function recordDraftSourceReplacement(projectId: string, id: string, versionId: string,
+    input: WorkProductSourceReplacementInput, signal: AbortSignal): Promise<WorkProductSourceReview> {
+    return apiRequest("work_products.save", draftSourceReviewPath(projectId, id, versionId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
 }
 export function saveWorkProduct(projectId: string, id: string | null, input: WorkProductDraftInput): Promise<WorkProductSaveResponse> {
     return apiRequest("work_products.save", `${workProductPath(projectId, id ?? undefined)}${id ? "/versions" : ""}`, {

@@ -424,7 +424,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         return;
     }
     await check('DOCX staged upload and actual worker processing',async()=>{
-        bytes1=await docx('northwritneedle first synthetic source version');
+        bytes1=await docx('northwritneedle original agreement: the notice period is 30 days.');
         const uploaded=await upload(a,'Synthetic-Agreement.docx',bytes1,{scope:'project',project_id:matterA.id});
         source=uploaded.file.result;assert(source&&source.id,'Document result missing');
         const versions=await call(a,`/single-documents/${source.id}/versions`);version1=versions.current_version_id;assert(version1);
@@ -438,7 +438,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         await call(b,'/upload-sessions',{purpose:'document_create',destination:{scope:'project',project_id:matterA.id},files:[{client_id:'denied',filename:'Denied.docx',size_bytes:bytes1.length}]},'POST',[404,403]);
     });
     await check('new document version preserves original version bytes',async()=>{
-        const bytes2=await docx('northwritneedle second synthetic source version');
+        const bytes2=await docx('northwritneedle executed amendment: the notice period replaces the original term and is 47 days.');
         await upload(a,'Synthetic-Agreement.docx',bytes2,{document_id:source.id},'document_version_create');
         const versions=await call(a,`/single-documents/${source.id}/versions`);version2=versions.current_version_id;assert.notEqual(versions.current_version_id,version1);assert.equal(versions.versions.length,2);
         for(const [id,bytes]of[[version1,bytes1],[versions.current_version_id,bytes2]]){
@@ -495,7 +495,26 @@ alter role supabase_auth_admin set search_path=auth;`);
             const retry=await call(a,base,initial);assert.equal(retry.version.id,firstVersion);assert.equal(retry.work_product.current_version_id,secondDraftVersion);
             const history=await call(a,`${base}/${draft.work_product.id}/versions`);assert.equal(history.versions.length,2);assert.deepEqual(history.versions.map(v=>v.revision),[2,1]);
             const old=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);assert.equal(old.version.body,initial.body);assert.equal(old.version.sources[0].version_id,version1);
+            const reviewPath=`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/source-review`;
+            const beforeReview=await call(a,reviewPath);
+            assert.deepEqual(beforeReview.replacements,[]);
+            assert.equal(beforeReview.previous_sources[0].version_id,version1);
+            assert.equal(beforeReview.replacement_sources[0].version_id,version2);
+            const link={previous_index:0,replacement_index:0,rationale:'The executed amendment replaces the 30-day notice term with 47 days.'};
+            await call(b,reviewPath,undefined,'GET',[404]);
+            await call(a,reviewPath,{...link,replacement_index:1},'POST',[409]);
+            const confirmed=await call(a,reviewPath,link);
+            assert.equal(confirmed.replacements[0].rationale,link.rationale);
+            assert.deepEqual(await call(a,reviewPath,link),confirmed);
+            await call(a,reviewPath,{...link,rationale:'Do not overwrite the original decision.'},'POST',[409]);
             const restored=await call(a,`${base}/${draft.work_product.id}/versions`,{...initial,request_id:crypto.randomUUID(),expected_version_id:secondDraftVersion});currentDraftVersion=restored.version.id;assert.equal(restored.version.revision,3);assert.equal(restored.version.body,initial.body);assert.equal(restored.version.based_on_version_id,secondDraftVersion);
+            const historicalReview=await call(a,reviewPath);
+            assert.equal(historicalReview.can_record,false);
+            assert.deepEqual(historicalReview.replacements,confirmed.replacements);
+            const successorReview=await call(a,`${base}/${draft.work_product.id}/versions/${currentDraftVersion}/source-review`);
+            assert.deepEqual(successorReview.replacements,[]);
+            const oldAgain=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);
+            assert.deepEqual(oldAgain.version,old.version);
             const unchanged=await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}`);assert.equal(unchanged.version.body,'Updated draft');
             await call(b,base,undefined,'GET',[404]);
             await call(b,base,initial,'POST',[404]);
@@ -516,6 +535,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         await check('changed evidence blocks historical export without rewriting saved history',async()=>{
             await upload(a,'Synthetic-Agreement.docx',await docx('Replacement bytes for old source version'),{document_id:source.id,version_id:version1,expected_content_sha256:hash(bytes1),generate_pdf:false},'document_version_replace');
             const old=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);assert.equal(old.evidence_status,'changed_or_unavailable');assert.equal(old.version.body,initial.body);
+            await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/source-review`,undefined,'GET',[409]);
             await exported(a,matterA.id,draft.work_product.id,firstVersion,409);
             await exported(a,matterA.id,draft.work_product.id,secondDraftVersion);
             await call(a,`${base}/${draft.work_product.id}/versions`,{...initial,request_id:crypto.randomUUID(),expected_version_id:currentDraftVersion},'POST',[409]);
@@ -725,11 +745,12 @@ alter role supabase_auth_admin set search_path=auth;`);
         const connected=await call(a,'/projects',{name:'Connected acceptance matter',memory_enabled:false});
         await call(a,`/projects/${connected.id}/access`,{email:b.email,role:'viewer'});
         await call(a,'/user/onboarding',{}); await call(b,'/user/onboarding',{});
-        const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx('connectedjourneyneedle synthetic contract source. Governing law is Ontario.'));
+        const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx('connectedjourneyneedle original Ontario contract. The notice period is 30 days.'));
+        const amendment=await upload(a,'Connected-Amendment.docx',await docx('Executed amendment: replace the original notice clause with 47 days.'),{scope:'project',project_id:connected.id});
         await check('connected Chromium owner/viewer source draft history DOCX and revocation journey',async()=>{
             const { runConnectedMatter }=require(path.join(repo,'tests/browser/run-isolated-matter.cjs'));
             evidence.runtime.browser_host = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
-                matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,
+                matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,amendmentId:amendment.file.result.id,
                 owner:{email:a.email,password:a.password},viewer:{email:b.email,password:b.password},
             }});
         });

@@ -797,6 +797,15 @@ export type WorkProductReadResponse = { work_product: WorkProduct; version: Work
 export type WorkProductVersionSummary = Pick<WorkProductVersion, "id" | "work_product_id" | "revision" | "title" | "created_by" | "author_label" | "created_at">;
 export type WorkProductVersionPage = { current_version_id: string | null; versions: WorkProductVersionSummary[] };
 
+export type WorkProductSourceReplacementInput = { previous_index: number; replacement_index: number; rationale: string };
+export type WorkProductSourceReview = {
+  previous_revision: number;
+  previous_sources: WorkProductSource[];
+  replacement_sources: WorkProductSource[];
+  replacements: (WorkProductSourceReplacementInput & { recorded_at: string })[];
+  can_record: boolean;
+};
+
 export type WorkProductRecoveryFields = Pick<WorkProductDraftInput, "title" | "body" | "scope" | "assumptions" | "sources">;
 export type WorkProductRecoveryInput = {
  expected_user_id: string; sequence: number; work_product_id: string | null;

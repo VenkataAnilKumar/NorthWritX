@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { WorkProduct, WorkProductDraftInput, WorkProductSourceRef, WorkProductVersion, WorkProductSaveResponse, WorkProductReadResponse, WorkProductVersionPage } from "@northwrit/contracts";
+import type { WorkProduct, WorkProductDraftInput, WorkProductSourceRef, WorkProductVersion, WorkProductSaveResponse, WorkProductReadResponse, WorkProductVersionPage, WorkProductSourceReview } from "@northwrit/contracts";
 import type { Db } from "../../lib/supabase";
 import { checkProjectAccess } from "../../lib/access";
 import { can } from "../../lib/permissions";
@@ -80,6 +80,28 @@ export async function listWorkProductVersions(db: Db, actor: Actor, id: string, 
     const { data, error } = await db.from("work_product_versions").select("id,work_product_id,revision,title,created_by,author_label,created_at")
         .eq("work_product_id", id).order("revision", { ascending: false }).range(offset, offset + limit - 1);
     return error ? internalFailure(error) : ok({ current_version_id: access.data.product.current_version_id, versions: data });
+}
+
+const replacementInput = z.object({
+    previous_index: z.number().int().min(0).max(49),
+    replacement_index: z.number().int().min(0).max(49),
+    rationale: z.string().trim().min(1).refine(value => validText(value, 1000)),
+}).strict();
+
+export async function reviewWorkProductSources(
+    db: Db, actor: Actor, id: string, versionId: string, body?: { payload: unknown },
+): Promise<ServiceResult<WorkProductSourceReview>> {
+    const parsed = body && replacementInput.safeParse(body.payload);
+    if (parsed && !parsed.success) return failure("validation", "Select both source versions and explain why the replacement applies.");
+    const { data, error } = await db.rpc("review_work_product_sources", {
+        p_project_id: actor.projectId, p_product_id: id, p_version_id: versionId,
+        p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null, p_replacement: parsed?.data ?? null,
+    });
+    if (error?.code === "P0002") return failure("not_found", "Draft revision or predecessor not found.");
+    if (error?.code === "42501") return failure("forbidden", "Recording a replacement requires Matter editor access.");
+    if (error?.code === "P0001" || error?.code === "55P03")
+        return failure("conflict", "The draft, access or source references changed. Reopen the source review.");
+    return error ? internalFailure(error) : ok(data as WorkProductSourceReview);
 }
 
 export async function exportWorkProductVersion(db: Db, actor: Actor, id: string, versionId: string) {

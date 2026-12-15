@@ -5,7 +5,7 @@ import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { sendServiceFailure } from "../../lib/serviceResult";
 import { UUID_PATTERN } from "../../lib/uuid";
 import { buildContentDisposition } from "../../lib/storage";
-import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion } from "./workProducts.service";
+import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources } from "./workProducts.service";
 
 export const workProductsRouter = Router({ mergeParams: true });
 const actor = (req: Request, res: Response) => ({ projectId: String(req.params.projectId), userId: String(res.locals.userId), userEmail: res.locals.userEmail as string | undefined });
@@ -62,6 +62,16 @@ workProductsRouter.get("/:workProductId", asyncRoute(async (req,res) => {
 }));
 workProductsRouter.get("/:workProductId/versions/:versionId", asyncRoute(async (req,res) => {
     const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,req.params.versionId);
+    if (!result.ok) return void sendServiceFailure(res,result);
+    res.json(result.data);
+}));
+workProductsRouter.get("/:workProductId/versions/:versionId/source-review", asyncRoute(async (req, res) => {
+    const result = await reviewWorkProductSources(createServerSupabase(), actor(req,res), req.params.workProductId, req.params.versionId);
+    if (!result.ok) return void sendServiceFailure(res,result);
+    res.json(result.data);
+}));
+workProductsRouter.post("/:workProductId/versions/:versionId/source-review", asyncRoute(async (req, res) => {
+    const result = await reviewWorkProductSources(createServerSupabase(), actor(req,res), req.params.workProductId, req.params.versionId, { payload: req.body });
     if (!result.ok) return void sendServiceFailure(res,result);
     res.json(result.data);
 }));
