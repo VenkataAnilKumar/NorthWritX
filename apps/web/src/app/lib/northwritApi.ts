@@ -1,5 +1,7 @@
 import type {
     MatterMetadataInput,
+    NoticeReviewInput,
+    NoticeReviewResult,
     ResearchAssessment,
     ResearchAssessmentInput,
     ResearchAssessmentPage,
@@ -4775,6 +4777,12 @@ export function recordDraftClaimAssessment(projectId: string, id: string, versio
     input: WorkProductClaimInput, signal: AbortSignal): Promise<WorkProductClaimReview> {
     return apiRequest("work_products.save", draftClaimReviewPath(projectId, id, versionId), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+export function reviewDraftNotice(projectId: string, id: string, versionId: string, input: NoticeReviewInput): Promise<NoticeReviewResult> {
+    const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-review`;
+    return apiRequest("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
     });
 }
 export function saveWorkProduct(projectId: string, id: string | null, input: WorkProductDraftInput): Promise<WorkProductSaveResponse> {

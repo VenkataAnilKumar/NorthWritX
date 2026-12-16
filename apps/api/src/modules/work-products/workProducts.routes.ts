@@ -6,6 +6,7 @@ import { sendServiceFailure } from "../../lib/serviceResult";
 import { UUID_PATTERN } from "../../lib/uuid";
 import { buildContentDisposition } from "../../lib/storage";
 import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources, reviewWorkProductClaims } from "./workProducts.service";
+import { reviewNoticePeriod } from "./workProducts.service";
 
 export const workProductsRouter = Router({ mergeParams: true });
 const actor = (req: Request, res: Response) => ({ projectId: String(req.params.projectId), userId: String(res.locals.userId), userEmail: res.locals.userEmail as string | undefined });
@@ -83,6 +84,11 @@ workProductsRouter.get("/:workProductId/versions/:versionId/claim-review", async
 workProductsRouter.post("/:workProductId/versions/:versionId/claim-review", asyncRoute(async (req, res) => {
     const result = await reviewWorkProductClaims(createServerSupabase(), actor(req,res), req.params.workProductId, req.params.versionId, undefined, { payload: req.body });
     if (!result.ok) return void sendServiceFailure(res,result);
+    res.json(result.data);
+}));
+workProductsRouter.post("/:workProductId/versions/:versionId/notice-review", asyncRoute(async (req, res) => {
+    const result = await reviewNoticePeriod(createServerSupabase(), actor(req, res), req.params.workProductId, req.params.versionId, req.body);
+    if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);
 }));
 workProductsRouter.post("/:workProductId/versions/:versionId/export", asyncRoute(async (req,res) => {

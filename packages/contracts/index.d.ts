@@ -793,6 +793,32 @@ export type WorkProduct = {
 };
 
 export type WorkProductSaveResponse = { work_product: WorkProduct; version: WorkProductVersion; idempotent: boolean };
+export type NoticeReviewInput = {
+  playbook_id: string;
+  rule_id: string;
+  original: { source_index: number; excerpt: string };
+  amendment: { source_index: number; excerpt: string };
+  missing_schedule?: string;
+  audit_excerpt?: string;
+  save?: { request_id: string; preview_sha256: string };
+};
+export type NoticeReviewEvidence = {
+  source: WorkProductSource;
+  excerpt: string;
+  days: number;
+  text_revision: string;
+};
+export type NoticeReviewResult = {
+  preview_sha256: string;
+  original: NoticeReviewEvidence;
+  amendment: NoticeReviewEvidence;
+  rule: { playbook_id: string; playbook_name: string; id: string; name: string; criteria: string; ceiling_days: number; snapshot_sha256: string };
+  excess_days: number;
+  proposed_wording: string | null;
+  missing_schedule: string | null;
+  audit_excerpt: string | null;
+  saved?: WorkProductSaveResponse;
+};
 export type WorkProductReadResponse = {
   work_product: WorkProduct;
   version: WorkProductVersion;

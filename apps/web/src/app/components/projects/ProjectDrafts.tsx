@@ -17,6 +17,8 @@ import { useProjectDocumentState } from "./useProjectDocumentState";
 import { DraftRevisionComparison } from "./DraftRevisionComparison";
 import { DraftSourceReview } from "./DraftSourceReview";
 import { DraftClaimReview } from "./DraftClaimReview";
+import { DraftNoticeReview } from "./DraftNoticeReview";
+import { getDocumentFileUrl } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
 
 const dateLabel = (value: string) => new Date(value).toLocaleString();
@@ -157,6 +159,7 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                         return <li key={`${source.document_id}:${source.version_id}:${source.content_sha256}`} className="min-w-0 space-y-2 text-sm">
                                             <div className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 break-words font-medium text-foreground [overflow-wrap:anywhere]">{snapshot?.filename ?? sourceNames.get(source.document_id) ?? "Referenced document"}</p>{editable && <PillButtonUI tone="white" size="sm" onClick={() => state.setFields(old => ({ ...old, sources: old.sources.filter((_, i) => i !== index) }))} aria-label={`Remove source ${index + 1}`}>Remove</PillButtonUI>}</div>
                                             <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">Version ID: {source.version_id}<br />SHA-256: {source.content_sha256}</p>
+                                            {snapshot && <a className="text-sm text-muted-foreground underline" target="_blank" rel="noreferrer" href={getDocumentFileUrl(source.document_id, source.version_id)}>Open pinned version of {snapshot.filename}</a>}
                                             <FieldLabel htmlFor={`draft-locator-${index}`}>Source {index + 1} locator</FieldLabel><FormTextInput id={`draft-locator-${index}`} maxLength={200} placeholder="For example, section 4.2 or page 3" value={source.locator ?? ""} readOnly={!editable} onChange={event => state.setFields(old => ({ ...old, sources: old.sources.map((ref, i) => i === index ? { ...ref, locator: event.target.value } : ref) }))} />
                                         </li>;
                                     })}</ul>
@@ -165,6 +168,10 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                             </form></GlassCardUI>
                             {!state.readFailed && selected && <DraftClaimReview key={`claims:${selected.version.id}`}
                                 projectId={project.id} version={selected.version} sourceIndices={selected.source_indices} />}
+                            {editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&
+                                <DraftNoticeReview key={`notice:${selected.version.id}`} projectId={project.id} workspace={project.org_id ?? "personal"}
+                                    version={selected.version} disabled={state.dirty || busy}
+                                    onOpenReport={id => request(() => void state.open(id).then(() => state.loadList()))} />}
                             {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={`sources:${selected.version.id}`}
                                 projectId={project.id} productId={selected.work_product.id} versionId={selected.version.id} />}
                             {selected && <GlassCardUI><section aria-label="Revision history" className="min-w-0 space-y-3 p-5">

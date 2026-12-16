@@ -1,6 +1,6 @@
 # Phase 5D — Contract Intelligence
 
-**Product decision pending.** The proposed first increment covers a single contract review from source selection through a cited finding, a proposed edit and a saved draft report. It needs playbook checks and reporting (DR02–DR04). Review Grid (RV03) and drafting from precedent (DR01) are still selection decisions. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register)
+**DR02–DR04 pilot approved.** The first increment covers one notice clause from source selection through a cited finding, a proposed edit and a saved draft report. Review Grid (RV03) and drafting from precedent (DR01) are still selection decisions. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register)
 
 ## Requirements
 
@@ -18,7 +18,7 @@ A contract reviewer needs to identify the operative notice clause, compare it to
 2. Show a finding for the operative amendment, the relevant playbook rule, and the numerical difference. A reviewer can open the exact evidence, see which agreement clause was superseded, and inspect the proposed replacement wording. Report a missing schedule as unavailable evidence. Route the unaddressed audit-right clause to counsel.
 3. Generate a draft report that points to the same sources and proposed edit. Use the existing Matter work-product history for changes to the report. Keep review approval and approved export in the Phase 5E flow.
 
-The current playbook run stores `content_json` and checks the expected version of its review document. The contract fixture adds a dependency on more than one document and needs the exact rule snapshot used by the run. Reuse the existing playbook rule model, authorized source resolution, CiteCheck evidence and Matter draft history. The existing playbook worker can apply edits to an attached document, so the proposed Matter flow needs an explicitly selected proposal mode before using that worker. Verify source authority and version again before returning findings or recording a draft report. [CiteCheck evidence rules](NorthWrit-Phase-5C-CiteCheck-Plan.md#resolve-and-authorize-evidence)
+The notice review runs from the current saved revision in Matter Drafts. The reviewer selects two pinned source versions, designates the operative amendment and copies exact notice sentences. NorthWrit checks those sentences against indexed text and compares the operative number with one unconditional ceiling rule. A playbook owner with Matter edit access can copy the rule into a report in the same workspace. The preview records the pinned documents, indexed text revisions and a digest of the selected rule snapshot. Saving recomputes the preview using current access and evidence, then uses the existing idempotent Matter draft save. The workflow runs without a model and proposes wording in the report. Agreement interpretation, schedule availability and referral of audit issues remain reviewer decisions. [CiteCheck evidence rules](NorthWrit-Phase-5C-CiteCheck-Plan.md#resolve-and-authorize-evidence)
 
 ## Test and review
 
@@ -27,7 +27,7 @@ The current playbook run stores `content_json` and checks the expected version o
 | Agreement §4 provides 30 days of notice. The executed amendment expressly replaces §4 with 47 days. The selected playbook caps the notice period at 45 days. | Flag a two-day deviation. Cite the operative clause and rule, and show proposed 45-day wording for review. |
 | The cited insurance schedule is absent. The agreement is readable. | Show the missing schedule by name. Preserve the accessible notice evidence. |
 | The agreement gives one party audit rights. The playbook has no position on that clause. | Route the question to counsel and identify the clause. |
-| The reviewer edits the finding or a cited version changes while review is underway. | Preserve the historical result and surface the need to review the changed finding or evidence. |
+| The selected rule changes between preview and save. | Reject the stale preview. Previously saved reports retain their captured rule and cited versions. |
 | A viewer opens an authorized result. An unrelated user attempts to open it. | The viewer can inspect the report. The unrelated user receives no findings or sources. |
 | The reviewer opens the proposed edit and saved draft report. | The report, quoted clause, rule identity and proposed wording agree. The original clause remains inspectable. |
 

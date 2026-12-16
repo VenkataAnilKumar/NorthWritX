@@ -916,7 +916,14 @@ alter role supabase_auth_admin set search_path=auth;`);
         const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx([
             'connectedjourneyneedle original Ontario contract. The notice period is 30 days.',
             'The minimum insurance coverage is set out in the Insurance Schedule.',
+            'The customer may audit the supplier once per calendar year.',
         ]));
+        const playbook=await call(a,'/playbooks',{name:'Synthetic Ontario supplier playbook'});
+        await call(a,`/playbooks/${playbook.id}`,{content:{
+            name:playbook.name,
+            rules:[{id:'notice-ceiling',name:'Notice ceiling',concept:'Limit the notice period.',
+                standard:{name:'Standard',criteria:'The notice period must not exceed 45 days.'}}],
+        }},'PUT');
         const amendment=await upload(a,'Connected-Amendment.docx',await docx('Executed amendment: replace the original notice clause with 47 days.'),{scope:'project',project_id:connected.id});
         await until('connected amendment evidence indexed', async()=>{
             const indexed=await rest('/rpc/find_document_text',{p_user_id:a.id,p_user_email:a.email,p_workspace:'personal',p_scope:'document',p_query:'47 days',p_document_id:amendment.file.result.id});
@@ -925,7 +932,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         await check('connected Chromium owner/viewer source draft history DOCX and revocation journey',async()=>{
             const { runConnectedMatter }=require(path.join(repo,'tests/browser/run-isolated-matter.cjs'));
             evidence.runtime.browser_host = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
-                matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,amendmentId:amendment.file.result.id,
+                matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,amendmentId:amendment.file.result.id,playbookId:playbook.id,
                 owner:{email:a.email,password:a.password},viewer:{email:b.email,password:b.password},
             }});
         });

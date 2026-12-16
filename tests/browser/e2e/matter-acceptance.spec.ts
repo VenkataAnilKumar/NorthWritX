@@ -1,13 +1,14 @@
 // Connected acceptance: every response comes from disposable real services.
 // Provision only through apps/api/scripts/verify-source-journey.cjs --acceptance.
 import fs from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import JSZip from "../../../apps/api/node_modules/jszip";
 
 test("connected matter source draft export and two-user revocation", async ({ browser, baseURL }, testInfo) => {
     test.setTimeout(240_000);
     const fixture = JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8")) as {
-        matterId: string; foreignMatterId: string; foreignSourceId: string; sourceFile: string; amendmentId: string;
+        matterId: string; foreignMatterId: string; foreignSourceId: string; sourceFile: string; amendmentId: string; playbookId?: string;
         owner: { email: string; password: string }; viewer: { email: string; password: string };
     };
     // APIRequestContext shares these cookies but does not add a browser Origin.
@@ -157,9 +158,89 @@ test("connected matter source draft export and two-user revocation", async ({ br
         expect(foreignDocument.project_id).not.toBe(fixture.matterId);
         const foreign = await owner.request.post(`/api/projects/${fixture.matterId}/work-products`, { data: { request_id: crypto.randomUUID(), expected_version_id: null, title: "Rejected foreign source", body: "Never save", scope: "", assumptions: "", sources: [{ document_id: fixture.foreignSourceId, version_id: foreignDocument.current_version_id, content_sha256: foreignDocument.content_sha256 }] } });
         expect(foreign.status()).toBe(409);
+        let noticeReportPath: string | undefined;
+        if (fixture.playbookId) {
+            await owner.getByRole("button", { name: "New draft", exact: true }).click();
+            await owner.getByLabel("Draft title", { exact: true }).fill("Supplier notice review inputs");
+            await owner.getByLabel("Draft text", { exact: true }).fill("Review the original notice requirement and the governing amendment.");
+            await owner.getByLabel("Add matter document", { exact: true }).selectOption(source!.id);
+            await owner.getByLabel("Add matter document", { exact: true }).selectOption(fixture.amendmentId);
+            await owner.getByRole("button", { name: "Save revision", exact: true }).click();
+            const notice = owner.getByRole("region", { name: "Contract Intelligence", exact: true });
+            await notice.getByRole("button", { name: "Review contract notice", exact: true }).click();
+            await notice.getByLabel("Playbook", { exact: true }).selectOption(fixture.playbookId);
+            await notice.getByLabel("Notice rule", { exact: true }).selectOption("notice-ceiling");
+            await notice.getByLabel("Original agreement", { exact: true }).selectOption("0");
+            await notice.getByLabel("Operative amendment", { exact: true }).selectOption("1");
+            await notice.getByLabel("Original notice sentence", { exact: true }).fill("The notice period is 30 days.");
+            const amendmentQuote = "Executed amendment: replace the original notice clause with 47 days.";
+            await notice.getByLabel("Operative notice sentence", { exact: true }).fill(amendmentQuote);
+            await notice.getByLabel("Missing schedule named in the agreement (optional)", { exact: true }).fill("Insurance Schedule");
+            const auditQuote = "The customer may audit the supplier once per calendar year.";
+            await notice.getByLabel("Audit rights passage for counsel (optional)", { exact: true }).fill(auditQuote);
+            const previewResponse = owner.waitForResponse(response => response.url().endsWith("/notice-review"));
+            await notice.getByRole("button", { name: "Preview notice finding", exact: true }).click();
+            const preview = await previewResponse;
+            expect(preview.status()).toBe(200);
+            const previewData = preview.request().postDataJSON();
+            const finding = await preview.json();
+            const path = new URL(preview.url()).pathname;
+            expect(finding).toMatchObject({
+                original: { days: 30, source: { version_id: source!.current_version_id } },
+                amendment: { days: 47, excerpt: amendmentQuote }, rule: { ceiling_days: 45 },
+                excess_days: 2, proposed_wording: amendmentQuote.replace("47", "45"),
+                missing_schedule: "Insurance Schedule", audit_excerpt: auditQuote,
+            });
+            await expect(notice.getByText("Operative notice period exceeds the ceiling by 2 days", { exact: true })).toBeVisible();
+            await expect(notice.getByText(finding.proposed_wording, { exact: true })).toBeVisible();
+            await expect(notice.getByText("Unavailable evidence (reported by reviewer) · Insurance Schedule", { exact: true })).toBeVisible();
+            await expect(notice.getByText(auditQuote, { exact: true })).toBeVisible();
+            const pinnedLink = await notice.getByRole("link", { name: /^Connected-Amendment.docx/ }).getAttribute("href");
+            expect(pinnedLink).toContain(finding.amendment.source.version_id);
+            const pinnedFile = await owner.request.get(pinnedLink!);
+            expect(pinnedFile.status()).toBe(200);
+            expect(createHash("sha256").update(await pinnedFile.body()).digest("hex")).toBe(finding.amendment.source.content_sha256);
+            expect((await owner.request.post(path, { data: {
+                ...previewData, amendment: { source_index: 1, excerpt: "The notice period is 99 days." },
+            } })).status()).toBe(409);
+            const playbookPath = `/api/playbooks/${fixture.playbookId}`;
+            const playbook = await (await owner.request.get(playbookPath)).json();
+            expect((await owner.request.put(playbookPath, { data: {
+                content: { ...playbook.content, rules: playbook.content.rules.map((rule: { standard: object }) =>
+                    ({ ...rule, standard: { ...rule.standard, criteria: "The notice period must not exceed 46 days." } })) },
+            } })).status()).toBe(200);
+            const staleSave = await owner.request.post(path, { data: {
+                ...previewData, save: { request_id: crypto.randomUUID(), preview_sha256: finding.preview_sha256 },
+            } });
+            expect(staleSave.status()).toBe(409);
+            expect((await owner.request.put(playbookPath, { data: { content: playbook.content } })).status()).toBe(200);
+            const savedResponse = owner.waitForResponse(response => response.url().endsWith("/notice-review"));
+            await notice.getByRole("button", { name: "Save draft review report", exact: true }).click();
+            const savedNotice = await savedResponse;
+            expect(savedNotice.status()).toBe(200);
+            const savedFinding = await savedNotice.json();
+            noticeReportPath = `/api/projects/${fixture.matterId}/work-products/${savedFinding.saved.work_product.id}`;
+            const replay = await owner.request.post(path, { data: savedNotice.request().postDataJSON() });
+            expect(replay.status()).toBe(200);
+            expect((await replay.json()).saved).toMatchObject({
+                idempotent: true, version: { id: savedFinding.saved.version.id },
+            });
+            await notice.getByRole("button", { name: "Open saved report", exact: true }).click();
+            await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue(savedFinding.saved.version.body);
+            for (const marker of [finding.amendment.excerpt, finding.proposed_wording, finding.rule.snapshot_sha256,
+                "Insurance Schedule", auditQuote]) expect(savedFinding.saved.version.body).toContain(marker);
+            expect(createHash("sha256").update(await (await owner.request.get(pinnedLink!)).body()).digest("hex")).toBe(finding.amendment.source.content_sha256);
+            await owner.getByRole("button", { name: /^Connected advice/ }).click();
+            console.log("STEP pinned notice review, rule-change conflict and saved proposal verified");
+        }
         await signIn(viewer, fixture.viewer);
         console.log("STEP independent viewer signed in");
         await viewer.goto(`/projects/${fixture.matterId}/drafts`, { waitUntil: "domcontentloaded" });
+        if (noticeReportPath) {
+            await viewer.getByRole("button", { name: /^Contract notice review/ }).click();
+            await expect(viewer.getByLabel("Draft text", { exact: true })).toHaveValue(/exceeds the selected ceiling by 2 days/);
+            await expect(viewer.getByRole("region", { name: "Contract Intelligence" })).toHaveCount(0);
+        }
         await viewer.getByRole("button", { name: /^Connected advice/ }).click();
         await expect(viewer.getByLabel("Draft text", { exact: true })).toHaveAttribute("readonly", "");
         await expect(viewer.getByRole("button", { name: "New draft", exact: true })).toHaveCount(0);
@@ -194,6 +275,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
         expect(capability.e - Math.floor(Date.now() / 1000)).toBeLessThanOrEqual(3600);
         expect(capability.e - Math.floor(Date.now() / 1000)).toBeGreaterThan(3500);
         expect((await owner.request.delete(`/api/projects/${fixture.matterId}/access/${encodeURIComponent(fixture.viewer.email)}`)).ok()).toBe(true);
+        if (noticeReportPath) expect((await viewer.request.get(noticeReportPath)).status()).toBe(404);
         for (const resource of [`/api/projects/${fixture.matterId}`, base, `${base}/versions`, `${base}/versions/${saved.version.id}`, `/api/single-documents/${source!.id}/url`]) expect((await viewer.request.get(resource)).status()).toBe(404);
         expect((await viewer.request.get(`/api/single-documents/${source!.id}`)).status()).toBe(403);
         expect((await viewer.request.post(`${base}/versions/${history.current_version_id}/export`)).status()).toBe(404);

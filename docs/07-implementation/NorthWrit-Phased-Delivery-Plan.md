@@ -101,7 +101,7 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 | [5A — Policy before sends](NorthWrit-Phase-5A-Shield-Plan.md) | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Venkata approved the bounded, synthetic Matter Chat workflow on December 9. Protected-branch CI and broader Phase 5 controls remain open. |
 | [5B — Canadian research](NorthWrit-Phase-5B-Canadian-Research-Plan.md) | Permitted source adapters, Bearings, filters/provenance and research memo schema | Bounded Ontario pilot accepted on December 12, 2026. The connected workflow passed and Venkata approved the saved memo and citations. |
 | [5C — CiteCheck and evidence continuity](NorthWrit-Phase-5C-CiteCheck-Plan.md) | Four claim-support states, exact passage/version references and stale-evidence handling | Bounded Ontario and contract workflow cases verified, including source changes during saves and research as-of-date successors. Independent legal calibration remains open. |
-| [5D — Review Grid and Contract Intelligence](NorthWrit-Phase-5D-Contract-Review-Plan.md) | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | Proposed notice-clause increment and acceptance cases documented. Product selection is pending. |
+| [5D — Review Grid and Contract Intelligence](NorthWrit-Phase-5D-Contract-Review-Plan.md) | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | DR02–DR04 approved for a bounded notice-clause pilot in Matter Drafts. Review Grid and drafting from precedent are pending selection. |
 | 5E — Folio approval | Folio review and export bound to exact output and evidence versions | Output/evidence changes invalidate dependent approval; approval cannot be reused for a different action or version |
 | 5F — Legal acceptance | Score a cited Canadian research memo and a separate reviewed contract export | Product/legal rubric, named reviewer findings, false-support/error cases and unresolved limits recorded; all selected policy checks pass |
 
@@ -123,9 +123,9 @@ The 17 P0 rows form the baseline. Five P1 rows are proposed for the contract wor
 | RV05 | Auto-Sort | P1 · Unselected | 5D | Document engineering | Check assigned categories and record a manual correction. |
 | RV06 | Precedent Bank | P1 · Unselected | 5D | Knowledge owner | Retrieve an authorized precedent version and deny an inaccessible one. |
 | DR01 | Draft from Precedent | P1 · Proposed | 5D | Legal | Trace generated draft language to the approved precedent revision. |
-| DR02 | Playbooks | P1 · Proposed | 5D | Legal | Resolve the applicable playbook version and its 45-day ceiling. |
-| DR03 | Playbook Check and Redline | P1 · Proposed | 5D | Legal | Cite the controlling amendment and propose a distinguishable lawyer-reviewable edit. |
-| DR04 | Redline Report | P1 · Proposed | 5D | Legal | Compare report findings with the proposed edits and source versions. |
+| DR02 | Playbooks | P1 · Selected | 5D | Legal | Snapshot the selected playbook rule and resolve its 45-day ceiling. |
+| DR03 | Playbook Check and Redline | P1 · Selected | 5D | Legal | Verify the reviewer-designated amendment and propose a lawyer-reviewable edit. |
+| DR04 | Redline Report | P1 · Selected | 5D | Legal | Compare report findings with the proposed edits and source versions. |
 | MT03 | Privacy Setting | P0 · Baseline | 5A | Product and security | Change Matter privacy and test effective access across UI, API and jobs. |
 | SO03 | Review States | P0 · Baseline | 5E | Domain engineering | Finalize an approved revision and reject an export racing with invalidation. |
 | SO06 | Export (PDF, Excel, branding) | P1 · Unselected | 5E | Document engineering | Verify approved revision, content and branding in each selected export format. |

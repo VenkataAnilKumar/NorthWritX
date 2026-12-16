@@ -1,3 +1,4 @@
 export { listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources } from "./workProducts.drafts";
 export { listRecoveries, readRecovery, writeRecovery, pruneRecoveries } from "./workProducts.recovery";
 export { reviewWorkProductClaims } from "./workProducts.claims";
+export { reviewNoticePeriod } from "./workProducts.noticeReview";
