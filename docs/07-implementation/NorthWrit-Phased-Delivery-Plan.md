@@ -103,7 +103,7 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 | [5C — CiteCheck and evidence continuity](NorthWrit-Phase-5C-CiteCheck-Plan.md) | Four claim-support states, exact passage/version references and stale-evidence handling | Bounded Ontario and contract workflow cases verified, including source changes during saves and research as-of-date successors. Independent legal calibration remains open. |
 | [5D — Review Grid and Contract Intelligence](NorthWrit-Phase-5D-Contract-Review-Plan.md) | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | The DR02–DR04 notice-clause pilot passed production Chromium verification. Product and legal acceptance are pending. Review Grid and drafting from precedent are pending selection. |
 | [5E — Folio approval](NorthWrit-Phase-5E-Folio-Approval-Plan.md) | Folio review and DOCX export bound to exact output and evidence versions | Contract notice review, approval invalidation, and approved DOCX export passed connected verification. Phase 5F owns product and legal acceptance. |
-| 5F — Legal acceptance | Score a cited Canadian research memo and a separate reviewed contract export | Product/legal rubric, named reviewer findings, false-support/error cases and unresolved limits recorded; all selected policy checks pass |
+| [5F — Legal acceptance](NorthWrit-Phase-5F-Acceptance-Review.md) | Score a cited Canadian research memo and a separate reviewed contract export | Both bounded technical journeys passed on the same candidate. Product and legal dispositions and independent CiteCheck labels are pending. |
 
 ### Phase 5 acceptance register
 
