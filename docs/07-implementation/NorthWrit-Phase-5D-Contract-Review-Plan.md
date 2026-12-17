@@ -36,3 +36,15 @@ The notice review runs from the current saved revision in Matter Drafts. The rev
 On December 16, 2026, candidate `565b407` passed 26 isolated integration checks with a production web build and Linux Chromium. The run used real Auth, PostgREST, PostgreSQL, worker processing and file storage. The Chromium journey verified the 30-day agreement, 47-day executed amendment and 45-day playbook ceiling. It confirmed the two-day deviation, proposed 45-day wording, exact-version download checksum, unavailable insurance schedule and audit-rights referral. Changing the rule after preview blocked the stale save. Retrying a successful save returned the same report revision. The Matter viewer could read that report, and revoking Matter access blocked retrieval.
 
 The API build, 171 targeted API tests, web and browser type checks, targeted web lint and repository checks passed. The production build reported a warning from the existing DOCX editor dependency. The pilot uses no inference. Product and legal acceptance remain open, with approval of an exact report revision and approved export in Phase 5E. [Phase 5C reviewer worksheet](NorthWrit-Phase-5C-Legal-Calibration.md)
+
+## Pilot acceptance review
+
+The December 17 review matched the recorded Chromium run and its assertions to the approved scope. A fresh run passed 42 work-product and architecture tests. Legal findings and the applicability of the proposed language still require a named human reviewer. Use the synthetic supplier agreement, executed amendment and saved rule to record dates, reviewer names, and accept or return-for-changes decisions for these points.
+
+| Requirement | Observed behavior | Decision for the reviewer |
+| --- | --- | --- |
+| DR02 · Cited playbook check | The reviewer selects the applicable rule. The saved finding carries the rule text and fingerprint. Changing the rule after preview blocks save. | Confirm the selected rule applies to this agreement and that the 45-day ceiling reflects the intended policy. |
+| DR03 · Proposed wording | NorthWrit verifies the two source passages and shows that the reviewer-designated 47-day clause exceeds the ceiling by two days. The proposed wording specifies 45 days. The downloaded amendment kept its original checksum. | Confirm the amendment controls and the proposed wording is appropriate for the contract context. |
+| DR04 · Saved report | The saved draft preserved the clause, rule, proposal and exact evidence versions. It recorded the reviewer-reported missing insurance schedule and the audit clause for counsel. The viewer could reopen the report until Matter access was revoked. | Confirm the report makes the outstanding issues clear and is suitable as a draft handoff to counsel. |
+
+The Phase 5D test covers a single unconditional rule and an explicit amendment choice. The report stores cited document references as structured data and includes the rule fingerprint and text revision IDs in its body. Phase 5E needs server-managed dependency records to revalidate those inputs at approval and export. [Phase 5E plan](NorthWrit-Phase-5E-Folio-Approval-Plan.md)
