@@ -1,6 +1,6 @@
 # Phase 5E — Folio approval
 
-**Status.** Technical plan for SO03 and the approved DOCX path in SO05. Start with the Phase 5D contract notice report in Matter Drafts. Product and legal sign-off on the 5D pilot is pending. [Phase 5D acceptance review](NorthWrit-Phase-5D-Contract-Review-Plan.md#pilot-acceptance-review)
+**Status.** Evidence capture for the contract notice report is implemented and verified. Reviewer decisions and approved DOCX export are planned under SO03 and SO05. Product and legal sign-off on the 5D pilot is pending. [Phase 5D acceptance review](NorthWrit-Phase-5D-Contract-Review-Plan.md#pilot-acceptance-review)
 
 ## Requirements
 
@@ -28,6 +28,12 @@ The pilot proposes explicit designation of an existing Matter editor or owner by
 4. **Connect the Matter UI and verify.** Show permitted actions and reasons for changes or stale evidence. Add an isolated real-stack run with a separate reviewer, viewer and denied account. Review the saved decision and exported bytes in Chromium.
 
 The existing work-product resolver checks whether pinned bytes are readable. Approval needs to detect an updated cited document head or text generation and a changed selected rule even while the historical references remain readable. A different document upload and an unrelated rule change must leave the approval valid. Any report that uses earlier inputs should continue to name them in history.
+
+## Evidence capture verification
+
+Candidate `11a4fce` saves a backend-owned dependency snapshot in the same transaction as the notice report. The transaction checks the input draft revision, selected rule fingerprint, cited versions, file and text identities, and current document heads. A qualified reader sees an evidence warning when those dependencies change or become unavailable. The report remains readable with its original wording when Matter access permits. Legacy drafts and ordinary edited successors have no notice snapshot. Successor review will require server-side evidence validation before creating a new eligible revision.
+
+On December 17, 2026, 27 isolated integration checks passed after upgrading the schema from `69bc0c7`. The run verified idempotent report save, inaccessible snapshot storage, a stale snapshot rejected before creating a draft, and exact-version evidence checks. Unrelated uploads and unrelated rule edits kept the evidence current. A selected rule edit, cited document head change and unavailable indexed text made it stale. Production Chromium verified the warning and the unchanged report text. The API build, 171 targeted API tests, 21 migration-ledger tests, web and browser type checks, targeted lint and repository checks passed. The production build reported the existing DOCX editor dependency warning.
 
 ## Test and review
 
