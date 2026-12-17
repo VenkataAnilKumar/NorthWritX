@@ -50,11 +50,12 @@ export async function saveWorkProduct(db: Db, actor: Actor, workProductId: strin
         ? await db.rpc("save_work_product_notice_report", {
             ...args, p_origin_product_id: notice.productId, p_origin_version_id: notice.versionId, p_snapshot: notice.snapshot,
         })
-        : await db.rpc("save_work_product_version", { ...args, p_work_product_id: workProductId });
+        : await db.rpc(workProductId ? "save_work_product_review_successor" : "save_work_product_version",
+            { ...args, p_work_product_id: workProductId });
     if (error?.code === "P0002") return failure("not_found", "Matter or work product not found.");
     if (error?.code === "42501") return failure("forbidden", "Editing matter content requires editor access.");
     if (error?.code === "P0001" || error?.code === "55P03") return failure("conflict", "The draft, request identity or evidence changed. Reload and review before saving.");
-    return error ? internalFailure(error) : ok(data as { work_product: WorkProduct; version: WorkProductVersion; idempotent: boolean });
+    return error ? internalFailure(error) : ok(data as WorkProductSaveResponse);
 }
 
 async function productAccess(db: Db, actor: Actor, id: string) {

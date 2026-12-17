@@ -703,15 +703,65 @@ alter role supabase_auth_admin set search_path=auth;`);
             await call(a, `/projects/${matter.id}/access`, { email: b.email, role: 'viewer' });
             assert.equal((await call(b, reportPath)).notice_evidence_status, 'current');
             await call(b, reviewPath, inputs, 'POST', [403]);
+            const reviewerPath = `${drafts}/reviewer`;
+            const revisionReview = id => `${reportPath}/versions/${id}/review`;
+            const firstReviewPath = revisionReview(report.version.id);
+            const transition = (action, event, reason) => ({ action, expected_event_id: event,
+                request_id: crypto.randomUUID(), ...(reason ? { reason } : {}) });
+            await call(b,reviewerPath,undefined,'GET',[403]);
+            await call(a,reviewerPath,{email:b.email},'POST',[400]);
+            await call(a,reviewerPath,{email:a.email});
+            const initialReview = (await call(a,firstReviewPath)).review;
+            assert.equal(initialReview.state,'draft');
+            const submitted = (await call(a,firstReviewPath,transition('submit',null))).review;
+            assert.equal(submitted.state,'in_review');
+            await call(a,firstReviewPath,transition('approve',submitted.event_id),'POST',[403]);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'editor'});
+            await call(b,firstReviewPath,transition('approve',submitted.event_id),'POST',[403]);
+            assert.equal((await call(a,reviewerPath,{email:b.email})).reviewer.email,b.email);
+            const changes = (await call(b,firstReviewPath,transition('request_changes',submitted.event_id,
+                'Clarify that insurance evidence is still outstanding.'))).review;
+            assert.equal(changes.state,'changes_requested');
+            const next = await call(a,`${reportPath}/versions`,{
+                request_id:crypto.randomUUID(),expected_version_id:report.version.id,title:report.version.title,
+                body:report.version.body+'\n\nInsurance evidence remains outstanding.',
+                scope:report.version.scope,assumptions:report.version.assumptions,sources:pins,
+            });
+            assert.equal(next.notice_evidence_status,'current');
+            assert.equal((await call(a,firstReviewPath)).review.is_current,false);
+            await call(b,firstReviewPath,transition('approve',changes.event_id),'POST',[409]);
+            const nextReviewPath = revisionReview(next.version.id);
+            assert.equal((await call(a,nextReviewPath)).review.state,'draft');
+            await call(b,nextReviewPath,transition('approve',null),'POST',[409]);
+            const secondSubmission = (await call(a,nextReviewPath,transition('submit',null))).review;
+            await call(a,reviewerPath,undefined,'DELETE');
+            await call(b,nextReviewPath,transition('approve',secondSubmission.event_id),'POST',[403]);
+            await call(a,reviewerPath,{email:b.email});
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'viewer'});
+            await call(b,nextReviewPath,transition('approve',secondSubmission.event_id),'POST',[403]);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'editor'});
+            const decision = transition('approve',secondSubmission.event_id);
+            const approval = (await call(b,nextReviewPath,decision)).review;
+            assert.equal(approval.state,'approved');
+            assert.deepEqual((await call(b,nextReviewPath,decision)).review,approval);
+            await request(gatewayUrl+'/rest/v1','/work_product_review_events',b.token,undefined,'GET',[401,403]);
             await upload(a, 'Unrelated-Notice-Calendar.docx', await docx('Unrelated calendar.'), destination);
             await updateRules([rules[0], { ...rules[1], concept: 'Revised unrelated policy' }]);
             assert.equal((await call(b, reportPath)).notice_evidence_status, 'current');
+            assert.equal((await call(a,nextReviewPath)).review.state,'approved');
             const changed = { ...rules[0], standard: { ...rules[0].standard, criteria: 'The notice period must not exceed 46 days.' } };
             await updateRules([changed, rules[1]]);
             assert.equal((await call(b, reportPath)).notice_evidence_status, 'changed_or_unavailable');
+            const invalidated = (await call(b,nextReviewPath)).review;
+            assert.equal(invalidated.state,'in_review');
+            assert.equal(invalidated.evidence_current,false);
+            assert.deepEqual(invalidated.events.map(event=>event.action),['invalidated_evidence','approve','submit']);
+            await call(b,nextReviewPath,transition('approve',invalidated.event_id),'POST',[409]);
             await call(a, reviewPath, submission, 'POST', [409]);
             await updateRules(rules);
             assert.equal((await call(a, reportPath)).notice_evidence_status, 'current');
+            assert.equal((await call(a,nextReviewPath)).review.state,'in_review');
+            assert.equal((await call(b,nextReviewPath,transition('approve',invalidated.event_id))).review.state,'approved');
 
             // A new head invalidates the report evidence even though both
             // previously cited versions remain readable at the original digest.
@@ -719,7 +769,8 @@ alter role supabase_auth_admin set search_path=auth;`);
             const stale = await call(a, reportPath);
             assert.equal(stale.evidence_status, 'current');
             assert.equal(stale.notice_evidence_status, 'changed_or_unavailable');
-            assert.equal(stale.version.body, report.version.body);
+            assert.equal(stale.version.body, next.version.body);
+            assert.equal((await call(a,nextReviewPath)).review.events[0].action,'invalidated_evidence');
             const staleRpcId = crypto.randomUUID();
             await request(gatewayUrl+'/rest/v1','/rpc/save_work_product_notice_report',service,{
                 p_project_id:matter.id,p_actor_id:a.id,p_actor_email:a.email,p_origin_product_id:origin.work_product.id,
@@ -1004,7 +1055,10 @@ alter role supabase_auth_admin set search_path=auth;`);
         });
         const connected=await call(a,'/projects',{name:'Connected acceptance matter',memory_enabled:false});
         await call(a,`/projects/${connected.id}/access`,{email:b.email,role:'viewer'});
+        const reviewer=await account('synthetic-reviewer');
+        await call(a,`/projects/${connected.id}/access`,{email:reviewer.email,role:'editor'});
         await call(a,'/user/onboarding',{}); await call(b,'/user/onboarding',{});
+        await call(reviewer,'/user/onboarding',{});
         const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx([
             'connectedjourneyneedle original Ontario contract. The notice period is 30 days.',
             'The minimum insurance coverage is set out in the Insurance Schedule.',
@@ -1026,6 +1080,7 @@ alter role supabase_auth_admin set search_path=auth;`);
             evidence.runtime.browser_host = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
                 matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,amendmentId:amendment.file.result.id,playbookId:playbook.id,
                 owner:{email:a.email,password:a.password},viewer:{email:b.email,password:b.password},
+                reviewer:{email:reviewer.email,password:reviewer.password},
             }});
         });
         await check('revoked actor is excluded from indexed source search',async()=>{

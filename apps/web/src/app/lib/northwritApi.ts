@@ -15,6 +15,9 @@ import type {
     WorkProductClaimReview,
     WorkProductDraftInput,
     WorkProductReadResponse,
+    WorkProductReview,
+    WorkProductReviewer,
+    WorkProductReviewTransition,
     WorkProductSaveResponse,
     WorkProductSourceReplacementInput,
     WorkProductSourceReview,
@@ -4783,6 +4786,21 @@ export function reviewDraftNotice(projectId: string, id: string, versionId: stri
     const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-review`;
     return apiRequest("work_products.save", path, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    });
+}
+export function matterDraftReviewer(projectId: string, change?: { email: string } | null): Promise<{ reviewer: WorkProductReviewer | null }> {
+    const path = `${workProductPath(projectId)}/reviewer`;
+    if (change === undefined) return apiRequest("work_products.read", path);
+    if (change === null) return apiRequest("work_products.save", path, { method: "DELETE" });
+    return apiRequest("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change),
+    });
+}
+export function matterDraftReview(projectId: string, id: string, versionId: string, signal: AbortSignal, input?: WorkProductReviewTransition): Promise<{ review: WorkProductReview | null }> {
+    const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/review`;
+    if (!input) return apiRequest("work_products.read", path, { signal });
+    return apiRequest("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
 }
 export function saveWorkProduct(projectId: string, id: string | null, input: WorkProductDraftInput): Promise<WorkProductSaveResponse> {

@@ -18,6 +18,7 @@ import { DraftRevisionComparison } from "./DraftRevisionComparison";
 import { DraftSourceReview } from "./DraftSourceReview";
 import { DraftClaimReview } from "./DraftClaimReview";
 import { DraftNoticeReview } from "./DraftNoticeReview";
+import { DraftApprovalReview } from "./DraftApprovalReview";
 import { getDocumentFileUrl } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
 
@@ -128,7 +129,7 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="min-w-0 space-y-1 text-sm">
                                         <h3 className="font-medium text-foreground">{state.recovered ? "Recovered edits" : state.creating ? "New draft" : `Revision ${selected?.version.revision}${state.historical ? " · Historical" : " · Current when loaded"}`}</h3>
-                                        <p className="font-medium text-foreground">DRAFT — NOT APPROVED</p>
+                                        {!selected?.notice_evidence_status && <p className="font-medium text-foreground">DRAFT — NOT APPROVED</p>}
                                         {selected && <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">{selected.version.author_label} · {dateLabel(selected.version.created_at)}</p>}
                                         <p role="status" className="text-muted-foreground">{state.dirty ? "Unsaved changes" : state.creating ? "Not saved" : "Saved revision"}</p>
                                     </div>
@@ -168,6 +169,8 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 </fieldset>
                                 {selected && <p className="text-xs text-muted-foreground">Export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. Unsaved edits are excluded. Exports remain drafts and require professional review.</p>}
                             </form></GlassCardUI>
+                            {!state.readFailed && selected?.notice_evidence_status && <DraftApprovalReview key={`review:${selected.version.id}:${state.editorSession}`}
+                                projectId={project.id} version={selected.version} canAssign={project.access_role === "owner"} disabled={state.dirty || busy} />}
                             {!state.readFailed && selected && <DraftClaimReview key={`claims:${selected.version.id}`}
                                 projectId={project.id} version={selected.version} sourceIndices={selected.source_indices} />}
                             {editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&

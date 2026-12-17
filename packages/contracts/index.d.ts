@@ -792,7 +792,36 @@ export type WorkProduct = {
   updated_at: string;
 };
 
-export type WorkProductSaveResponse = { work_product: WorkProduct; version: WorkProductVersion; idempotent: boolean };
+export type NoticeEvidenceStatus = "current" | "changed_or_unavailable";
+export type WorkProductSaveResponse = {
+  work_product: WorkProduct;
+  version: WorkProductVersion;
+  idempotent: boolean;
+  notice_evidence_status?: NoticeEvidenceStatus;
+};
+export type WorkProductReviewer = { email: string; assigned_at: string; active: boolean };
+export type WorkProductReviewAction = "submit" | "request_changes" | "approve";
+export type WorkProductReviewTransition = {
+  action: WorkProductReviewAction;
+  expected_event_id: string | null;
+  request_id: string;
+  reason?: string;
+};
+export type WorkProductReview = {
+  state: "draft" | "in_review" | "changes_requested" | "approved";
+  is_current: boolean;
+  evidence_current: boolean;
+  event_id: string | null;
+  can_submit: boolean;
+  can_decide: boolean;
+  events: {
+    id: string;
+    action: WorkProductReviewAction | "invalidated_evidence";
+    actor_label: string;
+    reason: string | null;
+    created_at: string;
+  }[];
+};
 export type NoticeReviewInput = {
   playbook_id: string;
   rule_id: string;
@@ -824,7 +853,7 @@ export type WorkProductReadResponse = {
   version: WorkProductVersion;
   evidence_status: "current" | "changed_or_unavailable";
   /** Availability of the dependencies captured at notice-report creation. */
-  notice_evidence_status?: "current" | "changed_or_unavailable";
+  notice_evidence_status?: NoticeEvidenceStatus;
   /** Original snapshot positions for the visible sources when some are unavailable. */
   source_indices?: number[];
 };

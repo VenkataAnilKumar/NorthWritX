@@ -10,6 +10,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
     const fixture = JSON.parse(await fs.readFile(process.env.NORTHWRIT_ACCEPTANCE_MANIFEST!, "utf8")) as {
         matterId: string; foreignMatterId: string; foreignSourceId: string; sourceFile: string; amendmentId: string; playbookId?: string;
         owner: { email: string; password: string }; viewer: { email: string; password: string };
+        reviewer?: { email: string; password: string };
     };
     // APIRequestContext shares these cookies but does not add a browser Origin.
     // Use the actual web origin so negative writes exercise content permissions.
@@ -232,13 +233,54 @@ test("connected matter source draft export and two-user revocation", async ({ br
             expect(createHash("sha256").update(await (await owner.request.get(pinnedLink!)).body()).digest("hex")).toBe(finding.amendment.source.content_sha256);
             const loadedReport = await owner.request.get(noticeReportPath);
             expect((await loadedReport.json()).notice_evidence_status).toBe("current");
+            let reportText = savedFinding.saved.version.body;
+            if (fixture.reviewer) {
+                const review = owner.getByRole("region", { name: "Folio review", exact: true });
+                await review.getByRole("button", { name: "Manage Matter reviewer" }).click();
+                await review.getByLabel("Matter reviewer email", { exact: true }).fill(fixture.reviewer.email);
+                await review.getByRole("button", { name: "Assign reviewer", exact: true }).click();
+                await expect(review.getByText(fixture.reviewer.email, { exact: true })).toBeVisible();
+                await review.getByRole("button", { name: "Submit revision 1 for review" }).click();
+                await expect(review.getByText("In review · Revision 1", { exact: true })).toBeVisible();
+                const reviewerContext = await browser.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL! } });
+                try {
+                    const reviewer = await reviewerContext.newPage();
+                    reviewer.on("pageerror", error => pageErrors.push(error.message));
+                    await signIn(reviewer, fixture.reviewer);
+                    await reviewer.goto(`/projects/${fixture.matterId}/drafts`, { waitUntil: "domcontentloaded" });
+                    await reviewer.getByRole("button", { name: /^Contract notice review/ }).click();
+                    const reviewerPanel = reviewer.getByRole("region", { name: "Folio review", exact: true });
+                    await reviewerPanel.getByRole("button", { name: "Request changes", exact: true }).click();
+                    const reason = "Clarify that the audit-rights question remains with counsel.";
+                    await reviewerPanel.getByRole("textbox", { name: "Changes requested", exact: true }).fill(reason);
+                    await reviewerPanel.getByRole("button", { name: "Send changes request", exact: true }).click();
+                    await expect(reviewerPanel.getByText(reason, { exact: true })).toBeVisible();
+                    await review.getByRole("button", { name: "Reload review", exact: true }).click();
+                    await expect(review.getByText("Changes requested · Revision 1", { exact: true })).toBeVisible();
+                    reportText += "\n\nCounsel review of the audit-rights clause remains open.";
+                    await owner.getByLabel("Draft text", { exact: true }).fill(reportText);
+                    await owner.getByRole("button", { name: "Save revision", exact: true }).click();
+                    await review.getByRole("button", { name: "Submit revision 2 for review", exact: true }).click();
+                    await expect(review.getByText("In review · Revision 2", { exact: true })).toBeVisible();
+                    await reviewer.getByRole("button", { name: "Reload current revision", exact: true }).click();
+                    await reviewerPanel.getByRole("button", { name: "Approve revision 2", exact: true }).click();
+                    await expect(reviewerPanel.getByText("Approved · Revision 2", { exact: true })).toBeVisible();
+                    await review.getByRole("button", { name: "Reload review", exact: true }).click();
+                    await expect(review.getByText("Approved · Revision 2", { exact: true })).toBeVisible();
+                } finally { await reviewerContext.close(); }
+            }
             expect((await owner.request.put(playbookPath, { data: {
                 content: { ...playbook.content, rules: playbook.content.rules.map((rule: { standard: object }) =>
                     ({ ...rule, standard: { ...rule.standard, criteria: "The notice period must not exceed 44 days." } })) },
             } })).status()).toBe(200);
             await owner.getByRole("button", { name: "Reload current revision", exact: true }).click();
             await expect(owner.getByText("The notice review evidence has changed or is unavailable. Run a new notice review to refresh the report.", { exact: true })).toBeVisible();
-            await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue(savedFinding.saved.version.body);
+            await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue(reportText);
+            if (fixture.reviewer) {
+                const review = owner.getByRole("region", { name: "Folio review", exact: true });
+                await expect(review.getByText("In review · Revision 2", { exact: true })).toBeVisible();
+                await expect(review.getByText("Approval invalidated", { exact: true })).toBeVisible();
+            }
             expect((await owner.request.put(playbookPath, { data: { content: playbook.content } })).status()).toBe(200);
             await owner.getByRole("button", { name: /^Connected advice/ }).click();
             console.log("STEP pinned notice review, rule-change conflict and saved proposal verified");
