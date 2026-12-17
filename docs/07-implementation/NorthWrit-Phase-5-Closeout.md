@@ -14,6 +14,8 @@
 
 ## Sign-off record to complete
 
+Venkata is the named reviewer for the Phase 5 acceptance record. The product and legal dispositions and independent CiteCheck labels remain pending.
+
 Use the Phase 5F reviewer packet and record **Accept** or **Return for changes** for each output. A reviewer can apply the earlier decision to the identical Ontario wording and citations by recording that disposition for the Phase 5F copy. Record the reviewer name, role, date and any qualifications with each decision.
 
 | Output on candidate `00386b7` | Product disposition | Legal disposition |
