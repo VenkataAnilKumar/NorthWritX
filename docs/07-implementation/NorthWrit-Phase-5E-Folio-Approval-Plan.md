@@ -1,6 +1,6 @@
 # Phase 5E — Folio approval
 
-**Status.** Evidence capture for the contract notice report is implemented and verified. Reviewer decisions and approved DOCX export are planned under SO03 and SO05. Product and legal sign-off on the 5D pilot is pending. [Phase 5D acceptance review](NorthWrit-Phase-5D-Contract-Review-Plan.md#pilot-acceptance-review)
+**Status.** Contract notice evidence capture and revision-bound reviewer decisions are implemented. Approved DOCX export remains under SO05. Product and legal sign-off on the 5D pilot is pending. [Phase 5D acceptance review](NorthWrit-Phase-5D-Contract-Review-Plan.md#pilot-acceptance-review)
 
 ## Requirements
 
@@ -18,7 +18,7 @@ A reviewing lawyer needs to approve one saved revision of a work product and dow
 2. A designated reviewer with current Matter edit access requests changes with a reason or approves the exact revision. A changes request stays in that revision’s history. The editor saves and submits a successor after making corrections. An approved revision displays the reviewer and decision time.
 3. Keep the existing draft DOCX action and add an explicitly labelled **Export approved DOCX** action. The server confirms eligibility again after rendering. When evidence or review state has changed, show the reason and let the reviewer reopen the current report and its evidence. The approved DOCX records scope, limitations, sources, revision, reviewer and approval time.
 
-The pilot proposes explicit designation of an existing Matter editor or owner by a Matter owner. Reviewers must retain Matter edit access. Use distinct author and reviewer accounts in acceptance. Confirm the reviewer assignment and self-approval policy before broader rollout. Optional PDF or Excel formats and external delivery remain later decisions under SO06 and AG03. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register)
+For the pilot, a Matter owner designates one reviewer by the confirmed account email of an existing Matter editor or owner. Reviewers must retain Matter edit access, and the revision author cannot decide their own revision. The assignment grants review authority within the Matter and records the owner who made it. Optional PDF or Excel formats and external delivery remain later decisions under SO06 and AG03. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register)
 
 ## Architecture and implementation order
 
@@ -31,9 +31,17 @@ The existing work-product resolver checks whether pinned bytes are readable. App
 
 ## Evidence capture verification
 
-Candidate `11a4fce` saves a backend-owned dependency snapshot in the same transaction as the notice report. The transaction checks the input draft revision, selected rule fingerprint, cited versions, file and text identities, and current document heads. A qualified reader sees an evidence warning when those dependencies change or become unavailable. The report remains readable with its original wording when Matter access permits. Legacy drafts and ordinary edited successors have no notice snapshot. Successor review will require server-side evidence validation before creating a new eligible revision.
+Candidate `11a4fce` saves a backend-owned dependency snapshot in the same transaction as the notice report. The transaction checks the input draft revision, selected rule fingerprint, cited versions, file and text identities, and current document heads. An authorized reader sees an evidence warning when those dependencies change or become unavailable. The report remains readable with its original wording when Matter access permits. Older reports created before evidence capture require regeneration to enter review.
 
 On December 17, 2026, 27 isolated integration checks passed after upgrading the schema from `69bc0c7`. The run verified idempotent report save, inaccessible snapshot storage, a stale snapshot rejected before creating a draft, and exact-version evidence checks. Unrelated uploads and unrelated rule edits kept the evidence current. A selected rule edit, cited document head change and unavailable indexed text made it stale. Production Chromium verified the warning and the unchanged report text. The API build, 171 targeted API tests, 21 migration-ledger tests, web and browser type checks, targeted lint and repository checks passed. The production build reported the existing DOCX editor dependency warning.
+
+## Revision review
+
+Candidate `82cf37b` records submissions, changes requests, approvals and evidence invalidations in a backend-owned history. An editor submits the current saved revision. The designated reviewer checks its exact dependencies and can record a decision after submission. The server locks the relevant access and evidence records while checking the expected review event and current revision. Retrying the same decision preserves the original event.
+
+When an editor saves a successor whose source pins and dependencies still match, the server carries that snapshot forward and starts a separate draft review. Other successors remain ordinary drafts and need a new notice review before submission. A material change to a cited dependency records an invalidation on an approved revision. Restoring the input leaves the invalidation in history and requires a fresh decision. The approved-export step will need to bind the current decision, reviewer authority and evidence to the rendered DOCX bytes at finalization.
+
+On December 17, 2026, candidate `14e14a3` passed 27 isolated integration checks after upgrading from `ef9f559`. The only working-tree change during this run was this plan's documentation. Production Chromium exercised reviewer designation, submission, a saved changes request, a corrected successor, approval, and visible invalidation after a playbook edit using three distinct accounts. The API tests also verified denial of self-approval, unassigned or downgraded reviewers and historical revisions, as well as idempotent replay and explicit reapproval after evidence returns. The browser rerun waited for the recorded changes request before refreshing the author's view. The production build reported the existing DOCX editor dependency warning. The API build, 192 targeted API and migration tests, 210 project web tests, scoped lint, type checks and repository checks passed.
 
 ## Test and review
 
