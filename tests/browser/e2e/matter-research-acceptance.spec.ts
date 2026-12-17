@@ -116,13 +116,14 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await expect(page.getByRole("button", { name: "Research", exact: true })).toHaveCount(0);
 });
 
-test("Ontario research saves and reopens an attributed statute memo", async ({ page }) => {
+test("Ontario research saves and reopens an attributed statute memo", async ({ page, browser }) => {
     test.setTimeout(180_000);
     page.setDefaultTimeout(20_000);
     page.setDefaultNavigationTimeout(60_000);
     const fixture = await readFixture();
     test.skip(!fixture.researchOntario, "This run uses the synthetic collection");
     const research = await openResearch(page, fixture);
+    const scopeStarted = performance.now();
     const question = "Two Ontario businesses agree to use email for their routine services agreement. The supplier sends an offer inviting reply to a named address and the buyer replies with unqualified acceptance. Can both be expressed by email?";
     const finding = [
         "On the stated facts, the supplier may make the offer and the buyer may express acceptance by email under s. 19(1)(a).",
@@ -157,6 +158,7 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     await expect(page).toHaveURL(/memo=[0-9a-f-]+/);
     await expect(research.getByText(finding, { exact: true })).toBeVisible();
     const memoUrl = page.url();
+    const memoSaved = performance.now();
     const citeCheck = research.getByRole("region", { name: "CiteCheck" });
     const claim = "Section 19(2) allows the parties";
     const context = "Section 19(2) allows the parties to agree otherwise.";
@@ -184,6 +186,7 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     await research.getByRole("link", { name: "Back to saved memo" }).click();
     await expect(page).toHaveURL(memoUrl);
     await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
+    const citationsStarted = performance.now();
     for (const label of sectionLabels) {
         await research.getByRole("link", { name: `Open exact passage for ${label}`, exact: true }).click();
         await expect(page).toHaveURL(/version=on-eca-2000-2020-05-15-through-2026-11-27.*digest=[a-f0-9]{64}/);
@@ -192,6 +195,7 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
         await expect(research.getByRole("link", { name: "Ontario e-Laws source" })).toHaveAttribute("href", "https://www.ontario.ca/laws/statute/00e17");
         await page.goto(memoUrl, { waitUntil: "domcontentloaded" });
     }
+    const citationsReopened = performance.now();
     const memosUrl = `/api/projects/${fixture.matterId}/research/memos`;
     const headers = { Origin: new URL(memoUrl).origin };
     const replay = await page.request.post(memosUrl, { headers, data: memoInput });
@@ -247,4 +251,17 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     await research.getByRole("link", { name: "Open predecessor memo" }).click();
     await expect(page).toHaveURL(memoUrl);
     await expect(citeCheck.getByText(context, { exact: true })).toBeVisible();
+    if (process.env.NORTHWRIT_BROWSER_REPORT) {
+        const platform = await page.evaluate(() => navigator.platform);
+        await fs.writeFile(process.env.NORTHWRIT_BROWSER_REPORT, JSON.stringify({
+            platform: /^Win/i.test(platform) ? "windows" : /^Mac/i.test(platform) ? "macos" : /^Linux/i.test(platform) ? "linux" : "unknown",
+            version: browser.version(),
+            cases: {
+                scope_and_save_ms: Math.round(memoSaved - scopeStarted),
+                citecheck_save_and_reopen_ms: Math.round(citationsStarted - memoSaved),
+                exact_citations_ms: Math.round(citationsReopened - citationsStarted),
+                stale_request_and_successor_ms: Math.round(performance.now() - citationsReopened),
+            },
+        }), { mode: 0o600 });
+    }
 });

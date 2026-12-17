@@ -2,6 +2,7 @@
 // Provision only through apps/api/scripts/verify-source-journey.cjs --acceptance.
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import JSZip from "../../../apps/api/node_modules/jszip";
 
@@ -11,6 +12,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
         matterId: string; foreignMatterId: string; foreignSourceId: string; sourceFile: string; amendmentId: string; playbookId?: string;
         owner: { email: string; password: string }; viewer: { email: string; password: string };
         reviewer?: { email: string; password: string };
+        retainReviewArtifacts?: boolean;
     };
     // APIRequestContext shares these cookies but does not add a browser Origin.
     // Use the actual web origin so negative writes exercise content permissions.
@@ -21,6 +23,8 @@ test("connected matter source draft export and two-user revocation", async ({ br
     owner.setDefaultNavigationTimeout(45_000); viewer.setDefaultNavigationTimeout(45_000);
     const pageErrors: string[] = [];
     let downloadCount = 0;
+    let approvedBytes: Buffer | undefined;
+    let contract: unknown;
     for (const page of [owner, viewer]) page.on("pageerror", error => pageErrors.push(error.message));
     async function signIn(page: Page, account: { email: string; password: string }) {
         const sessionCheck = page.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/session");
@@ -40,7 +44,9 @@ test("connected matter source draft export and two-user revocation", async ({ br
         expect(download.suggestedFilename()).toMatch(expectedName);
         const localDownload = testInfo.outputPath(`revision-${++downloadCount}.docx`);
         await download.saveAs(localDownload);
-        const zip = await JSZip.loadAsync(await fs.readFile(localDownload));
+        const bytes = await fs.readFile(localDownload);
+        if (fixture.retainReviewArtifacts && name === "Export approved DOCX") approvedBytes = bytes;
+        const zip = await JSZip.loadAsync(bytes);
         return zip.file("word/document.xml")!.async("string");
     }
     try {
@@ -48,9 +54,6 @@ test("connected matter source draft export and two-user revocation", async ({ br
         const browserPlatform = /^Win/i.test(platform) ? "windows" : /^Mac/i.test(platform) ? "macos" : /^Linux/i.test(platform) ? "linux" : "unknown";
         if (process.env.NORTHWRIT_EXPECT_BROWSER_PLATFORM) {
             expect(browserPlatform).toBe(process.env.NORTHWRIT_EXPECT_BROWSER_PLATFORM);
-        }
-        if (process.env.NORTHWRIT_BROWSER_REPORT) {
-            await fs.writeFile(process.env.NORTHWRIT_BROWSER_REPORT, JSON.stringify({ platform: browserPlatform, version: browser.version() }), { mode: 0o600 });
         }
         await signIn(owner, fixture.owner);
         console.log("STEP owner signed in");
@@ -161,6 +164,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
         expect(foreign.status()).toBe(409);
         let noticeReportPath: string | undefined;
         if (fixture.playbookId) {
+            const reviewStarted = performance.now();
             await owner.getByRole("button", { name: "New draft", exact: true }).click();
             await owner.getByLabel("Draft title", { exact: true }).fill("Supplier notice review inputs");
             await owner.getByLabel("Draft text", { exact: true }).fill("Review the original notice requirement and the governing amendment.");
@@ -234,6 +238,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
             const loadedReport = await owner.request.get(noticeReportPath);
             expect((await loadedReport.json()).notice_evidence_status).toBe("current");
             let reportText = savedFinding.saved.version.body;
+            const reportSaved = performance.now();
             if (fixture.reviewer) {
                 const review = owner.getByRole("region", { name: "Folio review", exact: true });
                 await review.getByRole("button", { name: "Manage Matter reviewer" }).click();
@@ -268,13 +273,54 @@ test("connected matter source draft export and two-user revocation", async ({ br
                     await expect(reviewerPanel.getByText("Approved · Revision 2", { exact: true })).toBeVisible();
                     await review.getByRole("button", { name: "Reload review", exact: true }).click();
                     await expect(review.getByText("Approved · Revision 2", { exact: true })).toBeVisible();
+                    const exportStarted = performance.now();
                     const approvedDocx = await downloadXml(owner, "Export approved DOCX", /approved r2\.docx$/);
+                    const exportFinished = performance.now();
                     for (const marker of ["APPROVED WORK PRODUCT", "Revision 2", "Reviewed by", "Evidence SHA-256",
                         "Counsel review of the audit-rights clause remains open.", finding.amendment.source.version_id]) {
                         expect(approvedDocx).toContain(marker);
                     }
                     expect(approvedDocx).not.toContain("DRAFT — NOT APPROVED");
                     expect(await downloadXml(owner, "Export revision 2 DOCX")).toContain("DRAFT — NOT APPROVED");
+                    if (fixture.retainReviewArtifacts && process.env.NORTHWRIT_BROWSER_REPORT) {
+                        const persisted = await owner.request.get(noticeReportPath);
+                        expect(persisted.ok()).toBe(true);
+                        const { version } = await persisted.json();
+                        const decision = await owner.request.get(`${noticeReportPath}/versions/${version.id}/review`);
+                        expect(decision.ok()).toBe(true);
+                        const { review: approval } = await decision.json();
+                        expect(approvedDocx).toContain(approval.event_id);
+                        expect(approvedDocx).toContain(version.id);
+                        const output = dirname(process.env.NORTHWRIT_BROWSER_REPORT);
+                        const files = [
+                            { filename: "Synthetic-Original-Agreement.docx", bytes: await fs.readFile(fixture.sourceFile), sha256: finding.original.source.content_sha256 },
+                            { filename: "Synthetic-Executed-Amendment.docx", bytes: await pinnedFile.body(), sha256: finding.amendment.source.content_sha256 },
+                            { filename: "Synthetic-Approved-Notice-Report.docx", bytes: approvedBytes! },
+                        ];
+                        for (const { filename, bytes, sha256 } of files) {
+                            if (sha256) expect(createHash("sha256").update(bytes).digest("hex")).toBe(sha256);
+                            await fs.writeFile(join(output, filename), bytes, { mode: 0o600 });
+                        }
+                        contract = {
+                            report_version_id: version.id,
+                            revision: version.revision,
+                            approval_id: approval.event_id,
+                            reviewer_label: approval.events[0].actor_label,
+                            approved_at: approval.events[0].created_at,
+                            sources: [finding.original, finding.amendment],
+                            rule: finding.rule,
+                            excess_days: finding.excess_days,
+                            proposed_wording: finding.proposed_wording,
+                            missing_schedule: finding.missing_schedule,
+                            audit_excerpt: finding.audit_excerpt,
+                            cases: {
+                                pinned_notice_report_ms: Math.round(reportSaved - reviewStarted),
+                                reviewer_handoff_ms: Math.round(exportStarted - reportSaved),
+                                approved_docx_ms: Math.round(exportFinished - exportStarted),
+                            },
+                            files: files.map(({ filename, bytes }) => ({ filename, sha256: createHash("sha256").update(bytes).digest("hex") })),
+                        };
+                    }
                 } finally { await reviewerContext.close(); }
             }
             expect((await owner.request.put(playbookPath, { data: {
@@ -394,5 +440,8 @@ test("connected matter source draft export and two-user revocation", async ({ br
         await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue("Private edits preserved across Back and Forward.");
         console.log("STEP private recovery after fresh sign-in and browser history passed");
         expect(pageErrors).toEqual([]);
+        if (process.env.NORTHWRIT_BROWSER_REPORT)
+            await fs.writeFile(process.env.NORTHWRIT_BROWSER_REPORT,
+                JSON.stringify({ platform: browserPlatform, version: browser.version(), contract }), { mode: 0o600 });
     } finally { await ownerContext.close(); await viewerContext.close(); }
 });

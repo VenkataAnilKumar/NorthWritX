@@ -38,6 +38,8 @@ const webPort = Number(option('--web-port', '3014'));
 const authPort = gatewayPort + 1, restPort = gatewayPort + 2;
 const workRoot = option('--work-root', os.tmpdir());
 const evidenceFile = path.resolve(option('--evidence', '/tmp/northwrit-source-journey-evidence.json'));
+const reviewArtifacts = option('--review-artifacts', null);
+const reviewFiles = ['Synthetic-Original-Agreement.docx', 'Synthetic-Executed-Amendment.docx', 'Synthetic-Approved-Notice-Report.docx'];
 const secrets = [];
 const secret = () => { const value = crypto.randomBytes(32).toString('hex'); secrets.push(value); return value; };
 const clean = text => {
@@ -83,7 +85,12 @@ async function request(base, resource, token, body, method = body === undefined 
     assert(expected.includes(response.status), `${method} ${resource.split('?')[0]} returned ${response.status}: ${clean(text).slice(0,500)}`);
     return text ? JSON.parse(text) : null;
 }
-async function check(name, fn) { await fn(); evidence.checks.push({ name, status: 'passed' }); console.log('PASS ' + name); }
+async function check(name, fn) {
+    const started = performance.now();
+    await fn();
+    evidence.checks.push({ name, status: 'passed', elapsed_ms: Math.round(performance.now() - started) });
+    console.log('PASS ' + name);
+}
 async function stopWorker() {
     if (!worker || worker.exitCode !== null) return;
     worker.kill('SIGTERM');
@@ -119,6 +126,10 @@ async function main() {
     assert(!researchBrowser || (!acceptance && !shieldLive), 'Run --research-browser separately');
     assert(!researchOntario || researchBrowser, 'Use --research-ontario with --research-browser');
     assert(!shieldLive || !acceptance, 'Run --shield-live separately from --acceptance');
+    if (reviewArtifacts) {
+        assert(acceptance && fs.statSync(reviewArtifacts).isDirectory(), 'Use --review-artifacts with --acceptance and a private output directory');
+        for (const filename of reviewFiles) assert(!fs.existsSync(path.join(reviewArtifacts, filename)), 'Use an empty review artifact destination');
+    }
     for(const port of [apiPort,gatewayPort,authPort,restPort,...(connectedBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
     const disk=fs.statfsSync(repo);
     assert(disk.bavail*disk.bsize>=2*1024**3,'At least 2 GiB of free disk is required before creating the isolated Docker stack');
@@ -310,12 +321,18 @@ alter role supabase_auth_admin set search_path=auth;`);
                 });
             }
             const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
-            await runConnectedMatter({
+            const browserEvidence = await runConnectedMatter({
                 repo, work, webPort, apiUrl, until, signal: cancellation.signal,
                 research: true, production: productionWeb,
                 fixture: { matterId: matterA.id, unavailableMatterId: otherMatter.id, researchOntario,
                     owner: { email: a.email, password: a.password } },
             });
+            if (browserEvidence) {
+                const { cases, ...host } = browserEvidence;
+                evidence.research_cases = cases;
+                evidence.runtime.browser_host = host;
+            }
+            evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
             const memoPath = `/projects/${matterA.id}/research/memos`;
             const { items, next_cursor } = await call(a, memoPath);
             assert.equal(items.length, researchOntario ? 2 : 50);
@@ -1185,11 +1202,14 @@ alter role supabase_auth_admin set search_path=auth;`);
         },90000);
         await check('connected Chromium owner/viewer source draft history DOCX and revocation journey',async()=>{
             const { runConnectedMatter }=require(path.join(repo,'tests/browser/run-isolated-matter.cjs'));
-            evidence.runtime.browser_host = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
+            const { contract, ...host } = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
                 matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,amendmentId:amendment.file.result.id,playbookId:playbook.id,
+                retainReviewArtifacts: Boolean(reviewArtifacts),
                 owner:{email:a.email,password:a.password},viewer:{email:b.email,password:b.password},
                 reviewer:{email:reviewer.email,password:reviewer.password},
             }});
+            evidence.runtime.browser_host = host;
+            if (contract) evidence.contract_review = contract;
         });
         await check('revoked actor is excluded from indexed source search',async()=>{
             const params={p_user_id:a.id,p_user_email:a.email,p_workspace:'personal',p_scope:'project',p_query:'connectedjourneyneedle',p_project_id:connected.id,p_document_id:null,p_version_id:null,p_limit:10,p_offset:0};
@@ -1203,6 +1223,11 @@ alter role supabase_auth_admin set search_path=auth;`);
         evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
         evidence.runtime.workers='separate disposable worker, paused only for deterministic queued revocation';
         evidence.download_limit='New source URLs recheck the issuing account and exact source identity at redemption; original links are denied after revocation. Legacy object-store URLs retain their original expiry.';
+    }
+    if (reviewArtifacts) {
+        assert(evidence.contract_review, 'The browser must complete the approved report workflow before retaining reviewer copies');
+        for (const filename of reviewFiles)
+            fs.copyFileSync(path.join(work, filename), path.join(reviewArtifacts, filename), fs.constants.COPYFILE_EXCL);
     }
     evidence.status='passed';
 }

@@ -99,7 +99,8 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
         browser = spawn(process.execPath,[path.join(repo,'tests/browser/node_modules/@playwright/test/cli.js'),'test','--config',configPath,`--project=${browserProject}`,'--workers=1','--retries=0','--reporter=list','--output',path.join(work,'browser-output')], { cwd:repo, env:browserEnv,detached:true,stdio:['ignore',log,log] }); fs.closeSync(log);
         const code = await new Promise((resolve,reject) => {browser.once('error',reject); browser.once('exit',resolve);});
         if (code !== 0) throw new Error('Connected browser acceptance failed: '+fs.readFileSync(browserLog,'utf8').slice(-3800));
-        if (!specialProject) return { ...JSON.parse(fs.readFileSync(browserReport, 'utf8')), transport: remoteEndpoint ? 'remote' : 'local' };
+        if (!specialProject || fs.existsSync(browserReport))
+            return { ...JSON.parse(fs.readFileSync(browserReport, 'utf8')), transport: remoteEndpoint ? 'remote' : 'local' };
     } finally {
         signal.removeEventListener('abort', onAbort);
         await stop(browser);
