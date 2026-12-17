@@ -254,7 +254,8 @@ test("connected matter source draft export and two-user revocation", async ({ br
                     const reason = "Clarify that the audit-rights question remains with counsel.";
                     await reviewerPanel.getByRole("textbox", { name: "Changes requested", exact: true }).fill(reason);
                     await reviewerPanel.getByRole("button", { name: "Send changes request", exact: true }).click();
-                    await expect(reviewerPanel.getByText(reason, { exact: true })).toBeVisible();
+                    await expect(reviewerPanel.getByText("Changes requested · Revision 1", { exact: true })).toBeVisible();
+                    await expect(reviewerPanel.getByRole("list", { name: "Review history" }).getByText(reason, { exact: true })).toBeVisible();
                     await review.getByRole("button", { name: "Reload review", exact: true }).click();
                     await expect(review.getByText("Changes requested · Revision 1", { exact: true })).toBeVisible();
                     reportText += "\n\nCounsel review of the audit-rights clause remains open.";
