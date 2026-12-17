@@ -1027,10 +1027,21 @@ alter role supabase_auth_admin set search_path=auth;`);
             await call(b, `/chat/${id}`, undefined, 'GET', [404]);
             await call(a, `/projects/${project.id}`, undefined, 'DELETE');
         });
-        const queueMatterMemory = async () => {
+        const queueMatterMemory = async ({ throughOrganization = false } = {}) => {
             await stopWorker();
-            const project = await call(a, '/projects', {name:'Synthetic matter memory access check', memory_enabled:true});
-            await call(a, `/projects/${project.id}/access`, {email:b.email, role:'editor'});
+            const project = await call(a, '/projects', {
+                name:'Synthetic matter memory access check', memory_enabled:true,
+                ...(throughOrganization ? {org_id:orgA.id, visibility:'private'} : {}),
+            });
+            if (throughOrganization) {
+                await call(b, `/projects/${project.id}`, undefined, 'GET', [404]);
+                const opened = await call(a, `/projects/${project.id}`, {visibility:'organization'}, 'PATCH');
+                assert.equal(opened.visibility, 'organization');
+                assert.equal((await call(b, `/projects/${project.id}`)).access_role, 'editor');
+                await call(b, `/projects/${project.id}`, {visibility:'private'}, 'PATCH', [403]);
+            } else {
+                await call(a, `/projects/${project.id}/access`, {email:b.email, role:'editor'});
+            }
             const {id} = await call(a, '/chat/create', {project_id:project.id});
             await call(a, `/chat/${id}`, {title:'Synthetic queued memory fixture'}, 'PATCH');
             completeFixtureTurn = true;
@@ -1059,6 +1070,20 @@ alter role supabase_auth_admin set search_path=auth;`);
             const {project, jobId, memory, before} = await queueMatterMemory();
             const callsBefore = heldTurns + completedFixtureTurns;
             await revokeEditor(project);
+            await startWorker();
+            const job = await finishedMemoryJob(jobId);
+            assert.equal(job.status, 'done');
+            assert.deepEqual(job.result, {skipped:'inaccessible'});
+            assert.equal(heldTurns + completedFixtureTurns, callsBefore);
+            assert.deepEqual(await memory(), before);
+            await call(a, `/projects/${project.id}`, undefined, 'DELETE');
+        });
+        await check('making a Matter private removes inherited organization access before queued work', async () => {
+            const {project, jobId, memory, before} = await queueMatterMemory({throughOrganization:true});
+            const callsBefore = heldTurns + completedFixtureTurns;
+            const closed = await call(a, `/projects/${project.id}`, {visibility:'private'}, 'PATCH');
+            assert.equal(closed.visibility, 'private');
+            await call(b, `/projects/${project.id}`, undefined, 'GET', [404]);
             await startWorker();
             const job = await finishedMemoryJob(jobId);
             assert.equal(job.status, 'done');
