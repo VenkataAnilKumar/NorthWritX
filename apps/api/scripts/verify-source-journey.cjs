@@ -743,14 +743,111 @@ alter role supabase_auth_admin set search_path=auth;`);
             const decision = transition('approve',secondSubmission.event_id);
             const approval = (await call(b,nextReviewPath,decision)).review;
             assert.equal(approval.state,'approved');
+            assert.equal(approval.can_export,true);
             assert.deepEqual((await call(b,nextReviewPath,decision)).review,approval);
             await request(gatewayUrl+'/rest/v1','/work_product_review_events',b.token,undefined,'GET',[401,403]);
+            const exportPath = (version, event) => `${reportPath}/versions/${version}/approved-export?approval_id=${event}`;
+            const approveExport = (who,event) => fetch(apiUrl+exportPath(next.version.id,event),{
+                method:'POST',headers:{Authorization:`Bearer ${who.token}`},signal:AbortSignal.timeout(30000),
+            });
+            const approvedFile = async (who,event) => {
+                const response=await approveExport(who,event);
+                assert.equal(response.status,200);
+                assert.match(response.headers.get('content-disposition'),/approved r2\.docx/);
+                assert.equal(response.headers.get('cache-control'),'private, no-store');
+                return Buffer.from(await response.arrayBuffer());
+            };
+            const rejectedExport = async (response,status) => {
+                assert.equal(response.status,status);
+                assert.equal(response.headers.get('content-disposition'),null);
+                assert.match(response.headers.get('content-type'),/json/);
+                if(status===409) assert.equal((await response.json()).code,'approval_stale');
+            };
+            const exportViewer=await account('synthetic-export-viewer');
+            await rejectedExport(await approveExport(exportViewer,approval.event_id),404);
+            await call(a,`/projects/${matter.id}/access`,{email:exportViewer.email,role:'viewer'});
+            await rejectedExport(await approveExport(a,submitted.event_id),409);
+            await rejectedExport(await fetch(apiUrl+exportPath(report.version.id,approval.event_id),{
+                method:'POST',headers:{Authorization:`Bearer ${a.token}`},signal:AbortSignal.timeout(30000),
+            }),409);
+            const bytesApproved = await approvedFile(exportViewer,approval.event_id);
+            const JSZip=require(path.join(repo,'apps/api/node_modules/jszip'));
+            const approvedXml=await (await JSZip.loadAsync(bytesApproved)).file('word/document.xml').async('string');
+            for(const marker of ['APPROVED WORK PRODUCT','Insurance evidence remains outstanding.',approval.event_id,next.version.id,
+                approval.events[0].actor_label, 'Evidence SHA-256', pins[0].version_id, pins[1].content_sha256, 'Limitations'])
+                assert(approvedXml.includes(marker),`Approved DOCX missing ${marker}`);
+            assert(!approvedXml.includes('DRAFT — NOT APPROVED'));
+            const exportRow = JSON.parse(docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                `select row_to_json(e) from public.work_product_approved_exports e where version_id='${next.version.id}'`]));
+            assert.equal(exportRow.file_sha256,hash(bytesApproved));
+            assert.equal(exportRow.approval_id,approval.event_id);
+            assert.equal(exportRow.exported_by,exportViewer.id);
+            assert(approvedXml.includes(exportRow.evidence_sha256));
+            await request(gatewayUrl+'/rest/v1','/work_product_approved_exports',exportViewer.token,undefined,'GET',[401,403]);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'viewer'});
+            assert.equal((await call(a,nextReviewPath)).review.can_export,false);
+            await rejectedExport(await approveExport(a,approval.event_id),409);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'editor'});
             await upload(a, 'Unrelated-Notice-Calendar.docx', await docx('Unrelated calendar.'), destination);
             await updateRules([rules[0], { ...rules[1], concept: 'Revised unrelated policy' }]);
             assert.equal((await call(b, reportPath)).notice_evidence_status, 'current');
             assert.equal((await call(a,nextReviewPath)).review.state,'approved');
+            await approvedFile(a,approval.event_id);
             const changed = { ...rules[0], standard: { ...rules[0].standard, criteria: 'The notice period must not exceed 46 days.' } };
-            await updateRules([changed, rules[1]]);
+            await check('approved DOCX finalization denies in-flight evidence and access changes without delivering bytes', async () => {
+                const signature='(uuid,uuid,uuid,uuid,text,uuid,text,text)';
+                const countExports=()=>docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                    `select count(*) from public.work_product_approved_exports where version_id='${next.version.id}'`]).trim();
+                // Test-only barrier on this disposable database. Both phases
+                // still call the candidate's unmodified authorization logic.
+                sql(`alter function public.authorize_work_product_approved_export${signature} rename to test_export_candidate;
+                    create function public.authorize_work_product_approved_export(
+                      p_project_id uuid,p_product_id uuid,p_version_id uuid,p_actor_id uuid,p_actor_email text,
+                      p_approval_id uuid,p_evidence_sha256 text,p_file_sha256 text
+                    ) returns jsonb language plpgsql set search_path=public,pg_temp as $$
+                    begin
+                      if p_file_sha256 is not null and p_version_id='${next.version.id}' then
+                        perform pg_advisory_xact_lock(871117);
+                      end if;
+                      return public.test_export_candidate(p_project_id,p_product_id,p_version_id,p_actor_id,p_actor_email,
+                        p_approval_id,p_evidence_sha256,p_file_sha256);
+                    end;
+                    $$;
+                    revoke all on function public.authorize_work_product_approved_export${signature} from public,anon,authenticated;
+                    grant execute on function public.authorize_work_product_approved_export${signature} to service_role;`);
+                async function race(who, event, mutate, status) {
+                    const blocker=spawn('docker',['exec','-i',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres'],
+                        {stdio:['pipe','pipe','ignore']});
+                    const closed=new Promise((resolve,reject)=>{blocker.once('close',resolve);blocker.once('error',reject);});
+                    let output='';
+                    blocker.stdout.on('data',chunk=>{output+=chunk;});
+                    try {
+                        const before=countExports();
+                        blocker.stdin.write("begin; select pg_advisory_xact_lock(871117); select 'export_gate_held';\n");
+                        await until('export test gate held',()=>output.includes('export_gate_held'),10000);
+                        const outcome=approveExport(who,event).then(response=>({response}),error=>({error}));
+                        await until('rendered export waiting at finalization',()=>docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                            "select exists(select 1 from pg_stat_activity where wait_event='advisory' and query like '%authorize_work_product_approved_export%');"]).trim()==='t',15000);
+                        await mutate();
+                        blocker.stdin.end('commit;\n');
+                        const result=await outcome;
+                        if(result.error) throw result.error;
+                        await rejectedExport(result.response,status);
+                        assert.equal(countExports(),before);
+                    } finally {
+                        if(!blocker.stdin.writableEnded) blocker.stdin.end('rollback;\n');
+                        await closed;
+                    }
+                }
+                try {
+                    await race(exportViewer,approval.event_id,
+                        ()=>call(a,`/projects/${matter.id}/access/${encodeURIComponent(exportViewer.email)}`,undefined,'DELETE'),404);
+                    await race(a,approval.event_id,()=>updateRules([changed,rules[1]]),409);
+                } finally {
+                    sql(`drop function public.authorize_work_product_approved_export${signature};
+                        alter function public.test_export_candidate${signature} rename to authorize_work_product_approved_export;`);
+                }
+            });
             assert.equal((await call(b, reportPath)).notice_evidence_status, 'changed_or_unavailable');
             const invalidated = (await call(b,nextReviewPath)).review;
             assert.equal(invalidated.state,'in_review');
@@ -761,7 +858,18 @@ alter role supabase_auth_admin set search_path=auth;`);
             await updateRules(rules);
             assert.equal((await call(a, reportPath)).notice_evidence_status, 'current');
             assert.equal((await call(a,nextReviewPath)).review.state,'in_review');
-            assert.equal((await call(b,nextReviewPath,transition('approve',invalidated.event_id))).review.state,'approved');
+            const reapproval=(await call(b,nextReviewPath,transition('approve',invalidated.event_id))).review;
+            assert.equal(reapproval.state,'approved');
+            await rejectedExport(await approveExport(a,approval.event_id),409);
+            await call(a,reviewerPath,undefined,'DELETE');
+            const removed=(await call(a,nextReviewPath)).review;
+            assert.equal(removed.state,'in_review');
+            assert.equal(removed.events[0].action,'invalidated_authority');
+            await call(a,reviewerPath,{email:b.email});
+            await rejectedExport(await approveExport(a,reapproval.event_id),409);
+            const reassigned=(await call(b,nextReviewPath,transition('approve',removed.event_id))).review;
+            assert.equal(reassigned.state,'approved');
+            await approvedFile(a,reassigned.event_id);
 
             // A new head invalidates the report evidence even though both
             // previously cited versions remain readable at the original digest.

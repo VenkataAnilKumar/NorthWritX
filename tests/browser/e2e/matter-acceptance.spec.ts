@@ -33,11 +33,11 @@ test("connected matter source draft export and two-user revocation", async ({ br
         const session = await page.request.get("/api/auth/session");
         expect(session.status()).toBe(200);
     }
-    async function downloadXml(page: Page, name: string) {
+    async function downloadXml(page: Page, name: string, expectedName = /draft.*\.docx$/) {
         const pending = page.waitForEvent("download");
         await page.getByRole("button", { name, exact: true }).click();
         const download = await pending;
-        expect(download.suggestedFilename()).toMatch(/draft.*\.docx$/);
+        expect(download.suggestedFilename()).toMatch(expectedName);
         const localDownload = testInfo.outputPath(`revision-${++downloadCount}.docx`);
         await download.saveAs(localDownload);
         const zip = await JSZip.loadAsync(await fs.readFile(localDownload));
@@ -268,6 +268,13 @@ test("connected matter source draft export and two-user revocation", async ({ br
                     await expect(reviewerPanel.getByText("Approved · Revision 2", { exact: true })).toBeVisible();
                     await review.getByRole("button", { name: "Reload review", exact: true }).click();
                     await expect(review.getByText("Approved · Revision 2", { exact: true })).toBeVisible();
+                    const approvedDocx = await downloadXml(owner, "Export approved DOCX", /approved r2\.docx$/);
+                    for (const marker of ["APPROVED WORK PRODUCT", "Revision 2", "Reviewed by", "Evidence SHA-256",
+                        "Counsel review of the audit-rights clause remains open.", finding.amendment.source.version_id]) {
+                        expect(approvedDocx).toContain(marker);
+                    }
+                    expect(approvedDocx).not.toContain("DRAFT — NOT APPROVED");
+                    expect(await downloadXml(owner, "Export revision 2 DOCX")).toContain("DRAFT — NOT APPROVED");
                 } finally { await reviewerContext.close(); }
             }
             expect((await owner.request.put(playbookPath, { data: {
@@ -281,6 +288,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
                 const review = owner.getByRole("region", { name: "Folio review", exact: true });
                 await expect(review.getByText("In review · Revision 2", { exact: true })).toBeVisible();
                 await expect(review.getByText("Approval invalidated", { exact: true })).toBeVisible();
+                await expect(review.getByRole("button", { name: "Export approved DOCX", exact: true })).toHaveCount(0);
             }
             expect((await owner.request.put(playbookPath, { data: { content: playbook.content } })).status()).toBe(200);
             await owner.getByRole("button", { name: /^Connected advice/ }).click();

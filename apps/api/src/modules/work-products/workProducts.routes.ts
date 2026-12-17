@@ -6,7 +6,7 @@ import { sendServiceFailure } from "../../lib/serviceResult";
 import { UUID_PATTERN } from "../../lib/uuid";
 import { buildContentDisposition } from "../../lib/storage";
 import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources, reviewWorkProductClaims } from "./workProducts.service";
-import { manageWorkProductReviewer, reviewNoticePeriod, reviewWorkProductRevision } from "./workProducts.service";
+import { exportApprovedWorkProduct, manageWorkProductReviewer, reviewNoticePeriod, reviewWorkProductRevision } from "./workProducts.service";
 
 export const workProductsRouter = Router({ mergeParams: true });
 const actor = (req: Request, res: Response) => ({ projectId: String(req.params.projectId), userId: String(res.locals.userId), userEmail: res.locals.userEmail as string | undefined });
@@ -123,6 +123,16 @@ workProductsRouter.post("/:workProductId/versions/:versionId/export", asyncRoute
     if (!result.ok) return void sendServiceFailure(res,result);
     res.setHeader("Content-Type","application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     res.setHeader("Content-Disposition",buildContentDisposition("attachment",result.data.filename));
+    res.send(result.data.bytes);
+}));
+workProductsRouter.post("/:workProductId/versions/:versionId/approved-export", requireMfaIfEnrolled, asyncRoute(async (req, res) => {
+    const approvalId = req.query.approval_id;
+    if (typeof approvalId !== "string" || !UUID_PATTERN.test(approvalId))
+        return void res.status(400).json({ detail: "Choose the approval for this revision." });
+    const result = await exportApprovedWorkProduct(createServerSupabase(), actor(req, res), req.params.workProductId, req.params.versionId, approvalId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    res.setHeader("Content-Disposition", buildContentDisposition("attachment", result.data.filename));
     res.send(result.data.bytes);
 }));
 workProductsRouter.use(routerErrorHandler("[work-products]"));

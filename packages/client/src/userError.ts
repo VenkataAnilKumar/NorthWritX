@@ -203,6 +203,7 @@ export const CODE_KINDS: Readonly<Record<string, UserErrorKind>> = {
     // Something else changed first
     review_running: "conflict",
     review_stale: "conflict",
+    approval_stale: "conflict",
     memory_revision_conflict: "conflict",
     upload_target_busy: "conflict",
     access_inherited: "conflict",

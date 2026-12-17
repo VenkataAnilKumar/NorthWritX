@@ -814,9 +814,10 @@ export type WorkProductReview = {
   event_id: string | null;
   can_submit: boolean;
   can_decide: boolean;
+  can_export: boolean;
   events: {
     id: string;
-    action: WorkProductReviewAction | "invalidated_evidence";
+    action: WorkProductReviewAction | "invalidated_evidence" | "invalidated_authority";
     actor_label: string;
     reason: string | null;
     created_at: string;

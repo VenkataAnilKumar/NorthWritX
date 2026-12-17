@@ -289,12 +289,13 @@ export async function uploadFilesWithSession<T>(args: {
     });
 }
 
-async function apiBlobRequest(operation: Operation, path: string, method: "GET" | "POST" = "GET"): Promise<{
+async function apiBlobRequest(operation: Operation, path: string, method: "GET" | "POST" = "GET", signal?: AbortSignal): Promise<{
     blob: Blob;
     filename: string | null;
 }> {
     const response = await apiFetch(`${API_BASE}${path}`, {
         method,
+        signal,
         cache: "no-store",
         headers: {
             Accept: "application/json",
@@ -4810,6 +4811,10 @@ export function saveWorkProduct(projectId: string, id: string | null, input: Wor
 }
 export function exportWorkProduct(projectId: string, id: string, versionId: string): Promise<{ blob: Blob; filename: string | null }> {
     return apiBlobRequest("work_products.export", `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/export`, "POST");
+}
+export function exportApprovedWorkProduct(projectId: string, id: string, versionId: string, approvalId: string, signal: AbortSignal): Promise<{ blob: Blob; filename: string | null }> {
+    const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/approved-export`;
+    return apiBlobRequest("work_products.export", `${path}?${new URLSearchParams({ approval_id: approvalId })}`, "POST", signal);
 }
 
 

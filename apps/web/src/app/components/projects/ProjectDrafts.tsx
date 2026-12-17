@@ -167,7 +167,7 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                         </li>;
                                     })}</ul>
                                 </fieldset>
-                                {selected && <p className="text-xs text-muted-foreground">Export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. Unsaved edits are excluded. Exports remain drafts and require professional review.</p>}
+                                {selected && <p className="text-xs text-muted-foreground">Draft export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. The copy is marked as a draft.</p>}
                             </form></GlassCardUI>
                             {!state.readFailed && selected?.notice_evidence_status && <DraftApprovalReview key={`review:${selected.version.id}:${state.editorSession}`}
                                 projectId={project.id} version={selected.version} canAssign={project.access_role === "owner"} disabled={state.dirty || busy} />}

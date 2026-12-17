@@ -5,11 +5,13 @@ import type { WorkProductReview, WorkProductReviewAction, WorkProductReviewer, W
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { ModalTextarea } from "@/app/components/modals/ModalTextarea";
 import { FieldLabel, FormTextInput } from "@/app/components/ui/form-field";
-import { matterDraftReview, matterDraftReviewer } from "@/app/lib/northwritApi";
+import { exportApprovedWorkProduct, matterDraftReview, matterDraftReviewer, NorthWritApiError } from "@/app/lib/northwritApi";
+import { downloadBlob } from "@/app/lib/downloadDocument";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 
 const stateLabels = { draft: "Draft", in_review: "In review", changes_requested: "Changes requested", approved: "Approved" };
-const eventLabels = { submit: "Submitted for review", request_changes: "Changes requested", approve: "Approved", invalidated_evidence: "Approval invalidated" };
+const eventLabels = { submit: "Submitted for review", request_changes: "Changes requested", approve: "Approved",
+    invalidated_evidence: "Approval invalidated", invalidated_authority: "Approval invalidated" };
 
 export function DraftApprovalReview({ projectId, version, canAssign, disabled }: {
     projectId: string;
@@ -21,6 +23,8 @@ export function DraftApprovalReview({ projectId, version, canAssign, disabled }:
     const [review, setReview] = useState<WorkProductReview | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const [exportStale, setExportStale] = useState(false);
     const [error, setError] = useState("");
     const [reload, setReload] = useState(0);
     const [requestingChanges, setRequestingChanges] = useState(false);
@@ -44,6 +48,7 @@ export function DraftApprovalReview({ projectId, version, canAssign, disabled }:
     function refresh() {
         if (actionController.current) return;
         setError("");
+        setExportStale(false);
         setLoading(true);
         setReload(value => value + 1);
     }
@@ -74,11 +79,30 @@ export function DraftApprovalReview({ projectId, version, canAssign, disabled }:
         }
     }
 
-    const locked = disabled || loading || saving;
-    return <GlassCardUI><section aria-label="Folio review" className="min-w-0 space-y-4 p-5" aria-busy={loading || saving}>
+    async function exportApproved() {
+        if (disabled || loading || exportStale || actionController.current || !review?.can_export || !review.event_id) return;
+        const controller = new AbortController();
+        actionController.current = controller;
+        setError("");
+        setExporting(true);
+        try {
+            const file = await exportApprovedWorkProduct(projectId, productId, versionId, review.event_id, controller.signal);
+            if (!controller.signal.aborted) downloadBlob(file.blob, file.filename || `NorthWrit-approved-r${version.revision}.docx`);
+        } catch (cause) {
+            if (controller.signal.aborted) return;
+            if (cause instanceof NorthWritApiError && cause.code === "approval_stale") setExportStale(true);
+            setError(userFacingApiError(cause, "Could not export the approved revision. Try again."));
+        } finally {
+            actionController.current = null;
+            if (!controller.signal.aborted) setExporting(false);
+        }
+    }
+
+    const locked = disabled || loading || saving || exporting;
+    return <GlassCardUI><section aria-label="Folio review" className="min-w-0 space-y-4 p-5" aria-busy={loading || saving || exporting}>
         <div className="flex flex-wrap items-start justify-between gap-2">
             <h3 className="text-base font-medium">Folio review</h3>
-            <PillButtonUI tone="white" size="sm" disabled={loading || saving} onClick={refresh}>Reload review</PillButtonUI>
+            <PillButtonUI tone="white" size="sm" disabled={loading || saving || exporting} onClick={refresh}>Reload review</PillButtonUI>
         </div>
         {loading && <p role="status" className="text-sm text-muted-foreground">Loading review status…</p>}
         {error && <p role="alert" className="break-words text-sm">{error}</p>}
@@ -100,6 +124,12 @@ export function DraftApprovalReview({ projectId, version, canAssign, disabled }:
                 </form>}
             </>}
             {review.state === "changes_requested" && review.is_current && <p className="text-sm text-muted-foreground">Save the corrections as a new revision and submit that revision for review.</p>}
+            {review.state === "approved" && review.is_current && review.evidence_current && !review.can_export &&
+                <p className="text-sm text-muted-foreground">Approved export requires a current reviewer designation and Matter edit access for the reviewer.</p>}
+            {review.can_export && <PillButtonUI
+                tone="black" disabled={locked || exportStale} onClick={() => void exportApproved()}>
+                {exporting ? "Preparing approved DOCX…" : "Export approved DOCX"}
+            </PillButtonUI>}
             {review.events.length > 0 && <ol aria-label="Review history" className="space-y-3">
                 {review.events.map(event => <li key={event.id} className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
                     <p className="font-medium">{eventLabels[event.action]}</p>
