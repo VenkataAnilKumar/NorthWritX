@@ -646,6 +646,98 @@ alter role supabase_auth_admin set search_path=auth;`);
             const pdf=await call(a,`/single-documents/${pdfSource.id}`);
             await call(a,base,{...initial,request_id:crypto.randomUUID(),sources:[{document_id:pdf.id,version_id:pdf.current_version_id,content_sha256:pdf.content_sha256}]},'POST',[409]);
         });
+        await check('notice report evidence is atomic, private and bound to its selected inputs', async () => {
+            const matter = await call(a, '/projects', { name: 'Synthetic notice report evidence', memory_enabled: false });
+            const destination = { scope: 'project', project_id: matter.id };
+            const originalQuote = 'The notice period is 30 days.';
+            const amendmentQuote = 'Executed amendment: replace the original notice clause with 47 days.';
+            const bytes = await docx(originalQuote);
+            const documentId = (await upload(a, 'Notice-Agreement.docx', bytes, destination)).file.result.id;
+            const agreement = await call(a, `/single-documents/${documentId}`);
+            const amendmentBytes = await docx(amendmentQuote);
+            await upload(a, 'Notice-Amendment.docx', amendmentBytes, { document_id: documentId }, 'document_version_create');
+            const amended = await call(a, `/single-documents/${documentId}`);
+            const pins = [agreement, amended].map(doc => ({
+                document_id: doc.id, version_id: doc.current_version_id, content_sha256: doc.content_sha256,
+            }));
+            for (const pin of pins) await until('notice source text ready', async () => {
+                const text = await rest('/rpc/read_document_text', {
+                    p_user_id: a.id, p_user_email: a.email, p_document_id: documentId, p_version_id: pin.version_id,
+                });
+                return text?.status === 'ready';
+            }, 90000);
+            const book = await call(a, '/playbooks', { name: 'Synthetic notice approval evidence' });
+            const playbookPath = `/playbooks/${book.id}`;
+            const rules = [
+                { id: 'notice', name: 'Notice', concept: 'Notice period ceiling', standard: { name: 'Standard', criteria: 'The notice period must not exceed 45 days.' } },
+                { id: 'separate', name: 'Other issue', concept: 'A separate policy' },
+            ];
+            const updateRules = next => call(a, playbookPath, { content: { name: book.name, rules: next } }, 'PUT');
+            await updateRules(rules);
+            const drafts = `/projects/${matter.id}/work-products`;
+            const origin = await call(a, drafts, { ...initial, request_id: crypto.randomUUID(), sources: pins });
+            const reviewPath = `${drafts}/${origin.work_product.id}/versions/${origin.version.id}/notice-review`;
+            const inputs = { playbook_id: book.id, rule_id: 'notice',
+                original: { source_index: 0, excerpt: originalQuote },
+                amendment: { source_index: 1, excerpt: amendmentQuote },
+            };
+            assert.equal((await call(a, `${drafts}/${origin.work_product.id}`)).notice_evidence_status, undefined);
+            const preview = await call(a, reviewPath, inputs);
+            assert.equal(preview.excess_days, 2);
+            const requestId = crypto.randomUUID();
+            const submission = { ...inputs, save: { request_id: requestId, preview_sha256: preview.preview_sha256 } };
+            const report = (await call(a, reviewPath, submission)).saved;
+            assert.equal(report.idempotent, false);
+            assert.equal((await call(a, reviewPath, submission)).saved.idempotent, true);
+            const reportPath = `${drafts}/${report.work_product.id}`;
+            assert.equal((await call(a, reportPath)).notice_evidence_status, 'current');
+            const checkSnapshot = `select origin_version_id, snapshot from public.work_product_notice_evidence where version_id='${requestId}'`;
+            const evidence = JSON.parse(docker(['exec',db,'psql','-XqAt','-U','postgres','-c',`select row_to_json(r) from (${checkSnapshot}) r`]));
+            assert.equal(evidence.origin_version_id, origin.version.id);
+            assert.equal(evidence.snapshot.rule_sha256, preview.rule.snapshot_sha256);
+            assert.equal(evidence.snapshot.playbook_id, book.id);
+            assert.deepEqual(evidence.snapshot.sources.map(ref => ref.version_id).sort(),pins.map(ref => ref.version_id).sort());
+            assert(evidence.snapshot.sources.every(ref => ref.head_version_id === amended.current_version_id && ref.text_revision));
+            await request(gatewayUrl+'/rest/v1','/work_product_notice_evidence',a.token,undefined,'GET',[401,403]);
+            await call(b, reportPath, undefined, 'GET', [404]);
+            await call(a, `/projects/${matter.id}/access`, { email: b.email, role: 'viewer' });
+            assert.equal((await call(b, reportPath)).notice_evidence_status, 'current');
+            await call(b, reviewPath, inputs, 'POST', [403]);
+            await upload(a, 'Unrelated-Notice-Calendar.docx', await docx('Unrelated calendar.'), destination);
+            await updateRules([rules[0], { ...rules[1], concept: 'Revised unrelated policy' }]);
+            assert.equal((await call(b, reportPath)).notice_evidence_status, 'current');
+            const changed = { ...rules[0], standard: { ...rules[0].standard, criteria: 'The notice period must not exceed 46 days.' } };
+            await updateRules([changed, rules[1]]);
+            assert.equal((await call(b, reportPath)).notice_evidence_status, 'changed_or_unavailable');
+            await call(a, reviewPath, submission, 'POST', [409]);
+            await updateRules(rules);
+            assert.equal((await call(a, reportPath)).notice_evidence_status, 'current');
+
+            // A new head invalidates the report evidence even though both
+            // previously cited versions remain readable at the original digest.
+            await upload(a, 'Notice-Followup.docx', await docx('The notice period is 50 days.'), { document_id: documentId }, 'document_version_create');
+            const stale = await call(a, reportPath);
+            assert.equal(stale.evidence_status, 'current');
+            assert.equal(stale.notice_evidence_status, 'changed_or_unavailable');
+            assert.equal(stale.version.body, report.version.body);
+            const staleRpcId = crypto.randomUUID();
+            await request(gatewayUrl+'/rest/v1','/rpc/save_work_product_notice_report',service,{
+                p_project_id:matter.id,p_actor_id:a.id,p_actor_email:a.email,p_origin_product_id:origin.work_product.id,
+                p_origin_version_id:origin.version.id,p_snapshot:evidence.snapshot,
+                p_payload:{...initial,request_id:staleRpcId,sources:pins},
+            },'POST',[400]);
+            assert.equal(docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                `select count(*) from public.work_product_versions where id='${staleRpcId}'`]).trim(),'0');
+
+            const updatedPreview = await call(a, reviewPath, inputs);
+            const refreshed = (await call(a, reviewPath, { ...inputs,
+                save: { request_id: crypto.randomUUID(), preview_sha256: updatedPreview.preview_sha256 },
+            })).saved;
+            const refreshedPath = `${drafts}/${refreshed.work_product.id}`;
+            assert.equal((await call(a, refreshedPath)).notice_evidence_status, 'current');
+            sql(`update public.document_version_texts set status='pending',text_content=null where version_id='${pins[0].version_id}';`);
+            assert.equal((await call(a, refreshedPath)).notice_evidence_status, 'changed_or_unavailable');
+        });
         const exported = async (who,project,id,version,expected=200) => {
             const response=await fetch(apiUrl+`/projects/${project}/work-products/${id}/versions/${version}/export`,{method:'POST',headers:{Authorization:`Bearer ${who.token}`}});
             assert.equal(response.status,expected,'Draft export status');return response;

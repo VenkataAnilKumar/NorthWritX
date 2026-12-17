@@ -57,12 +57,12 @@ workProductsRouter.get("/:workProductId/versions", asyncRoute(async (req,res) =>
     res.json(result.data);
 }));
 workProductsRouter.get("/:workProductId", asyncRoute(async (req,res) => {
-    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,null);
+    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,null,true);
     if (!result.ok) return void sendServiceFailure(res,result);
     res.json(result.data);
 }));
 workProductsRouter.get("/:workProductId/versions/:versionId", asyncRoute(async (req,res) => {
-    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,req.params.versionId);
+    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,req.params.versionId,true);
     if (!result.ok) return void sendServiceFailure(res,result);
     res.json(result.data);
 }));

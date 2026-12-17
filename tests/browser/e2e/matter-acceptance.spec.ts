@@ -230,6 +230,16 @@ test("connected matter source draft export and two-user revocation", async ({ br
             for (const marker of [finding.amendment.excerpt, finding.proposed_wording, finding.rule.snapshot_sha256,
                 "Insurance Schedule", auditQuote]) expect(savedFinding.saved.version.body).toContain(marker);
             expect(createHash("sha256").update(await (await owner.request.get(pinnedLink!)).body()).digest("hex")).toBe(finding.amendment.source.content_sha256);
+            const loadedReport = await owner.request.get(noticeReportPath);
+            expect((await loadedReport.json()).notice_evidence_status).toBe("current");
+            expect((await owner.request.put(playbookPath, { data: {
+                content: { ...playbook.content, rules: playbook.content.rules.map((rule: { standard: object }) =>
+                    ({ ...rule, standard: { ...rule.standard, criteria: "The notice period must not exceed 44 days." } })) },
+            } })).status()).toBe(200);
+            await owner.getByRole("button", { name: "Reload current revision", exact: true }).click();
+            await expect(owner.getByText("The notice review evidence has changed or is unavailable. Run a new notice review to refresh the report.", { exact: true })).toBeVisible();
+            await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue(savedFinding.saved.version.body);
+            expect((await owner.request.put(playbookPath, { data: { content: playbook.content } })).status()).toBe(200);
             await owner.getByRole("button", { name: /^Connected advice/ }).click();
             console.log("STEP pinned notice review, rule-change conflict and saved proposal verified");
         }

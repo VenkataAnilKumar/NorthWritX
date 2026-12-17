@@ -823,6 +823,8 @@ export type WorkProductReadResponse = {
   work_product: WorkProduct;
   version: WorkProductVersion;
   evidence_status: "current" | "changed_or_unavailable";
+  /** Availability of the dependencies captured at notice-report creation. */
+  notice_evidence_status?: "current" | "changed_or_unavailable";
   /** Original snapshot positions for the visible sources when some are unavailable. */
   source_indices?: number[];
 };
