@@ -1,6 +1,6 @@
 # Phase 5E — Folio approval
 
-**Status.** Contract notice evidence capture and revision-bound reviewer decisions are implemented. Approved DOCX export remains under SO05. Product and legal sign-off on the 5D pilot is pending. [Phase 5D acceptance review](NorthWrit-Phase-5D-Contract-Review-Plan.md#pilot-acceptance-review)
+**Status.** Evidence capture, revision-bound review and approved DOCX export are implemented and verified for the contract notice report. Product and legal sign-off on the pilot remains pending. [Phase 5D acceptance review](NorthWrit-Phase-5D-Contract-Review-Plan.md#pilot-acceptance-review)
 
 ## Requirements
 
@@ -39,9 +39,15 @@ On December 17, 2026, 27 isolated integration checks passed after upgrading the 
 
 Candidate `82cf37b` records submissions, changes requests, approvals and evidence invalidations in a backend-owned history. An editor submits the current saved revision. The designated reviewer checks its exact dependencies and can record a decision after submission. The server locks the relevant access and evidence records while checking the expected review event and current revision. Retrying the same decision preserves the original event.
 
-When an editor saves a successor whose source pins and dependencies still match, the server carries that snapshot forward and starts a separate draft review. Other successors remain ordinary drafts and need a new notice review before submission. A material change to a cited dependency records an invalidation on an approved revision. Restoring the input leaves the invalidation in history and requires a fresh decision. The approved-export step will need to bind the current decision, reviewer authority and evidence to the rendered DOCX bytes at finalization.
+When an editor saves a successor whose source pins and dependencies still match, the server carries that snapshot forward and starts a separate draft review. Other successors remain ordinary drafts and need a new notice review before submission. A material change to a cited dependency records an invalidation on an approved revision. Restoring the input leaves the invalidation in history and requires a fresh decision.
 
 On December 17, 2026, candidate `14e14a3` passed 27 isolated integration checks after upgrading from `ef9f559`. The only working-tree change during this run was this plan's documentation. Production Chromium exercised reviewer designation, submission, a saved changes request, a corrected successor, approval, and visible invalidation after a playbook edit using three distinct accounts. The API tests also verified denial of self-approval, unassigned or downgraded reviewers and historical revisions, as well as idempotent replay and explicit reapproval after evidence returns. The browser rerun waited for the recorded changes request before refreshing the author's view. The production build reported the existing DOCX editor dependency warning. The API build, 192 targeted API and migration tests, 210 project web tests, scoped lint, type checks and repository checks passed.
+
+## Approved DOCX verification
+
+Candidate `f2a949e` adds **Export approved DOCX** for users with current read access to the Matter and its cited sources. The server renders the exact current approved version, including the reviewer, approval date, decision ID, scoped limitations and evidence fingerprint. After rendering, it rechecks access, reviewer designation and role, the current revision, decision and dependency snapshot. It records the result and the file's SHA-256 before beginning the response. Replacing or removing the reviewer designation creates an invalidation event and a new decision is required. Ordinary draft exports retain their watermark.
+
+On December 17, 2026, the clean candidate passed 28 integration checks after upgrading from `97f14be`, including production Linux Chromium. The browser downloaded both the approved and watermarked draft DOCX copies of the same saved revision and verified that invalidation removed the approved export action. The API verified the approved file's digest against the export record, rejection of superseded approvals, live reviewer access, and preservation after unrelated uploads and rule changes. A test-only database barrier paused real export requests after rendering. A selected rule change returned `409 approval_stale` and revoking the downloader's Matter access returned `404`. Both responses withheld file bytes and created no export record. The API build, 193 API and migration tests, 214 web tests, type checks, scoped lint and repository checks passed. The production build reported the existing DOCX editor dependency warning.
 
 ## Test and review
 
