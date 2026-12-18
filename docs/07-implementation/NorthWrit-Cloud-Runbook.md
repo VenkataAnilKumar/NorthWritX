@@ -35,7 +35,7 @@ Set `SENTRY_DISABLED=true` in root `.env` before building. The Compose build pas
 
 Auth, project creation and upload can be checked before choosing a model. For AI checks, use an authorized supported provider or a tool-capable Ollama model that fits the environment. Configure only the selected provider using secret injection or the supported per-user settings. Record the model ID and route. Confirm that tools actually run if testing with Ollama, because NorthWrit can retry without tools.
 
-At startup `workflow-sync` fetches the pinned NorthWrit catalog release. For an alternate catalog, set `NORTHWRIT_WORKFLOWS_REPOSITORY` and a commit SHA in `NORTHWRIT_WORKFLOWS_REF` in `apps/api/.env`. If catalog ingestion fails, check source access, the ref and validation logs. [Example configuration](../../apps/api/.env.example)
+At startup `workflow-sync` fetches the separate `Open Legal Products` catalogue, which defaults to `main`. Resolve and record an accessible commit and set `NORTHWRIT_WORKFLOWS_REF` in `backend/.env` for a repeatable test. If a catalogue dependency fails, check network, ref and validation logs before modifying source.
 
 ## 3. Start and inspect the stack
 
