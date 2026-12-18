@@ -1,0 +1,19 @@
+columns:
+  - index: 0
+    name: "Parties and scope"
+    prompt: "Identify the named parties, their stated roles and the goods or services covered. Cite the relevant definitions or scope clause. Identify referenced schedules that were unavailable."
+  - index: 1
+    name: "Term and renewal"
+    prompt: "Extract the effective date or trigger, initial term, renewal mechanism and any deadline for preventing renewal. Cite the relevant clauses and preserve the stated units."
+  - index: 2
+    name: "Payment"
+    prompt: "Extract the stated prices or fee mechanism, currency, invoice timing and payment deadline, with material conditions or exceptions. Cite the relevant language."
+  - index: 3
+    name: "Termination and notice"
+    prompt: "Identify termination rights, applicable cure or notice periods, and any required notice method. Distinguish periods that apply to different rights and cite each supporting clause."
+  - index: 4
+    name: "Liability and indemnity"
+    prompt: "Extract the stated liability cap, exclusions, carve-outs and indemnity triggers. Quote and locate each provision. Flag coverage that depends on an unavailable schedule."
+  - index: 5
+    name: "Governing law and disputes"
+    prompt: "Identify the selected governing law, forum and dispute procedure. Distinguish them and cite the wording. Flag conflicting or missing terms."
