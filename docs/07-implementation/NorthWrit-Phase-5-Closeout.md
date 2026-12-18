@@ -27,6 +27,10 @@ Record each independent CiteCheck label separately as **Verified**, **Unverified
 
 The closeout covers the bounded synthetic Matter Chat route, the fixed Ontario collection with a reviewer-authored memo, and the notice-clause report with internal DOCX export. The broader Phase 5 register keeps deployment and processor evidence, wider source coverage, and other selected scope decisions visible for their own review. All six required checks passed after the merge to `main`. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) · [Post-merge GitHub checks](https://github.com/VenkataAnilKumar/NorthWritX/actions/runs/50338261830)
 
+## Production catalog verification
+
+The compiled importer passed five isolated checks with real PostgreSQL and S3-compatible storage. It installed six synthetic entries and their DOCX asset, supported signed-in add-on import, preserved user workflows on a catalog update, and kept the active catalog intact after rejection. GitHub returned HTTP 404 for the configured release ref on the live-source attempt. Verify the approved repository and pinned ref with read access, then run the importer against that release in isolation. Record the resolved commit, workflow and asset counts, and active catalog checks alongside the legal decisions in the closeout. [Catalog configuration](../../apps/api/.env.example) · [Release importer](../../apps/api/src/jobs/syncWorkflows.ts)
+
 ## Closeout verification
 
 - **Matter privacy (MT03).** Clean candidate `7888a5f` passed 29 isolated checks with production Linux Chromium and the CI upgrade baseline `7fb51fe`. Switching the Matter from organization-wide access to private removed a member’s inherited editor access. Their queued memory job stopped before inference or publication. A focused web check also covered the owner’s visibility control.
