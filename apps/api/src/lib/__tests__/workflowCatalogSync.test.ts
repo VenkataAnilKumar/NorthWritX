@@ -116,7 +116,7 @@ describe("workflow catalog synchronization", () => {
     );
     try {
       await expect(
-        syncWorkflowCatalog({ rpc } as never, { temporaryRoot, fetchImpl }),
+        syncWorkflowCatalog({ rpc } as never, { temporaryRoot, ref: "test-catalog", fetchImpl }),
       ).resolves.toEqual({
         workflows: 5,
         assets: 1,
@@ -165,7 +165,7 @@ describe("workflow catalog synchronization", () => {
     );
     try {
       await expect(
-        syncWorkflowCatalog({ rpc } as never, { temporaryRoot, fetchImpl }),
+        syncWorkflowCatalog({ rpc } as never, { temporaryRoot, ref: "test-catalog", fetchImpl }),
       ).rejects.toThrow("require configured S3-compatible storage");
       expect(rpc).not.toHaveBeenCalled();
       await expect(readdir(temporaryRoot)).resolves.toEqual([]);

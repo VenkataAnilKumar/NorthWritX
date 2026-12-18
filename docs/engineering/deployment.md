@@ -286,12 +286,13 @@ Apply the workflow catalog migration before deploying the matching backend
 release, then run the dedicated ingestion job from the built backend artifact:
 
 ```bash
-cd backend
-npm run sync:workflows
+npm --workspace apps/api run sync:workflows
 ```
 
-The job resolves `NORTHWRIT_WORKFLOWS_REF`, downloads and validates the raw
-`Open Legal Products` archive, uploads reference assets to the
+The built-in source uses a pinned NorthWrit catalog release. Deployments with
+an alternate catalog can set `NORTHWRIT_WORKFLOWS_REPOSITORY` and
+`NORTHWRIT_WORKFLOWS_REF`. An alternate repository uses `main` if the ref is
+unset. The job resolves the ref, validates the archive, uploads reference assets to the
 configured S3-compatible storage, and transactionally replaces the active
 `northwrit_workflows` catalog. Temporary archive and JSON files are deleted when the
 job exits. Run this as a release job before directing traffic to the new

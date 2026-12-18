@@ -1,6 +1,6 @@
 # Phase 5 closeout
 
-**Status.** The bounded technical journeys passed. The Phase 5 implementation merged into `main` at `58e0aa0`. Venkata’s approval is recorded as product acceptance of the two Phase 5F artifacts below. Legal acceptance and independent CiteCheck calibration remain open. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) · [Merged PR #25](https://github.com/VenkataAnilKumar/NorthWritX/pull/25)
+**Status.** The bounded technical journeys passed. The Phase 5 implementation merged into `main` at `58e0aa0`. Venkata’s approval is recorded as product acceptance of the two Phase 5F artifacts below. Human legal acceptance and independent CiteCheck calibration are on hold at Venkata’s direction. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) · [Merged PR #25](https://github.com/VenkataAnilKumar/NorthWritX/pull/25)
 
 ## Evidence and decisions
 
@@ -31,7 +31,7 @@ The closeout covers the bounded synthetic Matter Chat route, the fixed Ontario c
 
 The compiled importer passed five isolated checks with real PostgreSQL and S3-compatible storage. It installed six synthetic entries and their DOCX asset, supported signed-in add-on import, preserved user workflows on a catalog update, and kept the active catalog intact after rejection. GitHub returned HTTP 404 for the earlier catalog source. [Release importer](../../apps/api/src/jobs/syncWorkflows.ts)
 
-NorthWrit’s replacement catalog is available from the `workflow-catalog` branch of `VenkataAnilKumar/NorthWritX`. The compiled release job imported the live GitHub archive at `fe3303311cbbae4e94a6c86d496af6684676b3fd` into an isolated database. The release contains five default workflows, six columns in Commercial Agreement Review, and zero bundled assets. Signed-in users received separate workflow copies, four web quick actions and three Word quick actions. Re-running the job preserved active catalog IDs and an edited user copy. Apply the pinned repository and release ref in deployment configuration when activating this catalog. [Catalog release](https://github.com/VenkataAnilKumar/NorthWritX/tree/fe3303311cbbae4e94a6c86d496af6684676b3fd) · [Catalog configuration](../../apps/api/.env.example)
+Fresh installs use the pinned NorthWrit catalog from the `workflow-catalog` branch of `VenkataAnilKumar/NorthWritX`. The compiled release job imported the live GitHub archive at `fe3303311cbbae4e94a6c86d496af6684676b3fd` into an isolated database. The release contains five default workflows, six columns in Commercial Agreement Review, and zero bundled assets. Signed-in users received separate workflow copies, four web quick actions and three Word quick actions. Re-running the job preserved active catalog IDs and an edited user copy. Deployments with an explicit catalog configuration can use the verified repository and ref from the example settings. [Catalog release](https://github.com/VenkataAnilKumar/NorthWritX/tree/fe3303311cbbae4e94a6c86d496af6684676b3fd) · [Catalog configuration](../../apps/api/.env.example)
 
 ## Closeout verification
 

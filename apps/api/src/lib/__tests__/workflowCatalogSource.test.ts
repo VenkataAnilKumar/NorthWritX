@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   prepareWorkflowCatalog,
   removePreparedWorkflowCatalog,
+  resolveWorkflowSourceCommit,
   validateWorkflowCatalogDocument,
 } from "../workflowCatalogSource";
 
@@ -112,6 +113,44 @@ function githubFetch(zipBytes: Buffer) {
 }
 
 describe("GitHub workflow catalog preparation", () => {
+  it("uses the pinned NorthWrit release for a fresh configuration", async () => {
+    vi.stubEnv("NORTHWRIT_WORKFLOWS_REPOSITORY", undefined);
+    vi.stubEnv("NORTHWRIT_WORKFLOWS_REF", undefined);
+    const fetchImpl = vi.fn<typeof fetch>();
+    const catalogCommit = "fe3303311cbbae4e94a6c86d496af6684676b3fd";
+    try {
+      await expect(resolveWorkflowSourceCommit({ fetchImpl })).resolves.toEqual({
+        repository: "VenkataAnilKumar/NorthWritX",
+        ref: catalogCommit,
+        commit: catalogCommit,
+      });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("resolves main when a custom repository has no configured ref", async () => {
+    vi.stubEnv("NORTHWRIT_WORKFLOWS_REF", undefined);
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ sha: COMMIT }));
+    try {
+      await expect(resolveWorkflowSourceCommit({
+        repository: "catalog-owner/workflows",
+        fetchImpl,
+      })).resolves.toEqual({
+        repository: "catalog-owner/workflows",
+        ref: "main",
+        commit: COMMIT,
+      });
+      expect(fetchImpl).toHaveBeenCalledWith(
+        "https://api.github.com/repos/catalog-owner/workflows/commits/main",
+        expect.any(Object),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("creates a validated temporary catalog and extracts assets", async () => {
     const temporaryRoot = await mkdtemp(
       path.join(tmpdir(), "catalog-source-test-"),
@@ -119,6 +158,7 @@ describe("GitHub workflow catalog preparation", () => {
     try {
       const prepared = await prepareWorkflowCatalog({
         temporaryRoot,
+        ref: "test-catalog",
         fetchImpl: githubFetch(await archive()),
       });
       const document = validateWorkflowCatalogDocument(
@@ -164,6 +204,7 @@ describe("GitHub workflow catalog preparation", () => {
       await expect(
         prepareWorkflowCatalog({
           temporaryRoot,
+          ref: "test-catalog",
           fetchImpl: githubFetch(await archive({ duplicate: true })),
         }),
       ).rejects.toThrow("duplicate key 'proofread'");
@@ -190,7 +231,7 @@ describe("GitHub workflow catalog preparation", () => {
     );
     try {
       await expect(
-        prepareWorkflowCatalog({ temporaryRoot, fetchImpl }),
+        prepareWorkflowCatalog({ temporaryRoot, ref: "test-catalog", fetchImpl }),
       ).rejects.toThrow("10 MB compressed limit");
       await expect(readdir(temporaryRoot)).resolves.toEqual([]);
     } finally {
