@@ -98,16 +98,16 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 
 | Increment | Deliverable | Exit evidence |
 | --- | --- | --- |
-| [5A — Policy before sends](NorthWrit-Phase-5A-Shield-Plan.md) | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Venkata approved the bounded, synthetic Matter Chat workflow on December 9. Protected-branch CI and broader Phase 5 controls remain open. |
-| 5B — Canadian research | Permitted source adapters, Bearings, filters/provenance and research memo schema | Source-by-source coverage/limitations, failure states and lawyer-reviewed synthetic questions; no inferred CanLII/publisher entitlement |
-| 5C — CiteCheck and evidence continuity | Four claim-support states, exact passage/version references and stale-evidence handling | Evaluation cases distinguish Verified, Unverified, Contradicted and Unavailable; a URL alone never satisfies verification; authority treatment is separate |
-| 5D — Review Grid and Contract Intelligence | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | Generated findings match inspected source evidence; missing/OCR/processing failures are visible; human changes remain distinguishable |
-| 5E — Folio approval | Folio review and export bound to exact output and evidence versions | Output/evidence changes invalidate dependent approval; approval cannot be reused for a different action or version |
-| 5F — Legal acceptance | Score a cited Canadian research memo and a separate reviewed contract export | Product/legal rubric, named reviewer findings, false-support/error cases and unresolved limits recorded; all selected policy checks pass |
+| [5A — Policy before sends](NorthWrit-Phase-5A-Shield-Plan.md) | Shield routing hooks, permitted providers/tools, audit and selected data handling/region requirements | Venkata approved the bounded, synthetic Matter Chat workflow on December 9. All six required checks passed on the Phase 5A merge. Broader controls require their own evidence. |
+| [5B — Canadian research](NorthWrit-Phase-5B-Canadian-Research-Plan.md) | Permitted source adapters, Bearings, filters/provenance and research memo schema | Bounded Ontario pilot accepted on December 12, 2026. The connected workflow passed and Venkata approved the saved memo and citations. |
+| [5C — CiteCheck and evidence continuity](NorthWrit-Phase-5C-CiteCheck-Plan.md) | Four claim-support states, exact passage/version references and stale-evidence handling | Bounded Ontario and contract workflow cases verified, including source changes during saves and research as-of-date successors. Independent legal calibration remains open. |
+| [5D — Review Grid and Contract Intelligence](NorthWrit-Phase-5D-Contract-Review-Plan.md) | Selected cited extraction, precedents, playbook checks, proposed redlines and output comparison | The DR02–DR04 notice-clause pilot passed production Chromium verification. Product and legal acceptance are pending. Review Grid and drafting from precedent are pending selection. |
+| [5E — Folio approval](NorthWrit-Phase-5E-Folio-Approval-Plan.md) | Folio review and DOCX export bound to exact output and evidence versions | Contract notice review, approval invalidation, and approved DOCX export passed connected verification. Phase 5F owns product and legal acceptance. |
+| [5F — Legal acceptance](NorthWrit-Phase-5F-Acceptance-Review.md) | Score a cited Canadian research memo and a separate reviewed contract export | Both bounded technical journeys passed on the same candidate. Product and legal dispositions and independent CiteCheck labels are pending. [Closeout checklist](NorthWrit-Phase-5-Closeout.md) |
 
 ### Phase 5 acceptance register
 
-The 17 P0 rows form the baseline. Five P1 rows are proposed for the contract workflow. Product confirms their inclusion before 5D. Other optional rows require explicit selection. Role owners below are proposed. Record a named owner and reviewer for each selected row before its acceptance run. [Pilot scope](NorthWrit-Phase-2A-Pilot-Scope.md)
+The 17 P0 rows form the baseline. Product selected DR02–DR04 for the 5D notice-clause pilot. RV03, DR01 and other optional rows require explicit selection. Role owners below are proposed. Record a named owner and reviewer for each selected row before formal acceptance. [Pilot scope](NorthWrit-Phase-2A-Pilot-Scope.md)
 
 | ID | Requirement | Pilot decision | Increment | Evidence owner | Acceptance evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -123,9 +123,9 @@ The 17 P0 rows form the baseline. Five P1 rows are proposed for the contract wor
 | RV05 | Auto-Sort | P1 · Unselected | 5D | Document engineering | Check assigned categories and record a manual correction. |
 | RV06 | Precedent Bank | P1 · Unselected | 5D | Knowledge owner | Retrieve an authorized precedent version and deny an inaccessible one. |
 | DR01 | Draft from Precedent | P1 · Proposed | 5D | Legal | Trace generated draft language to the approved precedent revision. |
-| DR02 | Playbooks | P1 · Proposed | 5D | Legal | Resolve the applicable playbook version and its 45-day ceiling. |
-| DR03 | Playbook Check and Redline | P1 · Proposed | 5D | Legal | Cite the controlling amendment and propose a distinguishable lawyer-reviewable edit. |
-| DR04 | Redline Report | P1 · Proposed | 5D | Legal | Compare report findings with the proposed edits and source versions. |
+| DR02 | Playbooks | P1 · Selected | 5D | Legal | Snapshot the selected playbook rule and resolve its 45-day ceiling. |
+| DR03 | Playbook Check and Redline | P1 · Selected | 5D | Legal | Verify the reviewer-designated amendment and propose a lawyer-reviewable edit. |
+| DR04 | Redline Report | P1 · Selected | 5D | Legal | Compare report findings with the proposed edits and source versions. |
 | MT03 | Privacy Setting | P0 · Baseline | 5A | Product and security | Change Matter privacy and test effective access across UI, API and jobs. |
 | SO03 | Review States | P0 · Baseline | 5E | Domain engineering | Finalize an approved revision and reject an export racing with invalidation. |
 | SO06 | Export (PDF, Excel, branding) | P1 · Unselected | 5E | Document engineering | Verify approved revision, content and branding in each selected export format. |
@@ -145,11 +145,11 @@ The 17 P0 rows form the baseline. Five P1 rows are proposed for the contract wor
 
 ### Evaluation decisions and Phase 5 exit
 
-**5B source access.** Proposed first collection for legal review is a versioned local snapshot of Ontario statutes from Ontario e-Laws. Before acquisition, record permission for retrieval, storage, quotation and export, the coverage dates and the approved route. Bind each test to a specific version. A separate external adapter requires an approved destination. Exercise an in-scope question, an out-of-scope question and an unavailable source.
+**5B source access.** Venkata approved selected Ontario Electronic Commerce Act provisions for the first versioned collection on December 11, 2026. The December 12 e-Laws capture covers May 15, 2020 through November 27, 2026. The bounded Matter pilot verified the in-scope memo, coverage gaps, and exact citations with the required reproduction notices. Venkata approved the revised, saved memo on December 12. A separate external adapter requires an approved destination. [Source decision and verification plan](NorthWrit-Phase-5B-Canadian-Research-Plan.md)
 
-**5C scoring.** Before live evaluation, legal reviewers label claim–passage pairs across Verified, Unverified, Contradicted and Unavailable. Freeze the set and agreed numeric thresholds. Report counts by expected and observed state and false Verified results divided by all results marked Verified. Report a zero denominator as unevaluable. Score a later source revision or withdrawn access separately from historical support. [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md)
+**5C scoring.** Legal reviewers freeze claim-support labels and numeric thresholds before live scoring. For automated assessment, report false Verified results among all Verified results and recall among all reviewer-labelled supported claims. A zero denominator leaves the metric unevaluable. Score access, digest, supersession and revision behavior separately through the reviewer-led workflow. [CiteCheck plan](NorthWrit-Phase-5C-CiteCheck-Plan.md#test-and-review) · [Evidence contract](NorthWrit-Phase-2C-Experience-AI-Evidence-Contracts.md)
 
-**5D and 5E boundaries.** The proposed contract journey includes both a suggested edit and a redline report, subject to DR03 and DR04 selection. An authorized reviewer approves an exact work-product revision and exports it. Test an unrelated upload that preserves approval, a dependency change during finalization that blocks export, and access revocation. Phase 6 owns the separate recipient, destination and payload checkpoint for external delivery.
+**5D and 5E boundaries.** The notice-clause pilot records proposed wording and a draft report. In 5E an authorized reviewer approves an exact work-product revision and exports it. Test an unrelated upload that preserves approval, a dependency change during finalization that blocks export, and access revocation. Phase 6 owns the separate recipient, destination and payload checkpoint for external delivery.
 
 **5F sign-off.** Score two journeys on the candidate revision. For Canadian research, go from a scoped question through filtered sources to a cited memo and verify the passage behind each scored claim. For contract review, follow the agreement and amendment through the approved playbook, human review and export of the exact approved revision. Record source versions, reviewer, expected and observed results, case-level timing, unresolved limits and disposition for each journey. The proposed 30-second target in 5A applies to its bounded term lookup.
 

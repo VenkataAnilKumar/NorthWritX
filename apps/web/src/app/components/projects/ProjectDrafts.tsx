@@ -15,6 +15,11 @@ import { useMatterDraftRecovery } from "./useMatterDraftRecovery";
 import { useMatterDrafts } from "./useMatterDrafts";
 import { useProjectDocumentState } from "./useProjectDocumentState";
 import { DraftRevisionComparison } from "./DraftRevisionComparison";
+import { DraftSourceReview } from "./DraftSourceReview";
+import { DraftClaimReview } from "./DraftClaimReview";
+import { DraftNoticeReview } from "./DraftNoticeReview";
+import { DraftApprovalReview } from "./DraftApprovalReview";
+import { getDocumentFileUrl } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
 
 const dateLabel = (value: string) => new Date(value).toLocaleString();
@@ -124,7 +129,7 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="min-w-0 space-y-1 text-sm">
                                         <h3 className="font-medium text-foreground">{state.recovered ? "Recovered edits" : state.creating ? "New draft" : `Revision ${selected?.version.revision}${state.historical ? " · Historical" : " · Current when loaded"}`}</h3>
-                                        <p className="font-medium text-foreground">DRAFT — NOT APPROVED</p>
+                                        {!selected?.notice_evidence_status && <p className="font-medium text-foreground">DRAFT — NOT APPROVED</p>}
                                         {selected && <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">{selected.version.author_label} · {dateLabel(selected.version.created_at)}</p>}
                                         <p role="status" className="text-muted-foreground">{state.dirty ? "Unsaved changes" : state.creating ? "Not saved" : "Saved revision"}</p>
                                     </div>
@@ -136,6 +141,8 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 </div>
                                 {state.conflict && <div className="space-y-2 text-sm"><p role="status">Save conflict: the draft or its sources changed. Your text is preserved. Copy any edits you need, then reload the current revision and review its source references.</p>{selected && <PillButtonUI tone="white" disabled={busy} onClick={() => request(() => void state.open(selected.work_product.id))}>Reload current revision</PillButtonUI>}{!selected && <p>For a new draft, review and change its source references, then retry saving.</p>}</div>}
                                 {selected?.evidence_status === "changed_or_unavailable" && <p role="status" className="text-sm text-muted-foreground">Sources changed or are unavailable. Export is blocked. Review the references in a new revision; historical text does not establish current claim support.</p>}
+                                {selected?.evidence_status === "current" && selected.notice_evidence_status === "changed_or_unavailable" &&
+                                    <p role="status" className="text-sm text-muted-foreground">The notice review evidence has changed or is unavailable. Run a new notice review to refresh the report.</p>}
                                 <div><FieldLabel htmlFor="draft-title">Draft title</FieldLabel><FormTextInput id="draft-title" required maxLength={200} value={state.fields.title} readOnly={!editable} onChange={event => update("title", event.target.value)} /></div>
                                 <div><FieldLabel htmlFor="draft-body">Draft text</FieldLabel><ModalTextarea id="draft-body" className="min-h-72 resize-y bg-app-surface font-serif text-base shadow-none backdrop-blur-none" required maxLength={100000} value={state.fields.body} readOnly={!editable} onChange={event => update("body", event.target.value)} /><p className="mt-1 text-xs text-muted-foreground">Plain text. Up to 100,000 characters. Save creates an immutable revision. Wait for Recovery saved before leaving. The latest uncheckpointed keystrokes may be lost if the connection or page closes.</p></div>
                                 <div className="grid gap-5 xl:grid-cols-2">
@@ -155,12 +162,23 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                         return <li key={`${source.document_id}:${source.version_id}:${source.content_sha256}`} className="min-w-0 space-y-2 text-sm">
                                             <div className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 break-words font-medium text-foreground [overflow-wrap:anywhere]">{snapshot?.filename ?? sourceNames.get(source.document_id) ?? "Referenced document"}</p>{editable && <PillButtonUI tone="white" size="sm" onClick={() => state.setFields(old => ({ ...old, sources: old.sources.filter((_, i) => i !== index) }))} aria-label={`Remove source ${index + 1}`}>Remove</PillButtonUI>}</div>
                                             <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">Version ID: {source.version_id}<br />SHA-256: {source.content_sha256}</p>
+                                            {snapshot && <a className="text-sm text-muted-foreground underline [overflow-wrap:anywhere]" target="_blank" rel="noreferrer" href={getDocumentFileUrl(source.document_id, source.version_id)}>Open pinned version of {snapshot.filename}</a>}
                                             <FieldLabel htmlFor={`draft-locator-${index}`}>Source {index + 1} locator</FieldLabel><FormTextInput id={`draft-locator-${index}`} maxLength={200} placeholder="For example, section 4.2 or page 3" value={source.locator ?? ""} readOnly={!editable} onChange={event => state.setFields(old => ({ ...old, sources: old.sources.map((ref, i) => i === index ? { ...ref, locator: event.target.value } : ref) }))} />
                                         </li>;
                                     })}</ul>
                                 </fieldset>
-                                {selected && <p className="text-xs text-muted-foreground">Export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. Unsaved edits are excluded. Exports remain drafts and require professional review.</p>}
+                                {selected && <p className="text-xs text-muted-foreground">Draft export includes revision {selected.version.revision} as saved, with its scope, assumptions and references. The copy is marked as a draft.</p>}
                             </form></GlassCardUI>
+                            {!state.readFailed && selected?.notice_evidence_status && <DraftApprovalReview key={`review:${selected.version.id}:${state.editorSession}`}
+                                projectId={project.id} version={selected.version} canAssign={project.access_role === "owner"} disabled={state.dirty || busy} />}
+                            {!state.readFailed && selected && <DraftClaimReview key={`claims:${selected.version.id}`}
+                                projectId={project.id} version={selected.version} sourceIndices={selected.source_indices} />}
+                            {editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&
+                                <DraftNoticeReview key={`notice:${selected.version.id}`} projectId={project.id} workspace={project.org_id ?? "personal"}
+                                    version={selected.version} disabled={state.dirty || busy}
+                                    onOpenReport={id => request(() => void state.open(id).then(() => state.loadList()))} />}
+                            {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={`sources:${selected.version.id}`}
+                                projectId={project.id} productId={selected.work_product.id} versionId={selected.version.id} />}
                             {selected && <GlassCardUI><section aria-label="Revision history" className="min-w-0 space-y-3 p-5">
                                 <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-medium text-foreground">Revision history</h3><PillButtonUI tone="white" disabled={busy} onClick={() => request(() => void state.open(selected.work_product.id))}>Reload current revision</PillButtonUI></div>
                                 <p className="text-sm text-muted-foreground">Historical revisions are read-only. Restoring creates a new revision and rechecks its sources.</p>

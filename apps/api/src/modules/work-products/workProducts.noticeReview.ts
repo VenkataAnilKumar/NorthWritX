@@ -1,0 +1,162 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import type { NoticeReviewEvidence, NoticeReviewResult, WorkProductSource } from "@northwrit/contracts";
+import { checkProjectAccess } from "../../lib/access";
+import { can } from "../../lib/permissions";
+import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
+import type { Db } from "../../lib/supabase";
+import { readStoredDocumentText } from "../documents/documents.service";
+import { getPlaybook, PlaybookRequestError } from "../playbooks/playbooks.service";
+import { readWorkProductVersion, saveWorkProduct } from "./workProducts.drafts";
+
+type Actor = { projectId: string; userId: string; userEmail?: string };
+const quote = (max: number) => z.string().trim().min(1).max(max);
+const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const clause = z.object({ source_index: z.number().int().min(0).max(49), excerpt: quote(1000) }).strict();
+const input = z.object({
+    playbook_id: z.string().uuid(),
+    rule_id: quote(100),
+    original: clause,
+    amendment: clause,
+    missing_schedule: quote(200).optional(),
+    audit_excerpt: quote(1000).optional(),
+    save: z.object({ request_id: z.string().uuid(), preview_sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(),
+}).strict();
+
+const PERIOD = /^The notice period is ([1-9]\d{0,2}) days?\.$/i;
+const REPLACEMENT = /^Executed amendment: replace the original notice clause with ([1-9]\d{0,2}) days?\.$/i;
+const CEILING = /^The notice period must not exceed ([1-9]\d{0,2}) days?\.$/i;
+const normalize = (text: string) => text.replace(/\s+/gu, " ").trim();
+
+function hasUniquePassage(text: string, excerpt: string) {
+    const offset = text.indexOf(excerpt);
+    return offset !== -1 && text.indexOf(excerpt, offset + 1) === -1;
+}
+
+async function readNoticePassage(db: Db, actor: Actor, source: WorkProductSource, excerpt: string, days: number) {
+    const text = await readStoredDocumentText(db, { ...actor, documentId: source.document_id, versionId: source.version_id });
+    if (text?.status !== "ready" || !text.text || (text.textless_page_count ?? 0) > 0) return null;
+    const indexed = normalize(text.text);
+    if (!hasUniquePassage(indexed, excerpt)) return null;
+    return { indexed, evidence: { source, excerpt, days, text_revision: text.revision } };
+}
+
+function describeEvidence(label: string, evidence: NoticeReviewEvidence) {
+    const { source, text_revision, excerpt } = evidence;
+    return [
+        `${label} · ${source.filename}${source.locator ? ` · ${source.locator}` : ""}`,
+        `“${excerpt}”`,
+        `Document ${source.document_id} · version ${source.version_id} · SHA-256 ${source.content_sha256} · text revision ${text_revision}`,
+    ].join("\n");
+}
+
+async function readNoticeRule(db: Db, actor: Actor, orgId: string | null, playbookId: string, ruleId: string) {
+    try {
+        const playbook = await getPlaybook(actor.userId, playbookId, db, actor.userEmail);
+        if (playbook.orgId !== orgId) return failure("not_found", "Playbook not found in this Matter’s workspace.");
+        if (playbook.role !== "owner") return failure("forbidden", "A playbook owner must share a rule in a Matter report.");
+        const rules = [...(playbook.content.rules ?? []), ...playbook.content.topics.flatMap(topic => topic.rules)];
+        const matches = rules.filter(rule => rule.id === ruleId);
+        const rule = matches[0];
+        const criteria = normalize(rule?.standard?.criteria ?? "");
+        const ceiling = CEILING.exec(criteria);
+        if (matches.length !== 1 || !rule || !ceiling || rule.conditions.length || rule.fallbacks.length ||
+            rule.unacceptable.length || rule.actions.length || rule.guidance.trim() || rule.standard?.sampleClauses.length) {
+            return failure("validation", "Select an unconditional rule with the standard position “The notice period must not exceed N days.”");
+        }
+        return ok({
+            display: { playbook_id: playbook.id, playbook_name: playbook.name, id: ruleId, name: rule.name,
+                criteria, ceiling_days: Number(ceiling[1]) },
+            rule: { name: playbook.name, rule },
+        });
+    } catch (error) {
+        if (error instanceof PlaybookRequestError && error.status === 404) return failure("not_found", "Playbook not found.");
+        return internalFailure(error);
+    }
+}
+
+export async function reviewNoticePeriod(db: Db, actor: Actor, productId: string, versionId: string, payload: unknown): Promise<ServiceResult<NoticeReviewResult>> {
+    const parsed = input.safeParse(payload);
+    if (!parsed.success || parsed.data.original.source_index === parsed.data.amendment.source_index)
+        return failure("validation", "Select distinct agreement and amendment versions, exact excerpts and a playbook rule.");
+    const access = await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db);
+    if (!access.ok) return failure("not_found", "Matter not found.");
+    if (!can(access.projectRole, "content.edit")) return failure("forbidden", "Contract review requires Matter editor access.");
+    const draft = await readWorkProductVersion(db, actor, productId, versionId);
+    if (!draft.ok) return draft;
+    if (draft.data.evidence_status !== "current" || draft.data.work_product.current_version_id !== versionId)
+        return failure("conflict", "Reopen the current draft and check its pinned sources.");
+
+    const { original, amendment, playbook_id, rule_id, save } = parsed.data;
+    const agreementSource = draft.data.version.sources[original.source_index];
+    const amendmentSource = draft.data.version.sources[amendment.source_index];
+    if (!agreementSource || !amendmentSource || agreementSource.version_id === amendmentSource.version_id)
+        return failure("validation", "Select two distinct pinned source versions.");
+    const originalQuote = normalize(original.excerpt);
+    const amendmentQuote = normalize(amendment.excerpt);
+    const originalTerm = PERIOD.exec(originalQuote);
+    const operativeTerm = REPLACEMENT.exec(amendmentQuote) ?? PERIOD.exec(amendmentQuote);
+    if (!originalTerm || !operativeTerm)
+        return failure("validation", "Use a complete, unconditional notice-period sentence from each source.");
+
+    const orgId = access.project.org_id ?? null;
+    const rule = await readNoticeRule(db, actor, orgId, playbook_id, rule_id);
+    if (!rule.ok) return rule;
+    const [agreement, executed] = await Promise.all([
+        readNoticePassage(db, actor, agreementSource, originalQuote, Number(originalTerm[1])),
+        readNoticePassage(db, actor, amendmentSource, amendmentQuote, Number(operativeTerm[1])),
+    ]);
+    if (!agreement || !executed)
+        return failure("conflict", "Both exact excerpts must appear once in their selected versions. Check the wording and indexed document text.");
+    const missing = parsed.data.missing_schedule ? normalize(parsed.data.missing_schedule) : null;
+    const audit = parsed.data.audit_excerpt ? normalize(parsed.data.audit_excerpt) : null;
+    if ((missing && !agreement.indexed.includes(missing)) || (audit && !hasUniquePassage(agreement.indexed, audit)))
+        return failure("validation", "Enter the schedule name and audit excerpt exactly as they appear in the agreement.");
+
+    const sources = [agreementSource, amendmentSource].map(({ document_id, version_id, content_sha256, locator }) => ({
+        document_id, version_id, content_sha256, ...(locator ? { locator } : {}),
+    }));
+    const { data, error } = await db.rpc("capture_work_product_notice_evidence", {
+        p_project_id: actor.projectId, p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null,
+        p_playbook_id: playbook_id, p_rule_id: rule_id, p_rule: rule.data.rule,
+        p_sources: sources.map((source, index) => ({
+            ...source, text_revision: index === 0 ? agreement.evidence.text_revision : executed.evidence.text_revision,
+        })),
+    });
+    if (error?.code === "P0002") return failure("not_found", "Matter not found.");
+    if (error?.code === "42501") return failure("forbidden", "Review requires Matter edit access and playbook ownership.");
+    if (error?.code === "P0001" || error?.code === "55P03")
+        return failure("conflict", "Reopen the playbook and pinned sources. Save the playbook again if its rule is from an older format.");
+    if (error) return internalFailure(error);
+    const snapshot = data as { rule_sha256: string };
+    const selectedRule = { ...rule.data.display, snapshot_sha256: snapshot.rule_sha256 };
+    const excess = Math.max(0, executed.evidence.days - selectedRule.ceiling_days);
+    const proposed = excess ? amendmentQuote.replace(/\d+ days?/i, `${selectedRule.ceiling_days} ${selectedRule.ceiling_days === 1 ? "day" : "days"}`) : null;
+    const finding = { original: agreement.evidence, amendment: executed.evidence, rule: selectedRule, excess_days: excess,
+        proposed_wording: proposed, missing_schedule: missing, audit_excerpt: audit };
+    const preview_sha256 = digest({ productId, versionId, finding, snapshot });
+    if (save && save.preview_sha256 !== preview_sha256)
+        return failure("conflict", "The review evidence or rule changed. Preview the finding again before saving.");
+
+    if (!save) return ok({ preview_sha256, ...finding });
+
+    const report = await saveWorkProduct(db, actor, null, {
+        request_id: save.request_id,
+        expected_version_id: null,
+        title: "Contract notice review",
+        scope: `Notice review from Matter Draft ${productId}, revision ${versionId}.`,
+        assumptions: "The reviewer designated the operative amendment and selected the applicable rule. The comparison covers a single unconditional notice ceiling. Proposed wording requires counsel review.",
+        sources,
+        body: [
+            excess ? `Operative notice period exceeds the selected ceiling by ${excess} ${excess === 1 ? "day" : "days"}.` : "Operative notice period is within the selected ceiling.",
+            describeEvidence("Original agreement clause", finding.original),
+            describeEvidence("Reviewer-designated operative amendment", finding.amendment),
+            `Playbook rule · ${selectedRule.playbook_name} · ${selectedRule.name}\n“${selectedRule.criteria}”\nPlaybook ${playbook_id} · rule ${rule_id} · snapshot SHA-256 ${selectedRule.snapshot_sha256}`,
+            proposed ? `Proposed wording for counsel review\n“${proposed}”` : "No wording change proposed for this rule.",
+            missing ? `Unavailable evidence (reported by reviewer) · ${missing}` : "",
+            audit ? `Counsel follow-up · audit rights outside this notice review\n“${audit}”` : "",
+        ].filter(Boolean).join("\n\n"),
+    }, { productId, versionId, snapshot });
+    if (!report.ok) return report;
+    return ok({ preview_sha256, ...finding, saved: report.data });
+}

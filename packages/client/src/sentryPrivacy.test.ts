@@ -229,7 +229,7 @@ it('retains a known storage operation and its dependency cause without object ke
 
 
 it('distinguishes real project endpoints while dropping IDs and query content', () => {
-  for (const operation of ['directory', 'people', 'access', 'memory']) {
+  for (const operation of ['directory', 'people', 'access', 'memory', 'research']) {
     expect(diagnosticRoute(`/projects/${id}/${operation}?private=value`)).toBe(`/projects/:id/${operation}`);
   }
 });

@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type { WorkProduct, WorkProductDraftInput, WorkProductSourceRef, WorkProductVersion, WorkProductSaveResponse, WorkProductReadResponse, WorkProductVersionPage } from "@northwrit/contracts";
+import type { WorkProduct, WorkProductDraftInput, WorkProductSourceRef, WorkProductVersion, WorkProductSaveResponse, WorkProductReadResponse, WorkProductVersionPage, WorkProductSourceReview } from "@northwrit/contracts";
 import type { Db } from "../../lib/supabase";
 import { checkProjectAccess } from "../../lib/access";
+import { mapWithConcurrency } from "../../lib/concurrency";
 import { can } from "../../lib/permissions";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { resolveWorkProductSources } from "../documents/documents.service";
@@ -32,21 +33,29 @@ export async function listWorkProducts(db: Db, actor: Actor, limit: number, offs
     return error ? internalFailure(error) : ok(data as WorkProduct[]);
 }
 
-export async function saveWorkProduct(db: Db, actor: Actor, workProductId: string | null, payload: unknown): Promise<ServiceResult<WorkProductSaveResponse>> {
+export async function saveWorkProduct(db: Db, actor: Actor, workProductId: string | null, payload: unknown,
+    notice?: { productId: string; versionId: string; snapshot: Record<string, unknown> },
+): Promise<ServiceResult<WorkProductSaveResponse>> {
     const parsed = input.safeParse(payload);
     if (!parsed.success || (workProductId === null && parsed.data.expected_version_id !== null) || (workProductId !== null && !parsed.data.expected_version_id))
         return failure("validation", "Provide a valid draft and the expected current version (null for a new work product).");
     const access = await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db);
     if (!access.ok) return failure("not_found", "Matter not found.");
     if (!can(access.projectRole, "content.edit")) return failure("forbidden", "Editing matter content requires editor access.");
-    const { data, error } = await db.rpc("save_work_product_version", {
-        p_project_id: actor.projectId, p_work_product_id: workProductId,
+    const args = {
+        p_project_id: actor.projectId,
         p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null, p_payload: parsed.data as WorkProductDraftInput,
-    });
+    };
+    const { data, error } = notice
+        ? await db.rpc("save_work_product_notice_report", {
+            ...args, p_origin_product_id: notice.productId, p_origin_version_id: notice.versionId, p_snapshot: notice.snapshot,
+        })
+        : await db.rpc(workProductId ? "save_work_product_review_successor" : "save_work_product_version",
+            { ...args, p_work_product_id: workProductId });
     if (error?.code === "P0002") return failure("not_found", "Matter or work product not found.");
     if (error?.code === "42501") return failure("forbidden", "Editing matter content requires editor access.");
-    if (error?.code === "P0001") return failure("conflict", "The draft, request identity or source references changed. Reload and review before saving.");
-    return error ? internalFailure(error) : ok(data as { work_product: WorkProduct; version: WorkProductVersion; idempotent: boolean });
+    if (error?.code === "P0001" || error?.code === "55P03") return failure("conflict", "The draft, request identity or evidence changed. Reload and review before saving.");
+    return error ? internalFailure(error) : ok(data as WorkProductSaveResponse);
 }
 
 async function productAccess(db: Db, actor: Actor, id: string) {
@@ -59,7 +68,9 @@ async function productAccess(db: Db, actor: Actor, id: string) {
     return ok({ product, matterName: projects?.name ?? "Matter" });
 }
 
-export async function readWorkProductVersion(db: Db, actor: Actor, id: string, versionId: string | null): Promise<ServiceResult<WorkProductReadResponse>> {
+export async function readWorkProductVersion(db: Db, actor: Actor, id: string, versionId: string | null,
+    includeNoticeStatus = false,
+): Promise<ServiceResult<WorkProductReadResponse>> {
     const access = await productAccess(db, actor, id);
     if (!access.ok) return access;
     const { data, error } = await db.from("work_product_versions").select("*")
@@ -67,9 +78,36 @@ export async function readWorkProductVersion(db: Db, actor: Actor, id: string, v
     if (error) return internalFailure(error);
     if (!data) return failure("not_found", "Draft version not found.");
     const version = data as WorkProductVersion;
-    const sources = await resolveWorkProductSources(db, { ...actor, sources: version.sources });
-    if (!sources.ok && sources.kind !== "conflict") return sources;
-    return ok({ work_product: access.data.product, version, evidence_status: sources.ok ? "current" as const : "changed_or_unavailable" as const });
+    const [sources, notice] = await Promise.all([
+        resolveWorkProductSources(db, { ...actor, sources: version.sources }),
+        includeNoticeStatus ? db.rpc("read_work_product_notice_evidence_status", {
+            p_project_id: actor.projectId, p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null, p_version_id: version.id,
+        }) : null,
+    ]);
+    if (notice?.error) return internalFailure(notice.error);
+    const noticeStatus = notice?.data ? { notice_evidence_status: notice.data as WorkProductReadResponse["notice_evidence_status"] } : {};
+    if (sources.ok) return ok({ work_product: access.data.product, version, evidence_status: "current", ...noticeStatus });
+    if (sources.kind !== "conflict") return sources;
+
+    // The batch resolver fails if any source is unavailable. Resolve each
+    // remaining slot independently before sending metadata from saved drafts.
+    const resolved = await mapWithConcurrency(version.sources, 4, source =>
+        resolveWorkProductSources(db, { ...actor, sources: [source] }));
+    const visibleSources: WorkProductVersion["sources"] = [];
+    const sourceIndices: number[] = [];
+    for (const [index, entry] of resolved.entries()) {
+        if (!entry.ok) {
+            if (entry.kind !== "conflict") return entry;
+            continue;
+        }
+        const [source] = entry.data;
+        if (source) {
+            visibleSources.push(source);
+            sourceIndices.push(index);
+        }
+    }
+    return ok({ work_product: access.data.product, version: { ...version, sources: visibleSources },
+        evidence_status: "changed_or_unavailable", source_indices: sourceIndices, ...noticeStatus });
 }
 
 export async function listWorkProductVersions(db: Db, actor: Actor, id: string, limit: number, offset: number): Promise<ServiceResult<WorkProductVersionPage>> {
@@ -80,6 +118,28 @@ export async function listWorkProductVersions(db: Db, actor: Actor, id: string, 
     const { data, error } = await db.from("work_product_versions").select("id,work_product_id,revision,title,created_by,author_label,created_at")
         .eq("work_product_id", id).order("revision", { ascending: false }).range(offset, offset + limit - 1);
     return error ? internalFailure(error) : ok({ current_version_id: access.data.product.current_version_id, versions: data });
+}
+
+const replacementInput = z.object({
+    previous_index: z.number().int().min(0).max(49),
+    replacement_index: z.number().int().min(0).max(49),
+    rationale: z.string().trim().min(1).refine(value => validText(value, 1000)),
+}).strict();
+
+export async function reviewWorkProductSources(
+    db: Db, actor: Actor, id: string, versionId: string, body?: { payload: unknown },
+): Promise<ServiceResult<WorkProductSourceReview>> {
+    const parsed = body && replacementInput.safeParse(body.payload);
+    if (parsed && !parsed.success) return failure("validation", "Select both source versions and explain why the replacement applies.");
+    const { data, error } = await db.rpc("review_work_product_sources", {
+        p_project_id: actor.projectId, p_product_id: id, p_version_id: versionId,
+        p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null, p_replacement: parsed?.data ?? null,
+    });
+    if (error?.code === "P0002") return failure("not_found", "Draft revision or predecessor not found.");
+    if (error?.code === "42501") return failure("forbidden", "Recording a replacement requires Matter editor access.");
+    if (error?.code === "P0001" || error?.code === "55P03")
+        return failure("conflict", "The draft, access or source references changed. Reopen the source review.");
+    return error ? internalFailure(error) : ok(data as WorkProductSourceReview);
 }
 
 export async function exportWorkProductVersion(db: Db, actor: Actor, id: string, versionId: string) {

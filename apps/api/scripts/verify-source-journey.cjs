@@ -21,6 +21,9 @@ const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
+const researchBrowser = args.includes('--research-browser');
+const researchOntario = args.includes('--research-ontario');
+const connectedBrowser = acceptance || shieldBrowser || researchBrowser;
 const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
@@ -35,6 +38,8 @@ const webPort = Number(option('--web-port', '3014'));
 const authPort = gatewayPort + 1, restPort = gatewayPort + 2;
 const workRoot = option('--work-root', os.tmpdir());
 const evidenceFile = path.resolve(option('--evidence', '/tmp/northwrit-source-journey-evidence.json'));
+const reviewArtifacts = option('--review-artifacts', null);
+const reviewFiles = ['Synthetic-Original-Agreement.docx', 'Synthetic-Executed-Amendment.docx', 'Synthetic-Approved-Notice-Report.docx'];
 const secrets = [];
 const secret = () => { const value = crypto.randomBytes(32).toString('hex'); secrets.push(value); return value; };
 const clean = text => {
@@ -80,7 +85,12 @@ async function request(base, resource, token, body, method = body === undefined 
     assert(expected.includes(response.status), `${method} ${resource.split('?')[0]} returned ${response.status}: ${clean(text).slice(0,500)}`);
     return text ? JSON.parse(text) : null;
 }
-async function check(name, fn) { await fn(); evidence.checks.push({ name, status: 'passed' }); console.log('PASS ' + name); }
+async function check(name, fn) {
+    const started = performance.now();
+    await fn();
+    evidence.checks.push({ name, status: 'passed', elapsed_ms: Math.round(performance.now() - started) });
+    console.log('PASS ' + name);
+}
 async function stopWorker() {
     if (!worker || worker.exitCode !== null) return;
     worker.kill('SIGTERM');
@@ -109,18 +119,24 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
-    assert(!productionWeb || acceptance || shieldBrowser, '--production-web requires a browser check');
+    assert(!productionWeb || connectedBrowser, '--production-web requires a browser check');
     assert(!shieldRevocation || shieldLive, '--shield-revocation requires --shield-live');
     assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
     assert(!shieldLargeFixture || shieldLive, '--shield-large-fixture requires --shield-live');
+    assert(!researchBrowser || (!acceptance && !shieldLive), 'Run --research-browser separately');
+    assert(!researchOntario || researchBrowser, 'Use --research-ontario with --research-browser');
     assert(!shieldLive || !acceptance, 'Run --shield-live separately from --acceptance');
-    for(const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
+    if (reviewArtifacts) {
+        assert(acceptance && fs.statSync(reviewArtifacts).isDirectory(), 'Use --review-artifacts with --acceptance and a private output directory');
+        for (const filename of reviewFiles) assert(!fs.existsSync(path.join(reviewArtifacts, filename)), 'Use an empty review artifact destination');
+    }
+    for(const port of [apiPort,gatewayPort,authPort,restPort,...(connectedBrowser ? [webPort] : [])]) assert(Number.isInteger(port)&&port>=1024&&port<=65535,'Use valid unprivileged port numbers');
     const disk=fs.statfsSync(repo);
     assert(disk.bavail*disk.bsize>=2*1024**3,'At least 2 GiB of free disk is required before creating the isolated Docker stack');
     for(const image of ['postgres:17-alpine','supabase/gotrue:v2.189.0','postgrest/postgrest:v14.12']) docker(['image','inspect','--format','{{.Id}}',image]);
     const endpoint=process.env.DOCKER_HOST || JSON.parse(docker(['context','inspect','--format','{{json .Endpoints.docker.Host}}']));
     assert(endpoint.startsWith('unix://'),'Verification requires a local Docker Unix socket');
-    for (const port of [apiPort,gatewayPort,authPort,restPort,...(acceptance || shieldBrowser ? [webPort] : [])]) await free(port);
+    for (const port of [apiPort,gatewayPort,authPort,restPort,...(connectedBrowser ? [webPort] : [])]) await free(port);
     work = fs.mkdtempSync(path.join(workRoot, run+'-')); fs.chmodSync(work,0o700);
     const dbPassword = secret(), jwtSecret = secret();
     const anon = jwt('anon',jwtSecret), service = jwt('service_role',jwtSecret);
@@ -209,7 +225,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     });
     await new Promise(resolve=>gateway.listen(gatewayPort,'127.0.0.1',resolve));
     const apiEnv={PATH:process.env.PATH,NODE_ENV:'development',DOTENV_CONFIG_PATH:'/dev/null',PORT:String(apiPort),HOST:'127.0.0.1',
-        SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:acceptance || shieldBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
+        SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
         WORKERS_MODE:acceptance?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
@@ -278,6 +294,136 @@ alter role supabase_auth_admin set search_path=auth;`);
         },120000);
         return {session,file:completed};
     }
+    const restartApi = async settings => {
+        const exited = new Promise(resolve => api.once('exit', resolve));
+        api.kill('SIGTERM');
+        await exited;
+        Object.assign(apiEnv, settings);
+        await startApi();
+    };
+    if (researchBrowser) {
+        const setting = researchOntario ? 'NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID' : 'NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID';
+        const sourceId = researchOntario ? 'on-eca-2000' : 'synthetic-electronic-agreement';
+        const asOf = researchOntario ? '2026-11-27' : '2024-06-01';
+        await restartApi({ [setting]: matterA.id });
+        await call(a, '/user/onboarding', {});
+        await check('Connected Research UI reopens an exact passage and persists its memo', async () => {
+            const query = `jurisdiction=CA-ON&source_id=${sourceId}&as_of=${asOf}`;
+            await call(b, `/projects/${matterA.id}/research/sources?${query}`, undefined, 'GET', [404]);
+            const { passages } = await call(a, `/projects/${matterA.id}/research/sources?${query}`);
+            const [passage] = passages;
+            const archiveCount = researchOntario ? 0 : 50;
+            for (let index = 1; index <= archiveCount; index++) {
+                await rest('/rpc/save_research_memo', {
+                    p_project_id: matterA.id, p_actor_id: a.id, p_actor_email: a.email,
+                    p_memo: { id: crypto.randomUUID(), question: `Archive fixture ${index}`,
+                        finding: 'Historical synthetic memo.', as_of: '2024-06-01', passage },
+                });
+            }
+            const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+            const browserEvidence = await runConnectedMatter({
+                repo, work, webPort, apiUrl, until, signal: cancellation.signal,
+                research: true, production: productionWeb,
+                fixture: { matterId: matterA.id, unavailableMatterId: otherMatter.id, researchOntario,
+                    owner: { email: a.email, password: a.password } },
+            });
+            if (browserEvidence) {
+                const { cases, ...host } = browserEvidence;
+                evidence.research_cases = cases;
+                evidence.runtime.browser_host = host;
+            }
+            evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
+            const memoPath = `/projects/${matterA.id}/research/memos`;
+            const { items, next_cursor } = await call(a, memoPath);
+            assert.equal(items.length, researchOntario ? 2 : 50);
+            if (!researchOntario) {
+                assert(next_cursor);
+                const older = await call(a, `${memoPath}?before=${next_cursor}`);
+                assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 1']);
+                assert.equal(older.next_cursor, null);
+            }
+            await call(a, `${memoPath}?before=bad-cursor`, undefined, 'GET', [400]);
+            const original = researchOntario ? items.find(item => item.as_of === asOf) : items[0];
+            const memo = await call(a, `${memoPath}/${original.id}`);
+            assert.equal(memo.passage.version_id, passage.version_id);
+            if (researchOntario) {
+                const { supporting_passages: supporting, ...primary } = memo.passage;
+                assert.deepEqual([primary, ...supporting], passages);
+                assert.equal(memo.as_of, asOf);
+                for (const entry of passages) {
+                    const pinned = await call(a, `/projects/${matterA.id}/research/sources/${entry.version_id}/${entry.section_id}`);
+                    assert.deepEqual(pinned, entry);
+                    assert.equal(crypto.createHash('sha256').update(entry.text).digest('hex'), entry.content_sha256);
+                }
+                evidence.research_memo = memo;
+                const successorItem = items.find(item => item.as_of === '2026-11-26');
+                const successor = await call(a, `${memoPath}/${successorItem.id}`);
+                assert.equal(successor.based_on_memo_id, memo.id);
+                assert.equal(successor.passage.version_id, memo.passage.version_id);
+                assert.deepEqual((await call(a, `${memoPath}/${successor.id}/assessments`)).items, []);
+                evidence.research_successor_memo = successor;
+            }
+            await call(b, `${memoPath}/${memo.id}`, undefined, 'GET', [404]);
+            if (researchOntario) await call(b, `${memoPath}/${memo.id}/assessments`, undefined, 'GET', [404]);
+            await rest('/org_members', { org_id: orgA.id, user_id: b.id, role: 'member' });
+            await call(a, `/projects/${matterA.id}/access`, { email: b.email, role: 'viewer' });
+            await call(b, `${memoPath}/${memo.id}`);
+            await call(b, memoPath, {
+                id: crypto.randomUUID(), as_of: memo.as_of, question: memo.question, finding: memo.finding,
+                version_id: memo.passage.version_id, section_id: memo.passage.section_id,
+            }, 'POST', [403]);
+            if (researchOntario) {
+                const assessmentsPath = `${memoPath}/${memo.id}/assessments`;
+                const review = await call(b, assessmentsPath);
+                assert.equal(review.items.length, 1);
+                const [assessment] = review.items;
+                const { claim, rationale, state, evidence: refs } = assessment;
+                assert.equal(state, 'verified');
+                assert.equal(assessment.claim_context, 'Section 19(2) allows the parties to agree otherwise.');
+                assert.equal(refs[0].content_sha256, memo.passage.content_sha256);
+                await call(b, assessmentsPath, { id: crypto.randomUUID(), claim, rationale, state, evidence: refs }, 'POST', [403]);
+                await call(b, `${memoPath}/${otherMatter.id}/assessments`, undefined, 'GET', [404]);
+                evidence.research_assessment = assessment;
+
+                await check('CiteCheck rejects an in-flight assessment after editor revocation', async () => {
+                    const accessPath = `/projects/${matterA.id}/access`;
+                    await call(a, accessPath, { email: b.email, role: 'editor' });
+                    const blocker = spawn('docker', ['exec', '-i', db, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres'],
+                        { stdio: ['pipe', 'pipe', 'pipe'] });
+                    const blockerClosed = new Promise((resolve, reject) => {
+                        blocker.once('error', reject);
+                        blocker.once('close', resolve);
+                    });
+                    let output = '';
+                    blocker.stdout.on('data', chunk => { output += chunk; });
+                    let saveOutcome;
+                    try {
+                        // Pause the save inside its transaction on the immutable memo row.
+                        blocker.stdin.write(`begin; select id from public.research_memos where id = '${memo.id}' for update; select 'memo_locked';\n`);
+                        await until('transaction holds memo lock', () => output.includes('memo_locked'), 10000);
+                        saveOutcome = call(b, assessmentsPath, { id: crypto.randomUUID(), claim, rationale, state, evidence: refs }, 'POST', [404])
+                            .then(() => null, error => error);
+                        await until('assessment save waiting inside database', () => docker([
+                            'exec', db, 'psql', '-XqAt', '-U', 'postgres', '-c',
+                            "select exists(select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%save_research_assessment%');",
+                        ]).trim() === 't', 15000);
+                        await call(a, `${accessPath}/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+                    } finally {
+                        blocker.stdin.end('rollback;\n');
+                        await blockerClosed;
+                    }
+                    const saveError = await saveOutcome;
+                    if (saveError) throw saveError;
+                    const afterRevocation = await call(a, assessmentsPath);
+                    assert.deepEqual(afterRevocation.items.map(item => item.id), [assessment.id]);
+                });
+            }
+        });
+        evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
+        evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
+        evidence.status = 'passed';
+        return;
+    }
     if (shieldLive) {
         const { verifyShieldLive } = require('./verify-shield-live.cjs');
         await verifyShieldLive({
@@ -292,23 +438,18 @@ alter role supabase_auth_admin set search_path=auth;`);
                 evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
                 evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
             } : undefined,
-            async configure(versions) {
-                const exited = new Promise(resolve => api.once('exit', resolve));
-                api.kill('SIGTERM');
-                await exited;
-                Object.assign(apiEnv, {
-                    NORTHWRIT_SHIELD_ORG_ID: orgA.id,
-                    NORTHWRIT_SHIELD_MATTER_ID: matterA.id,
-                    NORTHWRIT_SHIELD_DOCUMENT_VERSIONS: versions,
-                });
-                await startApi();
-            },
+            configure: versions => restartApi({
+                NORTHWRIT_SHIELD_ORG_ID: orgA.id,
+                NORTHWRIT_SHIELD_MATTER_ID: matterA.id,
+                NORTHWRIT_SHIELD_DOCUMENT_VERSIONS: versions,
+            }),
         });
         evidence.status = 'passed';
         return;
     }
     await check('DOCX staged upload and actual worker processing',async()=>{
-        bytes1=await docx('northwritneedle first synthetic source version');
+        bytes1=await docx(['northwritneedle original agreement: the notice period is 30 days.',
+            'The minimum insurance coverage is set out in the Insurance Schedule.']);
         const uploaded=await upload(a,'Synthetic-Agreement.docx',bytes1,{scope:'project',project_id:matterA.id});
         source=uploaded.file.result;assert(source&&source.id,'Document result missing');
         const versions=await call(a,`/single-documents/${source.id}/versions`);version1=versions.current_version_id;assert(version1);
@@ -322,7 +463,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         await call(b,'/upload-sessions',{purpose:'document_create',destination:{scope:'project',project_id:matterA.id},files:[{client_id:'denied',filename:'Denied.docx',size_bytes:bytes1.length}]},'POST',[404,403]);
     });
     await check('new document version preserves original version bytes',async()=>{
-        const bytes2=await docx('northwritneedle second synthetic source version');
+        const bytes2=await docx('northwritneedle executed amendment: the notice period replaces the original term and is 47 days.');
         await upload(a,'Synthetic-Agreement.docx',bytes2,{document_id:source.id},'document_version_create');
         const versions=await call(a,`/single-documents/${source.id}/versions`);version2=versions.current_version_id;assert.notEqual(versions.current_version_id,version1);assert.equal(versions.versions.length,2);
         for(const [id,bytes]of[[version1,bytes1],[versions.current_version_id,bytes2]]){
@@ -365,27 +506,413 @@ alter role supabase_auth_admin set search_path=auth;`);
     });
     if(args.includes('--work-products') || acceptance) {
         let draft, firstVersion, secondDraftVersion, currentDraftVersion, initial;
+        const revisedBody = 'Updated draft. The operative notice period is 30 days. The agreement requires at least $2 million in insurance coverage.';
         const base=`/projects/${matterA.id}/work-products`;
         const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
         await check('saved draft provenance, idempotency, conflicts and restoration',async()=>{
-            initial={request_id:crypto.randomUUID(),expected_version_id:null,title:'Synthetic work product',body:'Original draft <text> & analysis',scope:'Synthetic contract scope',assumptions:'No legal advice; synthetic data',sources:[{document_id:source.id,version_id:version1,content_sha256:hash(bytes1),locator:'Opening paragraph'}]};
+            initial={request_id:crypto.randomUUID(),expected_version_id:null,title:'Synthetic work product',body:'Original draft <text> & analysis. The notice period is 30 days.',scope:'Synthetic contract scope',assumptions:'No legal advice; synthetic data',sources:[{document_id:source.id,version_id:version1,content_sha256:hash(bytes1),locator:'Opening paragraph'}]};
             draft=await call(a,base,initial);firstVersion=draft.version.id;
             assert.equal(draft.version.revision,1);assert.equal(draft.version.created_by,a.id);assert.equal(draft.version.sources[0].filename,'Synthetic-Agreement.docx');
             const duplicate=await call(a,base,initial);assert.equal(duplicate.work_product.id,draft.work_product.id);assert.equal(duplicate.idempotent,true);
+            const claimPath=`${base}/${draft.work_product.id}/versions/${firstVersion}/claim-review`;
+            const claimRequest={id:crypto.randomUUID(),claim:'The notice period is 30 days',state:'verified',rationale:'The original synthetic agreement states the term.',evidence:{source_index:0,excerpt:'the notice period is 30 days.'}};
+            await call(a,claimPath,{...claimRequest,evidence:{source_index:0,excerpt:'the notice period is 90 days.'}},'POST',[409]);
+            const verified=await call(a,claimPath,claimRequest);
+            assert.equal(verified.items[0].evidence_status,'current');
+            assert.equal(verified.items[0].claim_context,'The notice period is 30 days.');
+            assert.deepEqual(await call(a,claimPath,claimRequest),verified);
+            await call(b,claimPath,undefined,'GET',[404]);
+            await check('an unrelated upload preserves the current claim assessment', async () => {
+                await upload(a, 'Unrelated-Calendar.docx', await docx('Synthetic planning calendar.'),
+                    { scope: 'project', project_id: matterA.id });
+                assert.deepEqual(await call(a, claimPath), verified);
+            });
             const response=await fetch((await call(a,`/single-documents/${source.id}/url?version_id=${version2}`)).url);const currentBytes=Buffer.from(await response.arrayBuffer());
-            const update={...initial,request_id:crypto.randomUUID(),expected_version_id:firstVersion,body:'Updated draft',sources:[{document_id:source.id,version_id:version2,content_sha256:hash(currentBytes),locator:'Current opening'}]};
+            const update={...initial,request_id:crypto.randomUUID(),expected_version_id:firstVersion,body:revisedBody,sources:[{document_id:source.id,version_id:version2,content_sha256:hash(currentBytes),locator:'Current opening'}]};
             const revised=await call(a,`${base}/${draft.work_product.id}/versions`,update);secondDraftVersion=revised.version.id;assert.equal(revised.version.revision,2);assert.equal(revised.version.based_on_version_id,firstVersion);
+            assert.equal((await call(a,claimPath)).items[0].evidence_status,'historical');
+            const successorClaimPath=`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/claim-review`;
+            assert.deepEqual((await call(a,successorClaimPath)).items,[]);
+            await check('contract reviewer labels persist and viewer access respects Matter permissions', async () => {
+                const contradicted = {
+                    id: crypto.randomUUID(), claim: 'The operative notice period is 30 days.',
+                    state: 'contradicted', rationale: 'The executed amendment replaces the original term.',
+                    evidence: { source_index: 0, excerpt: 'the notice period replaces the original term and is 47 days.' },
+                };
+                const unverified = {
+                    id: crypto.randomUUID(), claim: 'The agreement requires at least $2 million in insurance coverage.',
+                    state: 'unverified', rationale: 'The draft cites no passage establishing the insurance amount.', evidence: null,
+                };
+                await call(a, successorClaimPath, { ...unverified, state: 'verified' }, 'POST', [400]);
+                const contradictedResponse = await call(a, successorClaimPath, contradicted);
+                assert.equal(contradictedResponse.items[0].state, 'contradicted');
+                assert.equal(contradictedResponse.items[0].excerpt, contradicted.evidence.excerpt);
+                const unverifiedResponse = await call(a, successorClaimPath, unverified);
+                const saved = unverifiedResponse.items.find(item => item.id === unverified.id);
+                assert.equal(saved.state, 'unverified');
+                assert.equal(saved.excerpt, null);
+                assert.equal(saved.source_index, null);
+
+                await rest('/org_members', { org_id: orgA.id, user_id: b.id, role: 'member' });
+                const accessPath = `/projects/${matterA.id}/access`;
+                await call(a, accessPath, { email: b.email, role: 'viewer' });
+                const viewerReview = await call(b, successorClaimPath);
+                assert.equal(viewerReview.can_record, false);
+                assert.deepEqual(viewerReview.items, unverifiedResponse.items);
+                await call(b, successorClaimPath, { ...unverified, id: crypto.randomUUID() }, 'POST', [403]);
+                await call(a, `${accessPath}/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+                await call(b, successorClaimPath, undefined, 'GET', [404]);
+            });
+            await check('named missing insurance schedule stays unavailable while contract evidence remains readable', async () => {
+                const missing = {
+                    id: crypto.randomUUID(), claim: 'The agreement requires at least $2 million in insurance coverage.',
+                    state: 'unverified', rationale: 'The contract references the schedule, but it is absent from this review.',
+                    evidence: null, missing_source: 'Insurance Schedule',
+                };
+                await call(a, successorClaimPath, { ...missing, state: 'verified' }, 'POST', [400]);
+                await call(a, successorClaimPath, { ...missing, evidence: claimRequest.evidence }, 'POST', [400]);
+                const result = await call(a, successorClaimPath, missing);
+                const row = result.items.find(entry => entry.id === missing.id);
+                assert.equal(row.evidence_status, 'unavailable');
+                assert.equal(row.missing_source, missing.missing_source);
+                assert.equal(row.claim, missing.claim);
+                assert(!Object.hasOwn(row, 'excerpt'));
+                assert(result.items.some(entry => entry.state === 'contradicted' && entry.excerpt.includes('47 days')));
+                assert.deepEqual(await call(a, successorClaimPath, missing), result);
+                await call(a, successorClaimPath, { ...missing, missing_source: 'Another schedule' }, 'POST', [409]);
+                assert.deepEqual(await call(a, successorClaimPath), result);
+                const original = await call(a, `/single-documents/${source.id}/url?version_id=${version1}`);
+                const download = await fetch(original.url);
+                assert.equal(download.status, 200);
+                assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes1);
+            });
+            await check('in-flight contract assessment fails when indexed source evidence changes', async () => {
+                const blocker = spawn('docker', ['exec', '-i', db, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres'],
+                    { stdio: ['pipe', 'pipe', 'pipe'] });
+                const closed = new Promise((resolve, reject) => {
+                    blocker.once('error', reject);
+                    blocker.once('close', resolve);
+                });
+                let output = '';
+                blocker.stdout.on('data', chunk => { output += chunk; });
+                const original = await call(a, successorClaimPath);
+                const request = {
+                    id: crypto.randomUUID(), claim: 'The operative notice period is 30 days.', state: 'contradicted',
+                    rationale: 'The amendment replaced the notice term.',
+                    evidence: { source_index: 0, excerpt: 'the notice period replaces the original term and is 47 days.' },
+                };
+                try {
+                    // Hold the index row lock so the save cannot finish passage validation.
+                    blocker.stdin.write(`create temporary table prior_claim_text as select * from public.document_version_texts where version_id='${version2}';
+                        begin;
+                        update public.document_version_texts set status='pending', text_content=null where version_id='${version2}';
+                        select 'claim_text_locked';\n`);
+                    await until('transaction holds claim source lock', () => output.includes('claim_text_locked'), 10000);
+                    const outcome = call(a, successorClaimPath, request, 'POST', [409]).then(() => null, error => error);
+                    await until('assessment waits on an indexed source row', () => docker([
+                        'exec', db, 'psql', '-XqAt', '-U', 'postgres', '-c',
+                        "select exists(select 1 from pg_stat_activity where wait_event_type='Lock' and query like '%review_work_product_claims%');",
+                    ]).trim() === 't', 15000);
+                    blocker.stdin.write("commit; select 'claim_text_changed';\n");
+                    await until('indexed evidence change commits', () => output.includes('claim_text_changed'), 10000);
+                    const error = await outcome;
+                    if (error) throw error;
+                    const history = await call(a, successorClaimPath);
+                    assert.deepEqual(history.items.map(entry => entry.id), original.items.map(entry => entry.id));
+                    assert(history.items.some(entry => entry.state === 'contradicted' && entry.evidence_status === 'unavailable'));
+                    blocker.stdin.write("update public.document_version_texts t set status=p.status,text_content=p.text_content from prior_claim_text p where t.version_id=p.version_id; select 'claim_text_restored';\n");
+                    await until('indexed evidence fixture restored', () => output.includes('claim_text_restored'), 10000);
+                    assert.deepEqual(await call(a, successorClaimPath), original);
+                } finally {
+                    blocker.stdin.end('rollback;\n');
+                    await closed;
+                }
+            });
             await call(a,`${base}/${draft.work_product.id}/versions`,{...update,request_id:crypto.randomUUID()},'POST',[409]);
             const retry=await call(a,base,initial);assert.equal(retry.version.id,firstVersion);assert.equal(retry.work_product.current_version_id,secondDraftVersion);
             const history=await call(a,`${base}/${draft.work_product.id}/versions`);assert.equal(history.versions.length,2);assert.deepEqual(history.versions.map(v=>v.revision),[2,1]);
             const old=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);assert.equal(old.version.body,initial.body);assert.equal(old.version.sources[0].version_id,version1);
+            const reviewPath=`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/source-review`;
+            const beforeReview=await call(a,reviewPath);
+            assert.deepEqual(beforeReview.replacements,[]);
+            assert.equal(beforeReview.previous_sources[0].version_id,version1);
+            assert.equal(beforeReview.replacement_sources[0].version_id,version2);
+            const link={previous_index:0,replacement_index:0,rationale:'The executed amendment replaces the 30-day notice term with 47 days.'};
+            await call(b,reviewPath,undefined,'GET',[404]);
+            await call(a,reviewPath,{...link,replacement_index:1},'POST',[409]);
+            const confirmed=await call(a,reviewPath,link);
+            assert.equal(confirmed.replacements[0].rationale,link.rationale);
+            const superseded=(await call(a,claimPath)).items[0];
+            assert.equal(superseded.evidence_status,'superseded');
+            assert.equal(superseded.state,'verified');
+            assert.equal(superseded.id,claimRequest.id);
+            assert.deepEqual(await call(a,reviewPath,link),confirmed);
+            await call(a,reviewPath,{...link,rationale:'Do not overwrite the original decision.'},'POST',[409]);
             const restored=await call(a,`${base}/${draft.work_product.id}/versions`,{...initial,request_id:crypto.randomUUID(),expected_version_id:secondDraftVersion});currentDraftVersion=restored.version.id;assert.equal(restored.version.revision,3);assert.equal(restored.version.body,initial.body);assert.equal(restored.version.based_on_version_id,secondDraftVersion);
-            const unchanged=await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}`);assert.equal(unchanged.version.body,'Updated draft');
+            const historicalReview=await call(a,reviewPath);
+            assert.equal(historicalReview.can_record,false);
+            assert.deepEqual(historicalReview.replacements,confirmed.replacements);
+            const successorReview=await call(a,`${base}/${draft.work_product.id}/versions/${currentDraftVersion}/source-review`);
+            assert.deepEqual(successorReview.replacements,[]);
+            const oldAgain=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);
+            assert.deepEqual(oldAgain.version,old.version);
+            const unchanged=await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}`);assert.equal(unchanged.version.body,revisedBody);
             await call(b,base,undefined,'GET',[404]);
             await call(b,base,initial,'POST',[404]);
             await call(a,`/projects/not-a-uuid/work-products`,undefined,'GET',[400]);
             const pdf=await call(a,`/single-documents/${pdfSource.id}`);
             await call(a,base,{...initial,request_id:crypto.randomUUID(),sources:[{document_id:pdf.id,version_id:pdf.current_version_id,content_sha256:pdf.content_sha256}]},'POST',[409]);
+        });
+        await check('notice report evidence is atomic, private and bound to its selected inputs', async () => {
+            const matter = await call(a, '/projects', { name: 'Synthetic notice report evidence', memory_enabled: false });
+            const destination = { scope: 'project', project_id: matter.id };
+            const originalQuote = 'The notice period is 30 days.';
+            const amendmentQuote = 'Executed amendment: replace the original notice clause with 47 days.';
+            const bytes = await docx(originalQuote);
+            const documentId = (await upload(a, 'Notice-Agreement.docx', bytes, destination)).file.result.id;
+            const agreement = await call(a, `/single-documents/${documentId}`);
+            const amendmentBytes = await docx(amendmentQuote);
+            await upload(a, 'Notice-Amendment.docx', amendmentBytes, { document_id: documentId }, 'document_version_create');
+            const amended = await call(a, `/single-documents/${documentId}`);
+            const pins = [agreement, amended].map(doc => ({
+                document_id: doc.id, version_id: doc.current_version_id, content_sha256: doc.content_sha256,
+            }));
+            for (const pin of pins) await until('notice source text ready', async () => {
+                const text = await rest('/rpc/read_document_text', {
+                    p_user_id: a.id, p_user_email: a.email, p_document_id: documentId, p_version_id: pin.version_id,
+                });
+                return text?.status === 'ready';
+            }, 90000);
+            const book = await call(a, '/playbooks', { name: 'Synthetic notice approval evidence' });
+            const playbookPath = `/playbooks/${book.id}`;
+            const rules = [
+                { id: 'notice', name: 'Notice', concept: 'Notice period ceiling', standard: { name: 'Standard', criteria: 'The notice period must not exceed 45 days.' } },
+                { id: 'separate', name: 'Other issue', concept: 'A separate policy' },
+            ];
+            const updateRules = next => call(a, playbookPath, { content: { name: book.name, rules: next } }, 'PUT');
+            await updateRules(rules);
+            const drafts = `/projects/${matter.id}/work-products`;
+            const origin = await call(a, drafts, { ...initial, request_id: crypto.randomUUID(), sources: pins });
+            const reviewPath = `${drafts}/${origin.work_product.id}/versions/${origin.version.id}/notice-review`;
+            const inputs = { playbook_id: book.id, rule_id: 'notice',
+                original: { source_index: 0, excerpt: originalQuote },
+                amendment: { source_index: 1, excerpt: amendmentQuote },
+            };
+            assert.equal((await call(a, `${drafts}/${origin.work_product.id}`)).notice_evidence_status, undefined);
+            const preview = await call(a, reviewPath, inputs);
+            assert.equal(preview.excess_days, 2);
+            const requestId = crypto.randomUUID();
+            const submission = { ...inputs, save: { request_id: requestId, preview_sha256: preview.preview_sha256 } };
+            const report = (await call(a, reviewPath, submission)).saved;
+            assert.equal(report.idempotent, false);
+            assert.equal((await call(a, reviewPath, submission)).saved.idempotent, true);
+            const reportPath = `${drafts}/${report.work_product.id}`;
+            assert.equal((await call(a, reportPath)).notice_evidence_status, 'current');
+            const checkSnapshot = `select origin_version_id, snapshot from public.work_product_notice_evidence where version_id='${requestId}'`;
+            const evidence = JSON.parse(docker(['exec',db,'psql','-XqAt','-U','postgres','-c',`select row_to_json(r) from (${checkSnapshot}) r`]));
+            assert.equal(evidence.origin_version_id, origin.version.id);
+            assert.equal(evidence.snapshot.rule_sha256, preview.rule.snapshot_sha256);
+            assert.equal(evidence.snapshot.playbook_id, book.id);
+            assert.deepEqual(evidence.snapshot.sources.map(ref => ref.version_id).sort(),pins.map(ref => ref.version_id).sort());
+            assert(evidence.snapshot.sources.every(ref => ref.head_version_id === amended.current_version_id && ref.text_revision));
+            await request(gatewayUrl+'/rest/v1','/work_product_notice_evidence',a.token,undefined,'GET',[401,403]);
+            await call(b, reportPath, undefined, 'GET', [404]);
+            await call(a, `/projects/${matter.id}/access`, { email: b.email, role: 'viewer' });
+            assert.equal((await call(b, reportPath)).notice_evidence_status, 'current');
+            await call(b, reviewPath, inputs, 'POST', [403]);
+            const reviewerPath = `${drafts}/reviewer`;
+            const revisionReview = id => `${reportPath}/versions/${id}/review`;
+            const firstReviewPath = revisionReview(report.version.id);
+            const transition = (action, event, reason) => ({ action, expected_event_id: event,
+                request_id: crypto.randomUUID(), ...(reason ? { reason } : {}) });
+            await call(b,reviewerPath,undefined,'GET',[403]);
+            await call(a,reviewerPath,{email:b.email},'POST',[400]);
+            await call(a,reviewerPath,{email:a.email});
+            const initialReview = (await call(a,firstReviewPath)).review;
+            assert.equal(initialReview.state,'draft');
+            const submitted = (await call(a,firstReviewPath,transition('submit',null))).review;
+            assert.equal(submitted.state,'in_review');
+            await call(a,firstReviewPath,transition('approve',submitted.event_id),'POST',[403]);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'editor'});
+            await call(b,firstReviewPath,transition('approve',submitted.event_id),'POST',[403]);
+            assert.equal((await call(a,reviewerPath,{email:b.email})).reviewer.email,b.email);
+            const changes = (await call(b,firstReviewPath,transition('request_changes',submitted.event_id,
+                'Clarify that insurance evidence is still outstanding.'))).review;
+            assert.equal(changes.state,'changes_requested');
+            const next = await call(a,`${reportPath}/versions`,{
+                request_id:crypto.randomUUID(),expected_version_id:report.version.id,title:report.version.title,
+                body:report.version.body+'\n\nInsurance evidence remains outstanding.',
+                scope:report.version.scope,assumptions:report.version.assumptions,sources:pins,
+            });
+            assert.equal(next.notice_evidence_status,'current');
+            assert.equal((await call(a,firstReviewPath)).review.is_current,false);
+            await call(b,firstReviewPath,transition('approve',changes.event_id),'POST',[409]);
+            const nextReviewPath = revisionReview(next.version.id);
+            assert.equal((await call(a,nextReviewPath)).review.state,'draft');
+            await call(b,nextReviewPath,transition('approve',null),'POST',[409]);
+            const secondSubmission = (await call(a,nextReviewPath,transition('submit',null))).review;
+            await call(a,reviewerPath,undefined,'DELETE');
+            await call(b,nextReviewPath,transition('approve',secondSubmission.event_id),'POST',[403]);
+            await call(a,reviewerPath,{email:b.email});
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'viewer'});
+            await call(b,nextReviewPath,transition('approve',secondSubmission.event_id),'POST',[403]);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'editor'});
+            const decision = transition('approve',secondSubmission.event_id);
+            const approval = (await call(b,nextReviewPath,decision)).review;
+            assert.equal(approval.state,'approved');
+            assert.equal(approval.can_export,true);
+            assert.deepEqual((await call(b,nextReviewPath,decision)).review,approval);
+            await request(gatewayUrl+'/rest/v1','/work_product_review_events',b.token,undefined,'GET',[401,403]);
+            const exportPath = (version, event) => `${reportPath}/versions/${version}/approved-export?approval_id=${event}`;
+            const approveExport = (who,event) => fetch(apiUrl+exportPath(next.version.id,event),{
+                method:'POST',headers:{Authorization:`Bearer ${who.token}`},signal:AbortSignal.timeout(30000),
+            });
+            const approvedFile = async (who,event) => {
+                const response=await approveExport(who,event);
+                assert.equal(response.status,200);
+                assert.match(response.headers.get('content-disposition'),/approved r2\.docx/);
+                assert.equal(response.headers.get('cache-control'),'private, no-store');
+                return Buffer.from(await response.arrayBuffer());
+            };
+            const rejectedExport = async (response,status) => {
+                assert.equal(response.status,status);
+                assert.equal(response.headers.get('content-disposition'),null);
+                assert.match(response.headers.get('content-type'),/json/);
+                if(status===409) assert.equal((await response.json()).code,'approval_stale');
+            };
+            const exportViewer=await account('synthetic-export-viewer');
+            await rejectedExport(await approveExport(exportViewer,approval.event_id),404);
+            await call(a,`/projects/${matter.id}/access`,{email:exportViewer.email,role:'viewer'});
+            await rejectedExport(await approveExport(a,submitted.event_id),409);
+            await rejectedExport(await fetch(apiUrl+exportPath(report.version.id,approval.event_id),{
+                method:'POST',headers:{Authorization:`Bearer ${a.token}`},signal:AbortSignal.timeout(30000),
+            }),409);
+            const bytesApproved = await approvedFile(exportViewer,approval.event_id);
+            const JSZip=require(path.join(repo,'apps/api/node_modules/jszip'));
+            const approvedXml=await (await JSZip.loadAsync(bytesApproved)).file('word/document.xml').async('string');
+            for(const marker of ['APPROVED WORK PRODUCT','Insurance evidence remains outstanding.',approval.event_id,next.version.id,
+                approval.events[0].actor_label, 'Evidence SHA-256', pins[0].version_id, pins[1].content_sha256, 'Limitations'])
+                assert(approvedXml.includes(marker),`Approved DOCX missing ${marker}`);
+            assert(!approvedXml.includes('DRAFT — NOT APPROVED'));
+            const exportRow = JSON.parse(docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                `select row_to_json(e) from public.work_product_approved_exports e where version_id='${next.version.id}'`]));
+            assert.equal(exportRow.file_sha256,hash(bytesApproved));
+            assert.equal(exportRow.approval_id,approval.event_id);
+            assert.equal(exportRow.exported_by,exportViewer.id);
+            assert(approvedXml.includes(exportRow.evidence_sha256));
+            await request(gatewayUrl+'/rest/v1','/work_product_approved_exports',exportViewer.token,undefined,'GET',[401,403]);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'viewer'});
+            assert.equal((await call(a,nextReviewPath)).review.can_export,false);
+            await rejectedExport(await approveExport(a,approval.event_id),409);
+            await call(a,`/projects/${matter.id}/access`,{email:b.email,role:'editor'});
+            await upload(a, 'Unrelated-Notice-Calendar.docx', await docx('Unrelated calendar.'), destination);
+            await updateRules([rules[0], { ...rules[1], concept: 'Revised unrelated policy' }]);
+            assert.equal((await call(b, reportPath)).notice_evidence_status, 'current');
+            assert.equal((await call(a,nextReviewPath)).review.state,'approved');
+            await approvedFile(a,approval.event_id);
+            const changed = { ...rules[0], standard: { ...rules[0].standard, criteria: 'The notice period must not exceed 46 days.' } };
+            await check('approved DOCX finalization denies in-flight evidence and access changes without delivering bytes', async () => {
+                const signature='(uuid,uuid,uuid,uuid,text,uuid,text,text)';
+                const countExports=()=>docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                    `select count(*) from public.work_product_approved_exports where version_id='${next.version.id}'`]).trim();
+                // Test-only barrier on this disposable database. Both phases
+                // still call the candidate's unmodified authorization logic.
+                sql(`alter function public.authorize_work_product_approved_export${signature} rename to test_export_candidate;
+                    create function public.authorize_work_product_approved_export(
+                      p_project_id uuid,p_product_id uuid,p_version_id uuid,p_actor_id uuid,p_actor_email text,
+                      p_approval_id uuid,p_evidence_sha256 text,p_file_sha256 text
+                    ) returns jsonb language plpgsql set search_path=public,pg_temp as $$
+                    begin
+                      if p_file_sha256 is not null and p_version_id='${next.version.id}' then
+                        perform pg_advisory_xact_lock(871117);
+                      end if;
+                      return public.test_export_candidate(p_project_id,p_product_id,p_version_id,p_actor_id,p_actor_email,
+                        p_approval_id,p_evidence_sha256,p_file_sha256);
+                    end;
+                    $$;
+                    revoke all on function public.authorize_work_product_approved_export${signature} from public,anon,authenticated;
+                    grant execute on function public.authorize_work_product_approved_export${signature} to service_role;`);
+                async function race(who, event, mutate, status) {
+                    const blocker=spawn('docker',['exec','-i',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres'],
+                        {stdio:['pipe','pipe','ignore']});
+                    const closed=new Promise((resolve,reject)=>{blocker.once('close',resolve);blocker.once('error',reject);});
+                    let output='';
+                    blocker.stdout.on('data',chunk=>{output+=chunk;});
+                    try {
+                        const before=countExports();
+                        blocker.stdin.write("begin; select pg_advisory_xact_lock(871117); select 'export_gate_held';\n");
+                        await until('export test gate held',()=>output.includes('export_gate_held'),10000);
+                        const outcome=approveExport(who,event).then(response=>({response}),error=>({error}));
+                        await until('rendered export waiting at finalization',()=>docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                            "select exists(select 1 from pg_stat_activity where wait_event='advisory' and query like '%authorize_work_product_approved_export%');"]).trim()==='t',15000);
+                        await mutate();
+                        blocker.stdin.end('commit;\n');
+                        const result=await outcome;
+                        if(result.error) throw result.error;
+                        await rejectedExport(result.response,status);
+                        assert.equal(countExports(),before);
+                    } finally {
+                        if(!blocker.stdin.writableEnded) blocker.stdin.end('rollback;\n');
+                        await closed;
+                    }
+                }
+                try {
+                    await race(exportViewer,approval.event_id,
+                        ()=>call(a,`/projects/${matter.id}/access/${encodeURIComponent(exportViewer.email)}`,undefined,'DELETE'),404);
+                    await race(a,approval.event_id,()=>updateRules([changed,rules[1]]),409);
+                } finally {
+                    sql(`drop function public.authorize_work_product_approved_export${signature};
+                        alter function public.test_export_candidate${signature} rename to authorize_work_product_approved_export;`);
+                }
+            });
+            assert.equal((await call(b, reportPath)).notice_evidence_status, 'changed_or_unavailable');
+            const invalidated = (await call(b,nextReviewPath)).review;
+            assert.equal(invalidated.state,'in_review');
+            assert.equal(invalidated.evidence_current,false);
+            assert.deepEqual(invalidated.events.map(event=>event.action),['invalidated_evidence','approve','submit']);
+            await call(b,nextReviewPath,transition('approve',invalidated.event_id),'POST',[409]);
+            await call(a, reviewPath, submission, 'POST', [409]);
+            await updateRules(rules);
+            assert.equal((await call(a, reportPath)).notice_evidence_status, 'current');
+            assert.equal((await call(a,nextReviewPath)).review.state,'in_review');
+            const reapproval=(await call(b,nextReviewPath,transition('approve',invalidated.event_id))).review;
+            assert.equal(reapproval.state,'approved');
+            await rejectedExport(await approveExport(a,approval.event_id),409);
+            await call(a,reviewerPath,undefined,'DELETE');
+            const removed=(await call(a,nextReviewPath)).review;
+            assert.equal(removed.state,'in_review');
+            assert.equal(removed.events[0].action,'invalidated_authority');
+            await call(a,reviewerPath,{email:b.email});
+            await rejectedExport(await approveExport(a,reapproval.event_id),409);
+            const reassigned=(await call(b,nextReviewPath,transition('approve',removed.event_id))).review;
+            assert.equal(reassigned.state,'approved');
+            await approvedFile(a,reassigned.event_id);
+
+            // A new head invalidates the report evidence even though both
+            // previously cited versions remain readable at the original digest.
+            await upload(a, 'Notice-Followup.docx', await docx('The notice period is 50 days.'), { document_id: documentId }, 'document_version_create');
+            const stale = await call(a, reportPath);
+            assert.equal(stale.evidence_status, 'current');
+            assert.equal(stale.notice_evidence_status, 'changed_or_unavailable');
+            assert.equal(stale.version.body, next.version.body);
+            assert.equal((await call(a,nextReviewPath)).review.events[0].action,'invalidated_evidence');
+            const staleRpcId = crypto.randomUUID();
+            await request(gatewayUrl+'/rest/v1','/rpc/save_work_product_notice_report',service,{
+                p_project_id:matter.id,p_actor_id:a.id,p_actor_email:a.email,p_origin_product_id:origin.work_product.id,
+                p_origin_version_id:origin.version.id,p_snapshot:evidence.snapshot,
+                p_payload:{...initial,request_id:staleRpcId,sources:pins},
+            },'POST',[400]);
+            assert.equal(docker(['exec',db,'psql','-XqAt','-U','postgres','-c',
+                `select count(*) from public.work_product_versions where id='${staleRpcId}'`]).trim(),'0');
+
+            const updatedPreview = await call(a, reviewPath, inputs);
+            const refreshed = (await call(a, reviewPath, { ...inputs,
+                save: { request_id: crypto.randomUUID(), preview_sha256: updatedPreview.preview_sha256 },
+            })).saved;
+            const refreshedPath = `${drafts}/${refreshed.work_product.id}`;
+            assert.equal((await call(a, refreshedPath)).notice_evidence_status, 'current');
+            sql(`update public.document_version_texts set status='pending',text_content=null where version_id='${pins[0].version_id}';`);
+            assert.equal((await call(a, refreshedPath)).notice_evidence_status, 'changed_or_unavailable');
         });
         const exported = async (who,project,id,version,expected=200) => {
             const response=await fetch(apiUrl+`/projects/${project}/work-products/${id}/versions/${version}/export`,{method:'POST',headers:{Authorization:`Bearer ${who.token}`}});
@@ -400,6 +927,10 @@ alter role supabase_auth_admin set search_path=auth;`);
         await check('changed evidence blocks historical export without rewriting saved history',async()=>{
             await upload(a,'Synthetic-Agreement.docx',await docx('Replacement bytes for old source version'),{document_id:source.id,version_id:version1,expected_content_sha256:hash(bytes1),generate_pdf:false},'document_version_replace');
             const old=await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}`);assert.equal(old.evidence_status,'changed_or_unavailable');assert.equal(old.version.body,initial.body);
+            const stale=(await call(a,`${base}/${draft.work_product.id}/versions/${firstVersion}/claim-review`)).items[0];
+            assert.equal(stale.evidence_status,'unavailable');
+            for (const field of ['claim','claim_context','rationale','excerpt','source_index']) assert(!Object.hasOwn(stale,field));
+            await call(a,`${base}/${draft.work_product.id}/versions/${secondDraftVersion}/source-review`,undefined,'GET',[409]);
             await exported(a,matterA.id,draft.work_product.id,firstVersion,409);
             await exported(a,matterA.id,draft.work_product.id,secondDraftVersion);
             await call(a,`${base}/${draft.work_product.id}/versions`,{...initial,request_id:crypto.randomUUID(),expected_version_id:currentDraftVersion},'POST',[409]);
@@ -417,6 +948,47 @@ alter role supabase_auth_admin set search_path=auth;`);
             await exported(b,personal.id,item.work_product.id,item.version.id,404);
             await call(a,`/projects/${personal.id}`,undefined,'DELETE');
             const removed=await rest(`/work_product_versions?work_product_id=eq.${item.work_product.id}`);assert.equal(removed.length,0);
+        });
+        await check('removed contract source is withheld while viewer retains Matter access', async () => {
+            const personal = await call(a, '/projects', { name: 'Synthetic partial evidence matter', memory_enabled: false });
+            await call(a, `/projects/${personal.id}/access`, { email: b.email, role: 'viewer' });
+            const destination = { scope: 'project', project_id: personal.id };
+            const excerpt = 'The notice period is 30 days.';
+            const sourceBytes = await docx(excerpt);
+            const remainingBytes = await docx('A separate clause remains available for review.');
+            const removedDocument = (await upload(a, 'Removed-Notice.docx', sourceBytes, destination)).file.result;
+            const remainingDocument = (await upload(a, 'Retained-Clause.docx', remainingBytes, destination)).file.result;
+            await until('removed notice fixture indexed', async () => {
+                const text = await rest('/rpc/read_document_text', { p_user_id: a.id, p_user_email: a.email,
+                    p_document_id: removedDocument.id, p_version_id: removedDocument.current_version_id });
+                return text?.status === 'ready';
+            });
+            const item = await call(a, `/projects/${personal.id}/work-products`, {
+                ...initial, request_id: crypto.randomUUID(), body: excerpt,
+                sources: [
+                    { document_id: removedDocument.id, version_id: removedDocument.current_version_id, content_sha256: hash(sourceBytes), locator: 'Notice clause' },
+                    { document_id: remainingDocument.id, version_id: remainingDocument.current_version_id, content_sha256: hash(remainingBytes), locator: 'Separate clause' },
+                ],
+            });
+            const revisionPath = `/projects/${personal.id}/work-products/${item.work_product.id}/versions/${item.version.id}`;
+            const claimPath = `${revisionPath}/claim-review`;
+            const review = await call(a, claimPath, {
+                id: crypto.randomUUID(), claim: excerpt, state: 'verified', rationale: 'The saved clause states the notice period.',
+                evidence: { source_index: 0, excerpt },
+            });
+            assert.equal((await call(b, claimPath)).items[0].excerpt, excerpt);
+            await call(a, `/single-documents/${removedDocument.id}`, undefined, 'DELETE', [204]);
+            await call(b, `/projects/${personal.id}`);
+            await call(b, `/single-documents/${removedDocument.id}/file?version_id=${removedDocument.current_version_id}`, undefined, 'GET', [403,404]);
+            const draftAfterRemoval = await call(b, revisionPath);
+            assert.equal(draftAfterRemoval.evidence_status, 'changed_or_unavailable');
+            assert.deepEqual(draftAfterRemoval.source_indices, [1]);
+            assert.deepEqual(draftAfterRemoval.version.sources.map(entry => entry.document_id), [remainingDocument.id]);
+            const unavailable = (await call(b, claimPath)).items[0];
+            assert.equal(unavailable.id, review.items[0].id);
+            assert.equal(unavailable.evidence_status, 'unavailable');
+            assert.equal(unavailable.state, 'verified');
+            for (const field of ['claim','claim_context','rationale','excerpt','source_index']) assert(!Object.hasOwn(unavailable,field));
         });
         await check('draft tables are backend-only and revisions cannot be directly rewritten',async()=>{
             sql(`do $$ begin
@@ -455,10 +1027,21 @@ alter role supabase_auth_admin set search_path=auth;`);
             await call(b, `/chat/${id}`, undefined, 'GET', [404]);
             await call(a, `/projects/${project.id}`, undefined, 'DELETE');
         });
-        const queueMatterMemory = async () => {
+        const queueMatterMemory = async ({ throughOrganization = false } = {}) => {
             await stopWorker();
-            const project = await call(a, '/projects', {name:'Synthetic matter memory access check', memory_enabled:true});
-            await call(a, `/projects/${project.id}/access`, {email:b.email, role:'editor'});
+            const project = await call(a, '/projects', {
+                name:'Synthetic matter memory access check', memory_enabled:true,
+                ...(throughOrganization ? {org_id:orgA.id, visibility:'private'} : {}),
+            });
+            if (throughOrganization) {
+                await call(b, `/projects/${project.id}`, undefined, 'GET', [404]);
+                const opened = await call(a, `/projects/${project.id}`, {visibility:'organization'}, 'PATCH');
+                assert.equal(opened.visibility, 'organization');
+                assert.equal((await call(b, `/projects/${project.id}`)).access_role, 'editor');
+                await call(b, `/projects/${project.id}`, {visibility:'private'}, 'PATCH', [403]);
+            } else {
+                await call(a, `/projects/${project.id}/access`, {email:b.email, role:'editor'});
+            }
             const {id} = await call(a, '/chat/create', {project_id:project.id});
             await call(a, `/chat/${id}`, {title:'Synthetic queued memory fixture'}, 'PATCH');
             completeFixtureTurn = true;
@@ -487,6 +1070,20 @@ alter role supabase_auth_admin set search_path=auth;`);
             const {project, jobId, memory, before} = await queueMatterMemory();
             const callsBefore = heldTurns + completedFixtureTurns;
             await revokeEditor(project);
+            await startWorker();
+            const job = await finishedMemoryJob(jobId);
+            assert.equal(job.status, 'done');
+            assert.deepEqual(job.result, {skipped:'inaccessible'});
+            assert.equal(heldTurns + completedFixtureTurns, callsBefore);
+            assert.deepEqual(await memory(), before);
+            await call(a, `/projects/${project.id}`, undefined, 'DELETE');
+        });
+        await check('making a Matter private removes inherited organization access before queued work', async () => {
+            const {project, jobId, memory, before} = await queueMatterMemory({throughOrganization:true});
+            const callsBefore = heldTurns + completedFixtureTurns;
+            const closed = await call(a, `/projects/${project.id}`, {visibility:'private'}, 'PATCH');
+            assert.equal(closed.visibility, 'private');
+            await call(b, `/projects/${project.id}`, undefined, 'GET', [404]);
             await startWorker();
             const job = await finishedMemoryJob(jobId);
             assert.equal(job.status, 'done');
@@ -608,14 +1205,36 @@ alter role supabase_auth_admin set search_path=auth;`);
         });
         const connected=await call(a,'/projects',{name:'Connected acceptance matter',memory_enabled:false});
         await call(a,`/projects/${connected.id}/access`,{email:b.email,role:'viewer'});
+        const reviewer=await account('synthetic-reviewer');
+        await call(a,`/projects/${connected.id}/access`,{email:reviewer.email,role:'editor'});
         await call(a,'/user/onboarding',{}); await call(b,'/user/onboarding',{});
-        const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx('connectedjourneyneedle synthetic contract source. Governing law is Ontario.'));
+        await call(reviewer,'/user/onboarding',{});
+        const sourceFile=path.join(work,'Connected-Source.docx'); fs.writeFileSync(sourceFile,await docx([
+            'connectedjourneyneedle original Ontario contract. The notice period is 30 days.',
+            'The minimum insurance coverage is set out in the Insurance Schedule.',
+            'The customer may audit the supplier once per calendar year.',
+        ]));
+        const playbook=await call(a,'/playbooks',{name:'Synthetic Ontario supplier playbook'});
+        await call(a,`/playbooks/${playbook.id}`,{content:{
+            name:playbook.name,
+            rules:[{id:'notice-ceiling',name:'Notice ceiling',concept:'Limit the notice period.',
+                standard:{name:'Standard',criteria:'The notice period must not exceed 45 days.'}}],
+        }},'PUT');
+        const amendment=await upload(a,'Connected-Amendment.docx',await docx('Executed amendment: replace the original notice clause with 47 days.'),{scope:'project',project_id:connected.id});
+        await until('connected amendment evidence indexed', async()=>{
+            const indexed=await rest('/rpc/find_document_text',{p_user_id:a.id,p_user_email:a.email,p_workspace:'personal',p_scope:'document',p_query:'47 days',p_document_id:amendment.file.result.id});
+            return indexed.matches.length>0;
+        },90000);
         await check('connected Chromium owner/viewer source draft history DOCX and revocation journey',async()=>{
             const { runConnectedMatter }=require(path.join(repo,'tests/browser/run-isolated-matter.cjs'));
-            evidence.runtime.browser_host = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
-                matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,
+            const { contract, ...host } = await runConnectedMatter({repo,work,webPort,apiUrl,until,signal:cancellation.signal,production:productionWeb,fixture:{
+                matterId:connected.id,foreignMatterId:matterB.id,foreignSourceId:pdfSource.id,sourceFile,amendmentId:amendment.file.result.id,playbookId:playbook.id,
+                retainReviewArtifacts: Boolean(reviewArtifacts),
                 owner:{email:a.email,password:a.password},viewer:{email:b.email,password:b.password},
+                reviewer:{email:reviewer.email,password:reviewer.password},
             }});
+            evidence.runtime.browser_host = host;
+            if (contract) evidence.contract_review = contract;
         });
         await check('revoked actor is excluded from indexed source search',async()=>{
             const params={p_user_id:a.id,p_user_email:a.email,p_workspace:'personal',p_scope:'project',p_query:'connectedjourneyneedle',p_project_id:connected.id,p_document_id:null,p_version_id:null,p_limit:10,p_offset:0};
@@ -629,6 +1248,11 @@ alter role supabase_auth_admin set search_path=auth;`);
         evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
         evidence.runtime.workers='separate disposable worker, paused only for deterministic queued revocation';
         evidence.download_limit='New source URLs recheck the issuing account and exact source identity at redemption; original links are denied after revocation. Legacy object-store URLs retain their original expiry.';
+    }
+    if (reviewArtifacts) {
+        assert(evidence.contract_review, 'The browser must complete the approved report workflow before retaining reviewer copies');
+        for (const filename of reviewFiles)
+            fs.copyFileSync(path.join(work, filename), path.join(reviewArtifacts, filename), fs.constants.COPYFILE_EXCL);
     }
     evidence.status='passed';
 }

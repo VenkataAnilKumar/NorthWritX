@@ -1,2 +1,6 @@
-export { listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion } from "./workProducts.drafts";
+export { listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources } from "./workProducts.drafts";
 export { listRecoveries, readRecovery, writeRecovery, pruneRecoveries } from "./workProducts.recovery";
+export { reviewWorkProductClaims } from "./workProducts.claims";
+export { reviewNoticePeriod } from "./workProducts.noticeReview";
+export { manageWorkProductReviewer, reviewWorkProductRevision } from "./workProducts.review";
+export { exportApprovedWorkProduct } from "./workProducts.approvedExport";

@@ -12529,6 +12529,1304 @@ end; $$;
 revoke all on function public.write_work_product_recovery(uuid,uuid,uuid,text,integer,uuid,uuid,jsonb,boolean),public.prune_work_product_recoveries(integer) from public,anon,authenticated;
 grant execute on function public.write_work_product_recovery(uuid,uuid,uuid,text,integer,uuid,uuid,jsonb,boolean),public.prune_work_product_recoveries(integer) to service_role;
 
+-- Migration date: 2026-12-11
+create table if not exists public.research_memos (
+  id uuid primary key,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  question text not null check (char_length(question) between 1 and 1000),
+  finding text not null check (char_length(finding) between 1 and 20000),
+  as_of date not null,
+  passage jsonb not null check (jsonb_typeof(passage) = 'object')
+);
+create index if not exists research_memos_project_created on public.research_memos(project_id, created_at desc, id);
+alter table public.research_memos enable row level security;
+revoke all on public.research_memos from public, anon, authenticated, service_role;
+grant select on public.research_memos to service_role;
+
+create or replace function public.save_research_memo(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text, p_memo jsonb
+) returns public.research_memos
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  project public.projects%rowtype;
+  memo public.research_memos%rowtype;
+  actor_role text;
+begin
+  select * into project from public.projects where id = p_project_id for share;
+  if not found then raise exception 'research_matter_missing' using errcode = 'P0002'; end if;
+  actor_role := public.project_access_role(project.id, project.user_id, project.org_id, p_actor_id::text, p_actor_email);
+  if actor_role is null then raise exception 'research_matter_denied' using errcode = 'P0002'; end if;
+  if actor_role not in ('owner', 'editor') then raise exception 'research_edit_denied' using errcode = '42501'; end if;
+
+  insert into public.research_memos(id, project_id, created_by, question, finding, as_of, passage)
+  values ((p_memo->>'id')::uuid, p_project_id, p_actor_id, p_memo->>'question',
+    p_memo->>'finding', (p_memo->>'as_of')::date, p_memo->'passage')
+  on conflict (id) do nothing returning * into memo;
+  if found then return memo; end if;
+
+  select * into memo from public.research_memos where id = (p_memo->>'id')::uuid and project_id = p_project_id;
+  if not found then raise exception 'research_memo_missing' using errcode = 'P0002'; end if;
+  if memo.created_by is distinct from p_actor_id or memo.question is distinct from p_memo->>'question'
+    or memo.finding is distinct from p_memo->>'finding' or memo.as_of is distinct from (p_memo->>'as_of')::date
+    or memo.passage is distinct from p_memo->'passage' then
+    raise exception 'research_memo_request_conflict' using errcode = 'P0001';
+  end if;
+  return memo;
+end;
+$$;
+revoke all on function public.save_research_memo(uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.save_research_memo(uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-12
+create table if not exists public.research_assessments (
+  id uuid primary key,
+  memo_id uuid not null references public.research_memos(id) on delete cascade,
+  reviewer_id uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  claim text not null check (char_length(claim) between 1 and 2000),
+  rationale text not null check (char_length(rationale) between 1 and 4000),
+  state text not null check (state in ('verified', 'unverified', 'contradicted')),
+  evidence jsonb not null check (jsonb_typeof(evidence) = 'array' and jsonb_array_length(evidence) <= 5),
+  check (state = 'unverified' or jsonb_array_length(evidence) > 0)
+);
+create index if not exists research_assessments_memo_order
+  on public.research_assessments(memo_id, created_at desc, id);
+alter table public.research_assessments enable row level security;
+revoke all on public.research_assessments from public, anon, authenticated, service_role;
+grant select on public.research_assessments to service_role;
+
+create or replace function public.save_research_assessment(
+  p_project_id uuid, p_memo_id uuid, p_actor_id uuid, p_actor_email text, p_review jsonb
+) returns public.research_assessments
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  memo public.research_memos%rowtype;
+  project public.projects%rowtype;
+  assessment public.research_assessments%rowtype;
+  actor_role text;
+begin
+  select * into project from public.projects where id = p_project_id for share;
+  if not found then raise exception 'research_matter_missing' using errcode = 'P0002'; end if;
+  actor_role := public.project_access_role(project.id, project.user_id, project.org_id, p_actor_id::text, p_actor_email);
+  if actor_role is null then raise exception 'research_matter_denied' using errcode = 'P0002'; end if;
+  if actor_role not in ('owner', 'editor') then raise exception 'research_edit_denied' using errcode = '42501'; end if;
+
+  select * into memo from public.research_memos where id = p_memo_id and project_id = p_project_id for share;
+  if not found or (memo.passage->>'source_type') is distinct from 'ontario_statute' then
+    raise exception 'research_memo_missing' using errcode = 'P0002';
+  end if;
+  if strpos(memo.finding, p_review->>'claim') = 0 then
+    raise exception 'research_claim_changed' using errcode = 'P0001';
+  end if;
+
+  insert into public.research_assessments(id, memo_id, reviewer_id, claim, rationale, state, evidence)
+  values ((p_review->>'id')::uuid, p_memo_id, p_actor_id, p_review->>'claim',
+    p_review->>'rationale', p_review->>'state', p_review->'evidence')
+  on conflict (id) do nothing returning * into assessment;
+  if found then return assessment; end if;
+
+  select * into assessment from public.research_assessments
+    where id = (p_review->>'id')::uuid and memo_id = p_memo_id;
+  if not found then raise exception 'research_assessment_missing' using errcode = 'P0002'; end if;
+  if assessment.reviewer_id is distinct from p_actor_id or assessment.claim is distinct from p_review->>'claim'
+    or assessment.rationale is distinct from p_review->>'rationale'
+    or assessment.state is distinct from p_review->>'state'
+    or assessment.evidence is distinct from p_review->'evidence' then
+    raise exception 'research_assessment_request_conflict' using errcode = 'P0001';
+  end if;
+  return assessment;
+end;
+$$;
+revoke all on function public.save_research_assessment(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.save_research_assessment(uuid,uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-12
+alter table public.research_assessments add column if not exists claim_context text;
+
+create or replace function public.save_research_assessment(
+  p_project_id uuid, p_memo_id uuid, p_actor_id uuid, p_actor_email text, p_review jsonb
+) returns public.research_assessments
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  memo public.research_memos%rowtype;
+  project public.projects%rowtype;
+  assessment public.research_assessments%rowtype;
+  actor_role text;
+begin
+  select * into project from public.projects where id = p_project_id for share;
+  if not found then raise exception 'research_matter_missing' using errcode = 'P0002'; end if;
+  select * into memo from public.research_memos where id = p_memo_id and project_id = p_project_id for share;
+  if not found or (memo.passage->>'source_type') is distinct from 'ontario_statute' then
+    raise exception 'research_memo_missing' using errcode = 'P0002';
+  end if;
+  -- Keep the role's underlying rows stable through the insert. Grant and
+  -- override inserts already take an exclusive lock on the project row.
+  -- NOWAIT avoids a deadlock with an access update that already holds a row.
+  if project.org_id is null then
+    perform 1 from public.project_access_grants
+      where project_id = p_project_id and email = lower(p_actor_email) for share nowait;
+  else
+    perform 1 from public.organizations where id = project.org_id for share nowait;
+    perform 1 from public.org_members
+      where org_id = project.org_id and user_id = p_actor_id for share nowait;
+    perform 1 from public.project_org_access_overrides
+      where project_id = p_project_id and user_id = p_actor_id for share nowait;
+  end if;
+  actor_role := public.project_access_role(project.id, project.user_id, project.org_id, p_actor_id::text, p_actor_email);
+  if actor_role is null then raise exception 'research_matter_denied' using errcode = 'P0002'; end if;
+  if actor_role not in ('owner', 'editor') then raise exception 'research_edit_denied' using errcode = '42501'; end if;
+
+  if coalesce(p_review->>'claim_context', '') = ''
+    or strpos(memo.finding, p_review->>'claim_context') = 0
+    or strpos(p_review->>'claim_context', p_review->>'claim') = 0 then
+    raise exception 'research_claim_changed' using errcode = 'P0001';
+  end if;
+
+  insert into public.research_assessments(id, memo_id, reviewer_id, claim, claim_context, rationale, state, evidence)
+  values ((p_review->>'id')::uuid, p_memo_id, p_actor_id, p_review->>'claim', p_review->>'claim_context',
+    p_review->>'rationale', p_review->>'state', p_review->'evidence')
+  on conflict (id) do nothing returning * into assessment;
+  if found then return assessment; end if;
+
+  select * into assessment from public.research_assessments
+    where id = (p_review->>'id')::uuid and memo_id = p_memo_id;
+  if not found then raise exception 'research_assessment_missing' using errcode = 'P0002'; end if;
+  if assessment.reviewer_id is distinct from p_actor_id or assessment.claim is distinct from p_review->>'claim'
+    or (assessment.claim_context is not null and assessment.claim_context is distinct from p_review->>'claim_context')
+    or assessment.rationale is distinct from p_review->>'rationale'
+    or assessment.state is distinct from p_review->>'state'
+    or assessment.evidence is distinct from p_review->'evidence' then
+    raise exception 'research_assessment_request_conflict' using errcode = 'P0001';
+  end if;
+  return assessment;
+end;
+$$;
+revoke all on function public.save_research_assessment(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.save_research_assessment(uuid,uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-15
+create table if not exists public.work_product_source_replacements (
+  version_id uuid not null references public.work_product_versions(id) on delete cascade,
+  previous_index integer not null check (previous_index between 0 and 49),
+  replacement_index integer not null check (replacement_index between 0 and 49),
+  rationale text not null check (char_length(rationale) between 1 and 1000),
+  recorded_by uuid references auth.users(id) on delete set null,
+  recorded_at timestamptz not null default now(),
+  primary key (version_id, previous_index)
+);
+alter table public.work_product_source_replacements enable row level security;
+revoke all on public.work_product_source_replacements from public, anon, authenticated, service_role;
+
+create or replace function public.review_work_product_sources(
+  p_project_id uuid, p_product_id uuid, p_version_id uuid,
+  p_actor_id uuid, p_actor_email text, p_replacement jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  matter public.projects%rowtype;
+  product public.work_products%rowtype;
+  successor public.work_product_versions%rowtype;
+  predecessor public.work_product_versions%rowtype;
+  actor_role text;
+  previous_sources jsonb;
+  replacement_sources jsonb;
+  v_previous_index integer := (p_replacement->>'previous_index')::integer;
+  v_replacement_index integer := (p_replacement->>'replacement_index')::integer;
+  prior_source jsonb;
+  new_source jsonb;
+  recorded public.work_product_source_replacements%rowtype;
+  links jsonb;
+begin
+  select * into matter from public.projects where id=p_project_id for share;
+  if not found then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  select * into product from public.work_products where id=p_product_id and project_id=p_project_id for share;
+  if not found then raise exception 'work_product_missing' using errcode='P0002'; end if;
+  if p_replacement is not null then
+    if matter.org_id is null then
+      perform 1 from public.project_access_grants
+        where project_id=p_project_id and email=lower(p_actor_email) for share nowait;
+    else
+      perform 1 from public.organizations where id=matter.org_id for share nowait;
+      perform 1 from public.org_members where org_id=matter.org_id and user_id=p_actor_id for share nowait;
+      perform 1 from public.project_org_access_overrides
+        where project_id=p_project_id and user_id=p_actor_id for share nowait;
+    end if;
+  end if;
+  actor_role := public.project_access_role(matter.id,matter.user_id,matter.org_id,p_actor_id::text,p_actor_email);
+  if actor_role is null then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  if p_replacement is not null and actor_role not in ('owner','editor') then
+    raise exception 'work_product_edit_denied' using errcode='42501';
+  end if;
+  select * into successor from public.work_product_versions where work_product_id=p_product_id and id=p_version_id;
+  if not found then raise exception 'work_product_version_missing' using errcode='P0002'; end if;
+  select * into predecessor from public.work_product_versions
+    where work_product_id=p_product_id and id=successor.based_on_version_id;
+  if not found then raise exception 'work_product_predecessor_missing' using errcode='P0002'; end if;
+
+  previous_sources := public.resolve_work_product_sources(p_project_id,p_actor_id,p_actor_email,predecessor.sources);
+  replacement_sources := public.resolve_work_product_sources(p_project_id,p_actor_id,p_actor_email,successor.sources);
+  if p_replacement is not null then
+    prior_source := previous_sources->v_previous_index;
+    new_source := replacement_sources->v_replacement_index;
+    if v_previous_index not between 0 and 49 or v_replacement_index not between 0 and 49
+      or prior_source is null or new_source is null then
+      raise exception 'work_product_source_changed' using errcode='P0001';
+    end if;
+    -- Compare immutable source identity. Changing a locator alone is an edit,
+    -- not evidence that a replacement document supersedes the earlier source.
+    if replacement_sources @> jsonb_build_array(prior_source - 'locator')
+       or previous_sources @> jsonb_build_array(new_source - 'locator') then
+      raise exception 'work_product_source_changed' using errcode='P0001';
+    end if;
+    select * into recorded from public.work_product_source_replacements r
+      where r.version_id=p_version_id and r.previous_index=v_previous_index;
+    if not found then
+      -- Serialize competing approvals of the same predecessor reference.
+      perform 1 from public.work_products where id=p_product_id for update nowait;
+      if product.current_version_id is distinct from p_version_id then
+        raise exception 'work_product_version_changed' using errcode='P0001';
+      end if;
+      insert into public.work_product_source_replacements(version_id,previous_index,replacement_index,rationale,recorded_by)
+        values (p_version_id,v_previous_index,v_replacement_index,p_replacement->>'rationale',p_actor_id)
+        on conflict do nothing;
+      select * into recorded from public.work_product_source_replacements r
+        where r.version_id=p_version_id and r.previous_index=v_previous_index;
+    end if;
+    if recorded.replacement_index is distinct from v_replacement_index
+       or recorded.recorded_by is distinct from p_actor_id
+       or recorded.rationale is distinct from p_replacement->>'rationale' then
+      raise exception 'work_product_source_replacement_conflict' using errcode='P0001';
+    end if;
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'previous_index',r.previous_index,'replacement_index',r.replacement_index,
+    'rationale',r.rationale,'recorded_at',r.recorded_at
+  ) order by r.previous_index),'[]'::jsonb) into links
+  from public.work_product_source_replacements r where r.version_id=p_version_id;
+  return jsonb_build_object(
+    'previous_revision',predecessor.revision,'previous_sources',previous_sources,
+    'replacement_sources',replacement_sources,'replacements',links,
+    'can_record',product.current_version_id=p_version_id and actor_role in ('owner','editor')
+  );
+end;
+$$;
+revoke all on function public.review_work_product_sources(uuid,uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.review_work_product_sources(uuid,uuid,uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-15
+create table if not exists public.work_product_claim_assessments (
+  id uuid primary key,
+  version_id uuid not null references public.work_product_versions(id) on delete cascade,
+  reviewer_id uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  claim text not null check (char_length(claim) between 1 and 2000),
+  claim_context text not null,
+  rationale text not null check (char_length(rationale) between 1 and 4000),
+  state text not null check (state in ('verified','unverified','contradicted')),
+  source_index integer check (source_index between 0 and 49),
+  text_revision uuid,
+  excerpt text check (char_length(excerpt) between 1 and 4000),
+  check ((source_index is not null and text_revision is not null and excerpt is not null)
+      or (state='unverified' and source_index is null and text_revision is null and excerpt is null))
+);
+create index if not exists work_product_claim_assessments_history
+  on public.work_product_claim_assessments(version_id,created_at desc,id);
+alter table public.work_product_claim_assessments enable row level security;
+revoke all on public.work_product_claim_assessments from public,anon,authenticated,service_role;
+
+-- Resolve a passage solely within the authorized, immutable draft source. Keep
+-- the matched document, version and text generation locked through the write.
+create or replace function public.work_product_claim_passage(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text, p_ref jsonb, p_excerpt text
+) returns uuid language plpgsql security invoker set search_path=public,pg_temp as $$
+declare
+  resolved uuid;
+begin
+  select t.source_revision into resolved
+  from public.documents d join public.document_versions v on v.document_id=d.id
+    join public.document_version_texts t on t.version_id=v.id and t.source_revision=v.text_revision
+  where d.id=(p_ref->>'document_id')::uuid and d.project_id=p_project_id and d.archived_at is null
+    and v.id=(p_ref->>'version_id')::uuid and v.deleted_at is null and v.storage_path is not null
+    and v.content_sha256=p_ref->>'content_sha256' and t.source_sha256=v.content_sha256
+    and t.status='ready' and t.extractor_version=1 and strpos(t.text_content,p_excerpt)>0
+    and public.document_text_access(d.id,p_actor_id::text,p_actor_email)
+  for share of d,v,t;
+  return resolved;
+end;
+$$;
+revoke all on function public.work_product_claim_passage(uuid,uuid,text,jsonb,text) from public,anon,authenticated;
+
+create or replace function public.review_work_product_claims(
+  p_project_id uuid,p_product_id uuid,p_version_id uuid,p_actor_id uuid,p_actor_email text,
+  p_before uuid,p_assessment jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  matter public.projects%rowtype;
+  product public.work_products%rowtype;
+  draft public.work_product_versions%rowtype;
+  existing public.work_product_claim_assessments%rowtype;
+  cursor_row public.work_product_claim_assessments%rowtype;
+  entry public.work_product_claim_assessments%rowtype;
+  actor_role text;
+  selected_index integer := (p_assessment->>'source_index')::integer;
+  text_generation uuid;
+  request_id uuid := (p_assessment->>'id')::uuid;
+  row_data jsonb;
+  rows jsonb := '[]'::jsonb;
+  next_cursor uuid;
+begin
+  select * into matter from public.projects where id=p_project_id for share;
+  if not found then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  select * into product from public.work_products where id=p_product_id and project_id=p_project_id for share;
+  if not found then raise exception 'work_product_missing' using errcode='P0002'; end if;
+  if p_assessment is not null then
+    if matter.org_id is null then
+      perform 1 from public.project_access_grants
+        where project_id=p_project_id and email=lower(p_actor_email) for share nowait;
+    else
+      perform 1 from public.organizations where id=matter.org_id for share nowait;
+      perform 1 from public.org_members where org_id=matter.org_id and user_id=p_actor_id for share nowait;
+      perform 1 from public.project_org_access_overrides
+        where project_id=p_project_id and user_id=p_actor_id for share nowait;
+    end if;
+  end if;
+  actor_role := public.project_access_role(matter.id,matter.user_id,matter.org_id,p_actor_id::text,p_actor_email);
+  if actor_role is null then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  if p_assessment is not null and actor_role not in ('owner','editor') then
+    raise exception 'work_product_edit_denied' using errcode='42501';
+  end if;
+  select * into draft from public.work_product_versions where work_product_id=p_product_id and id=p_version_id;
+  if not found then raise exception 'work_product_version_missing' using errcode='P0002'; end if;
+
+  if p_assessment is not null then
+    if coalesce(p_assessment->>'claim_context','')=''
+      or strpos(draft.body,p_assessment->>'claim_context')=0
+      or strpos(p_assessment->>'claim_context',p_assessment->>'claim')=0 then
+      raise exception 'work_product_claim_changed' using errcode='P0001';
+    end if;
+    if selected_index is not null then
+      if selected_index not between 0 and 49 or draft.sources->selected_index is null then
+        raise exception 'work_product_claim_source_changed' using errcode='P0001';
+      end if;
+      text_generation := public.work_product_claim_passage(p_project_id,p_actor_id,p_actor_email,
+        draft.sources->selected_index,p_assessment->>'excerpt');
+      if text_generation is null then raise exception 'work_product_claim_source_changed' using errcode='P0001'; end if;
+    end if;
+    select * into existing from public.work_product_claim_assessments where id=request_id;
+    if not found then
+      if product.current_version_id is distinct from p_version_id then
+        raise exception 'work_product_version_changed' using errcode='P0001';
+      end if;
+      insert into public.work_product_claim_assessments(id,version_id,reviewer_id,claim,claim_context,rationale,state,source_index,text_revision,excerpt)
+      values (request_id,p_version_id,p_actor_id,p_assessment->>'claim',p_assessment->>'claim_context',
+        p_assessment->>'rationale',p_assessment->>'state',selected_index,text_generation,p_assessment->>'excerpt')
+        on conflict do nothing;
+      select * into existing from public.work_product_claim_assessments where id=request_id;
+    end if;
+    if existing.version_id is distinct from p_version_id or existing.reviewer_id is distinct from p_actor_id
+      or existing.claim is distinct from p_assessment->>'claim' or existing.claim_context is distinct from p_assessment->>'claim_context'
+      or existing.rationale is distinct from p_assessment->>'rationale' or existing.state is distinct from p_assessment->>'state'
+      or existing.source_index is distinct from selected_index or existing.text_revision is distinct from text_generation
+      or existing.excerpt is distinct from p_assessment->>'excerpt' then
+      raise exception 'work_product_claim_request_conflict' using errcode='P0001';
+    end if;
+  end if;
+
+  if p_before is not null then
+    select * into cursor_row from public.work_product_claim_assessments where version_id=p_version_id and id=p_before;
+    if not found then raise exception 'work_product_claim_cursor_missing' using errcode='P0002'; end if;
+  end if;
+  for entry in
+    select * from public.work_product_claim_assessments a where a.version_id=p_version_id and (
+      p_before is null or a.created_at<cursor_row.created_at or (a.created_at=cursor_row.created_at and a.id>cursor_row.id)
+    ) order by a.created_at desc,a.id limit 21
+  loop
+    if jsonb_array_length(rows)=20 then
+      next_cursor := (rows->19->>'id')::uuid;
+      exit;
+    end if;
+    row_data := jsonb_build_object('id',entry.id,'reviewer_id',entry.reviewer_id,'created_at',entry.created_at,'state',entry.state);
+    if entry.source_index is not null and public.work_product_claim_passage(p_project_id,p_actor_id,p_actor_email,
+      draft.sources->entry.source_index,entry.excerpt) is distinct from entry.text_revision then
+      row_data := row_data || jsonb_build_object('evidence_status','unavailable');
+    else
+      row_data := row_data || jsonb_build_object('claim',entry.claim,'claim_context',entry.claim_context,
+        'rationale',entry.rationale,'excerpt',entry.excerpt,'source_index',entry.source_index,
+        'evidence_status',case
+          when exists(select 1 from public.work_product_source_replacements r join public.work_product_versions next on next.id=r.version_id
+            where next.work_product_id=p_product_id and next.based_on_version_id=p_version_id and r.previous_index=entry.source_index) then 'superseded'
+          when p_version_id is distinct from product.current_version_id then 'historical'
+          else 'current' end);
+    end if;
+    rows := rows || jsonb_build_array(row_data);
+  end loop;
+  return jsonb_build_object('items',rows,'next_cursor',next_cursor,
+    'can_record',product.current_version_id=p_version_id and actor_role in ('owner','editor'));
+end;
+$$;
+revoke all on function public.review_work_product_claims(uuid,uuid,uuid,uuid,text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.review_work_product_claims(uuid,uuid,uuid,uuid,text,uuid,jsonb) to service_role;
+
+-- Migration date: 2026-12-15
+alter table public.work_product_claim_assessments add column if not exists missing_source text;
+
+alter table public.work_product_claim_assessments drop constraint if exists work_product_claim_missing_source;
+alter table public.work_product_claim_assessments add constraint work_product_claim_missing_source
+  check (missing_source is null or (
+    char_length(btrim(missing_source)) between 1 and 200 and
+    state='unverified' and source_index is null and text_revision is null and excerpt is null
+  ));
+
+create or replace function public.review_work_product_claims(
+  p_project_id uuid,p_product_id uuid,p_version_id uuid,p_actor_id uuid,p_actor_email text,
+  p_before uuid,p_assessment jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  matter public.projects%rowtype;
+  product public.work_products%rowtype;
+  draft public.work_product_versions%rowtype;
+  existing public.work_product_claim_assessments%rowtype;
+  cursor_row public.work_product_claim_assessments%rowtype;
+  entry public.work_product_claim_assessments%rowtype;
+  actor_role text;
+  selected_index integer := (p_assessment->>'source_index')::integer;
+  text_generation uuid;
+  request_id uuid := (p_assessment->>'id')::uuid;
+  row_data jsonb;
+  rows jsonb := '[]'::jsonb;
+  next_cursor uuid;
+begin
+  select * into matter from public.projects where id=p_project_id for share;
+  if not found then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  select * into product from public.work_products where id=p_product_id and project_id=p_project_id for share;
+  if not found then raise exception 'work_product_missing' using errcode='P0002'; end if;
+  if p_assessment is not null then
+    if matter.org_id is null then
+      perform 1 from public.project_access_grants
+        where project_id=p_project_id and email=lower(p_actor_email) for share nowait;
+    else
+      perform 1 from public.organizations where id=matter.org_id for share nowait;
+      perform 1 from public.org_members where org_id=matter.org_id and user_id=p_actor_id for share nowait;
+      perform 1 from public.project_org_access_overrides
+        where project_id=p_project_id and user_id=p_actor_id for share nowait;
+    end if;
+  end if;
+  actor_role := public.project_access_role(matter.id,matter.user_id,matter.org_id,p_actor_id::text,p_actor_email);
+  if actor_role is null then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  if p_assessment is not null and actor_role not in ('owner','editor') then
+    raise exception 'work_product_edit_denied' using errcode='42501';
+  end if;
+  select * into draft from public.work_product_versions where work_product_id=p_product_id and id=p_version_id;
+  if not found then raise exception 'work_product_version_missing' using errcode='P0002'; end if;
+
+  if p_assessment is not null then
+    if coalesce(p_assessment->>'claim_context','')=''
+      or strpos(draft.body,p_assessment->>'claim_context')=0
+      or strpos(p_assessment->>'claim_context',p_assessment->>'claim')=0 then
+      raise exception 'work_product_claim_changed' using errcode='P0001';
+    end if;
+    if selected_index is not null then
+      if selected_index not between 0 and 49 or draft.sources->selected_index is null then
+        raise exception 'work_product_claim_source_changed' using errcode='P0001';
+      end if;
+      text_generation := public.work_product_claim_passage(p_project_id,p_actor_id,p_actor_email,
+        draft.sources->selected_index,p_assessment->>'excerpt');
+      if text_generation is null then raise exception 'work_product_claim_source_changed' using errcode='P0001'; end if;
+    end if;
+    select * into existing from public.work_product_claim_assessments where id=request_id;
+    if not found then
+      if product.current_version_id is distinct from p_version_id then
+        raise exception 'work_product_version_changed' using errcode='P0001';
+      end if;
+      insert into public.work_product_claim_assessments(id,version_id,reviewer_id,claim,claim_context,rationale,state,source_index,text_revision,excerpt,missing_source)
+      values (request_id,p_version_id,p_actor_id,p_assessment->>'claim',p_assessment->>'claim_context',
+        p_assessment->>'rationale',p_assessment->>'state',selected_index,text_generation,p_assessment->>'excerpt',p_assessment->>'missing_source')
+        on conflict do nothing;
+      select * into existing from public.work_product_claim_assessments where id=request_id;
+    end if;
+    if existing.version_id is distinct from p_version_id or existing.reviewer_id is distinct from p_actor_id
+      or existing.claim is distinct from p_assessment->>'claim' or existing.claim_context is distinct from p_assessment->>'claim_context'
+      or existing.rationale is distinct from p_assessment->>'rationale' or existing.state is distinct from p_assessment->>'state'
+      or existing.source_index is distinct from selected_index or existing.text_revision is distinct from text_generation
+      or existing.excerpt is distinct from p_assessment->>'excerpt'
+      or existing.missing_source is distinct from p_assessment->>'missing_source' then
+      raise exception 'work_product_claim_request_conflict' using errcode='P0001';
+    end if;
+  end if;
+
+  if p_before is not null then
+    select * into cursor_row from public.work_product_claim_assessments where version_id=p_version_id and id=p_before;
+    if not found then raise exception 'work_product_claim_cursor_missing' using errcode='P0002'; end if;
+  end if;
+  for entry in
+    select * from public.work_product_claim_assessments a where a.version_id=p_version_id and (
+      p_before is null or a.created_at<cursor_row.created_at or (a.created_at=cursor_row.created_at and a.id>cursor_row.id)
+    ) order by a.created_at desc,a.id limit 21
+  loop
+    if jsonb_array_length(rows)=20 then
+      next_cursor := (rows->19->>'id')::uuid;
+      exit;
+    end if;
+    row_data := jsonb_build_object('id',entry.id,'reviewer_id',entry.reviewer_id,'created_at',entry.created_at,'state',entry.state);
+    if entry.missing_source is not null then
+      row_data := row_data || jsonb_build_object('evidence_status','unavailable',
+        'missing_source',entry.missing_source,'claim',entry.claim,
+        'claim_context',entry.claim_context,'rationale',entry.rationale);
+    elsif entry.source_index is not null and public.work_product_claim_passage(p_project_id,p_actor_id,p_actor_email,
+      draft.sources->entry.source_index,entry.excerpt) is distinct from entry.text_revision then
+      row_data := row_data || jsonb_build_object('evidence_status','unavailable');
+    else
+      row_data := row_data || jsonb_build_object('claim',entry.claim,'claim_context',entry.claim_context,
+        'rationale',entry.rationale,'excerpt',entry.excerpt,'source_index',entry.source_index,
+        'evidence_status',case
+          when exists(select 1 from public.work_product_source_replacements r join public.work_product_versions next on next.id=r.version_id
+            where next.work_product_id=p_product_id and next.based_on_version_id=p_version_id and r.previous_index=entry.source_index) then 'superseded'
+          when p_version_id is distinct from product.current_version_id then 'historical'
+          else 'current' end);
+    end if;
+    rows := rows || jsonb_build_array(row_data);
+  end loop;
+  return jsonb_build_object('items',rows,'next_cursor',next_cursor,
+    'can_record',product.current_version_id=p_version_id and actor_role in ('owner','editor'));
+end;
+$$;
+revoke all on function public.review_work_product_claims(uuid,uuid,uuid,uuid,text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.review_work_product_claims(uuid,uuid,uuid,uuid,text,uuid,jsonb) to service_role;
+
+-- Migration date: 2026-12-15
+alter table public.research_memos add column if not exists based_on_memo_id uuid
+  references public.research_memos(id) on delete set null;
+
+create or replace function public.save_research_memo(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text, p_memo jsonb
+) returns public.research_memos
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  project public.projects%rowtype;
+  memo public.research_memos%rowtype;
+  actor_role text;
+  predecessor public.research_memos%rowtype;
+  predecessor_id uuid := (p_memo->>'based_on_memo_id')::uuid;
+begin
+  select * into project from public.projects where id = p_project_id for share;
+  if not found then raise exception 'research_matter_missing' using errcode = 'P0002'; end if;
+  actor_role := public.project_access_role(project.id, project.user_id, project.org_id, p_actor_id::text, p_actor_email);
+  if actor_role is null then raise exception 'research_matter_denied' using errcode = 'P0002'; end if;
+  if actor_role not in ('owner', 'editor') then raise exception 'research_edit_denied' using errcode = '42501'; end if;
+
+  if predecessor_id is not null then
+    select * into predecessor from public.research_memos
+      where id = predecessor_id and project_id = p_project_id for share;
+    if not found then raise exception 'research_memo_missing' using errcode = 'P0002'; end if;
+    if predecessor.as_of = (p_memo->>'as_of')::date
+      or (predecessor.passage->>'source_id') is distinct from (p_memo->'passage'->>'source_id') then
+      raise exception 'research_successor_scope_invalid' using errcode = 'P0001';
+    end if;
+  end if;
+
+  insert into public.research_memos(id, project_id, created_by, question, finding, as_of, passage, based_on_memo_id)
+  values ((p_memo->>'id')::uuid, p_project_id, p_actor_id, p_memo->>'question',
+    p_memo->>'finding', (p_memo->>'as_of')::date, p_memo->'passage', predecessor_id)
+  on conflict (id) do nothing returning * into memo;
+  if found then return memo; end if;
+
+  select * into memo from public.research_memos where id = (p_memo->>'id')::uuid and project_id = p_project_id;
+  if not found then raise exception 'research_memo_missing' using errcode = 'P0002'; end if;
+  if memo.created_by is distinct from p_actor_id or memo.question is distinct from p_memo->>'question'
+    or memo.finding is distinct from p_memo->>'finding' or memo.as_of is distinct from (p_memo->>'as_of')::date
+    or memo.passage is distinct from p_memo->'passage'
+    or memo.based_on_memo_id is distinct from predecessor_id then
+    raise exception 'research_memo_request_conflict' using errcode = 'P0001';
+  end if;
+  return memo;
+end;
+$$;
+revoke all on function public.save_research_memo(uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.save_research_memo(uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-17
+create table if not exists public.work_product_notice_evidence (
+  version_id uuid primary key references public.work_product_versions(id) on delete cascade,
+  origin_version_id uuid not null,
+  snapshot jsonb not null check (jsonb_typeof(snapshot) = 'object')
+);
+alter table public.work_product_notice_evidence enable row level security;
+revoke all on public.work_product_notice_evidence from public, anon, authenticated, service_role;
+
+-- The selected rule alone is fingerprinted. Its siblings can change without
+-- disturbing the snapshot. The document head and cited version can differ.
+create or replace function public.work_product_notice_evidence_snapshot(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text,
+  p_playbook_id uuid, p_rule_id text, p_sources jsonb, p_rule jsonb
+) returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
+declare
+  book public.playbooks%rowtype;
+  matched_rules jsonb;
+  selected_rule jsonb;
+  ref jsonb;
+  head_id uuid;
+  refs jsonb := '[]'::jsonb;
+begin
+  if jsonb_typeof(p_sources) is distinct from 'array' or jsonb_array_length(p_sources) <> 2 then
+    raise exception 'notice_evidence_invalid' using errcode='P0001';
+  end if;
+  select b.* into book from public.playbooks b join public.projects p on p.id=p_project_id
+    where b.id=p_playbook_id and b.org_id is not distinct from p.org_id
+    for share of b nowait;
+  if not found then raise exception 'notice_rule_unavailable' using errcode='P0001'; end if;
+  select jsonb_agg(rule) into matched_rules from (
+    select value as rule from jsonb_array_elements(book.content_json->'rules')
+    union all
+    select rule.value from jsonb_array_elements(book.content_json->'topics') topic
+      cross join lateral jsonb_array_elements(topic.value->'rules') rule
+  ) all_rules where rule->>'id'=p_rule_id;
+  if coalesce(jsonb_array_length(matched_rules),0) <> 1 then
+    raise exception 'notice_rule_unavailable' using errcode='P0001';
+  end if;
+  selected_rule := jsonb_build_object('name',book.name,'rule',matched_rules->0);
+  if p_rule is not null and p_rule is distinct from selected_rule then
+    raise exception 'notice_rule_changed' using errcode='P0001';
+  end if;
+  for ref in select value from jsonb_array_elements(p_sources) order by value->>'document_id',value->>'version_id' loop
+    select d.current_version_id into head_id
+    from public.documents d join public.document_versions v on v.document_id=d.id
+      join public.document_version_texts t on t.version_id=v.id and t.source_revision=v.text_revision
+    where d.id=(ref->>'document_id')::uuid and d.project_id=p_project_id
+      and d.archived_at is null and d.current_version_id is not null
+      and v.id=(ref->>'version_id')::uuid and v.deleted_at is null and v.storage_path is not null
+      and v.content_sha256=ref->>'content_sha256' and t.source_sha256=v.content_sha256
+      and t.source_revision=(ref->>'text_revision')::uuid and t.status='ready' and t.extractor_version=1
+      and coalesce(t.textless_page_count,0)=0
+      and public.document_text_access(d.id,p_actor_id::text,p_actor_email)
+    for share of d,v,t nowait;
+    if not found then raise exception 'notice_source_changed' using errcode='P0001'; end if;
+    refs := refs || jsonb_build_array(jsonb_build_object(
+      'document_id',ref->'document_id','version_id',ref->'version_id',
+      'content_sha256',ref->'content_sha256','text_revision',ref->'text_revision',
+      'head_version_id',head_id));
+  end loop;
+  return jsonb_build_object('playbook_id',p_playbook_id,'rule_id',p_rule_id,
+    'rule_sha256',encode(sha256(convert_to(selected_rule::text,'UTF8')),'hex'),'sources',refs);
+end;
+$$;
+revoke all on function public.work_product_notice_evidence_snapshot(uuid,uuid,text,uuid,text,jsonb,jsonb)
+  from public, anon, authenticated, service_role;
+
+create or replace function public.capture_work_product_notice_evidence(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text, p_playbook_id uuid, p_rule_id text,
+  p_sources jsonb, p_rule jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  matter public.projects%rowtype;
+  book public.playbooks%rowtype;
+  actor_role text;
+  org_role text;
+  book_grant text;
+begin
+  select * into matter from public.projects where id=p_project_id for share nowait;
+  if not found then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  if matter.org_id is null then
+    perform 1 from public.project_access_grants where project_id=p_project_id and email=lower(p_actor_email) for share nowait;
+  else
+    perform 1 from public.organizations where id=matter.org_id and deleted_at is null for share nowait;
+    if not found then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+    select role into org_role from public.org_members where org_id=matter.org_id and user_id=p_actor_id for share nowait;
+    perform 1 from public.project_org_access_overrides where project_id=p_project_id and user_id=p_actor_id for share nowait;
+  end if;
+  actor_role := public.project_access_role(matter.id,matter.user_id,matter.org_id,p_actor_id::text,p_actor_email);
+  if actor_role is null then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+  if actor_role not in ('owner','editor') then raise exception 'work_product_edit_denied' using errcode='42501'; end if;
+
+  select * into book from public.playbooks where id=p_playbook_id and org_id is not distinct from matter.org_id for share nowait;
+  if not found then raise exception 'notice_rule_unavailable' using errcode='P0001'; end if;
+  if matter.org_id is null then
+    select role into book_grant from public.playbook_shares
+      where playbook_id=p_playbook_id and shared_with_email=lower(trim(p_actor_email)) for share nowait;
+  else
+    if org_role is null then raise exception 'work_product_matter_denied' using errcode='P0002'; end if;
+    select role into book_grant from public.playbook_org_access_overrides
+      where playbook_id=p_playbook_id and user_id=p_actor_id for share nowait;
+  end if;
+  if book.user_id is distinct from p_actor_id and book_grant is distinct from 'owner'
+      and not coalesce(org_role='owner' and book.visibility='organization',false) then
+    raise exception 'notice_playbook_owner_required' using errcode='42501';
+  end if;
+  return public.work_product_notice_evidence_snapshot(
+    p_project_id,p_actor_id,p_actor_email,p_playbook_id,p_rule_id,p_sources,p_rule);
+end;
+$$;
+
+create or replace function public.save_work_product_notice_report(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text, p_payload jsonb,
+  p_origin_product_id uuid, p_origin_version_id uuid, p_snapshot jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  live_snapshot jsonb;
+  origin_sources jsonb;
+  recorded public.work_product_notice_evidence%rowtype;
+  saved jsonb;
+  report_id uuid;
+  pinned jsonb;
+begin
+  live_snapshot := public.capture_work_product_notice_evidence(p_project_id,p_actor_id,p_actor_email,
+    (p_snapshot->>'playbook_id')::uuid,p_snapshot->>'rule_id',p_snapshot->'sources',null);
+  if live_snapshot is distinct from p_snapshot then
+    raise exception 'notice_evidence_changed' using errcode='P0001';
+  end if;
+  select v.sources into origin_sources from public.work_products p
+    join public.work_product_versions v on v.id=p.current_version_id and v.work_product_id=p.id
+    where p.id=p_origin_product_id and p.project_id=p_project_id and v.id=p_origin_version_id
+    for share of p nowait;
+  if not found then raise exception 'notice_origin_changed' using errcode='P0001'; end if;
+  select jsonb_agg(value - 'head_version_id' - 'text_revision' order by value->>'document_id',value->>'version_id')
+    into pinned from jsonb_array_elements(live_snapshot->'sources');
+  if jsonb_array_length(p_payload->'sources') is distinct from 2
+    or exists (select 1 from jsonb_array_elements(pinned) ref where not origin_sources @> jsonb_build_array(ref.value))
+    or pinned is distinct from (select jsonb_agg(value - 'locator' order by value->>'document_id',value->>'version_id')
+      from jsonb_array_elements(p_payload->'sources')) then
+    raise exception 'notice_origin_evidence_changed' using errcode='P0001';
+  end if;
+  saved := public.save_work_product_version(p_project_id,null,p_actor_id,p_actor_email,p_payload);
+  report_id := (saved->'version'->>'id')::uuid;
+  if not (saved->>'idempotent')::boolean then
+    insert into public.work_product_notice_evidence(version_id,origin_version_id,snapshot)
+      values(report_id,p_origin_version_id,live_snapshot);
+  end if;
+  select * into recorded from public.work_product_notice_evidence where version_id=report_id;
+  if recorded.snapshot is distinct from live_snapshot or recorded.origin_version_id is distinct from p_origin_version_id then
+    raise exception 'notice_report_request_conflict' using errcode='P0001';
+  end if;
+  return saved;
+end;
+$$;
+
+create or replace function public.read_work_product_notice_evidence_status(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text, p_version_id uuid
+) returns text language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  saved jsonb;
+  live_snapshot jsonb;
+begin
+  select n.snapshot into saved from public.work_product_notice_evidence n
+    join public.work_product_versions v on v.id=n.version_id
+    join public.work_products w on w.id=v.work_product_id
+    join public.projects p on p.id=w.project_id
+    where n.version_id=p_version_id and p.id=p_project_id and p.archived_at is null
+      and public.project_access_role(p.id,p.user_id,p.org_id,p_actor_id::text,p_actor_email) is not null;
+  if not found then return null; end if;
+  live_snapshot := public.work_product_notice_evidence_snapshot(p_project_id,p_actor_id,p_actor_email,
+    (saved->>'playbook_id')::uuid,saved->>'rule_id',saved->'sources',null);
+  if saved=live_snapshot then return 'current'; end if;
+  return 'changed_or_unavailable';
+exception when sqlstate 'P0001' or lock_not_available then
+  return 'changed_or_unavailable';
+end;
+$$;
+
+revoke all on function public.capture_work_product_notice_evidence(uuid,uuid,text,uuid,text,jsonb,jsonb),
+  public.save_work_product_notice_report(uuid,uuid,text,jsonb,uuid,uuid,jsonb),
+  public.read_work_product_notice_evidence_status(uuid,uuid,text,uuid)
+  from public, anon, authenticated;
+grant execute on function public.capture_work_product_notice_evidence(uuid,uuid,text,uuid,text,jsonb,jsonb),
+  public.save_work_product_notice_report(uuid,uuid,text,jsonb,uuid,uuid,jsonb),
+  public.read_work_product_notice_evidence_status(uuid,uuid,text,uuid)
+  to service_role;
+
+-- Migration date: 2026-12-17
+create table if not exists public.work_product_reviewers (
+  project_id uuid primary key references public.projects(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  assigned_by uuid references auth.users(id) on delete set null,
+  assigned_at timestamptz not null default now()
+);
+create table if not exists public.work_product_review_events (
+  position bigint generated always as identity primary key,
+  id uuid not null unique default gen_random_uuid(),
+  version_id uuid not null references public.work_product_versions(id) on delete cascade,
+  action text not null check (action in ('submit','request_changes','approve','invalidated_evidence')),
+  actor_id uuid references auth.users(id) on delete set null,
+  actor_label text not null,
+  reason text check (char_length(reason) <= 2000),
+  invalidates_id uuid unique,
+  created_at timestamptz not null default now()
+);
+create index if not exists work_product_review_events_history on public.work_product_review_events(version_id,position desc);
+create index if not exists work_product_notice_evidence_book on public.work_product_notice_evidence((snapshot->>'playbook_id'));
+create index if not exists work_product_notice_evidence_sources on public.work_product_notice_evidence using gin((snapshot->'sources') jsonb_path_ops);
+alter table public.work_product_reviewers enable row level security;
+alter table public.work_product_review_events enable row level security;
+revoke all on public.work_product_reviewers,public.work_product_review_events from public,anon,authenticated,service_role;
+
+-- Lock the effective access rows before authorizing a reviewer assignment or decision.
+create or replace function public.work_product_review_actor_role(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text
+) returns text language plpgsql security invoker set search_path=public,pg_temp as $$
+declare
+  matter public.projects%rowtype;
+  actor_role text;
+begin
+  select * into matter from public.projects where id=p_project_id and archived_at is null for share nowait;
+  if not found then raise exception 'review_matter_missing' using errcode='P0002'; end if;
+  if matter.org_id is null then
+    perform 1 from public.project_access_grants where project_id=p_project_id and email=lower(p_actor_email) for share nowait;
+  else
+    perform 1 from public.organizations where id=matter.org_id and deleted_at is null for share nowait;
+    if not found then raise exception 'review_matter_missing' using errcode='P0002'; end if;
+    perform 1 from public.org_members where org_id=matter.org_id and user_id=p_actor_id for share nowait;
+    perform 1 from public.project_org_access_overrides where project_id=p_project_id and user_id=p_actor_id for share nowait;
+  end if;
+  actor_role := public.project_access_role(matter.id,matter.user_id,matter.org_id,p_actor_id::text,p_actor_email);
+  if actor_role is null then raise exception 'review_matter_missing' using errcode='P0002'; end if;
+  return actor_role;
+end;
+$$;
+revoke all on function public.work_product_review_actor_role(uuid,uuid,text) from public,anon,authenticated,service_role;
+
+create or replace function public.manage_work_product_reviewer(
+  p_project_id uuid, p_actor_id uuid, p_actor_email text, p_change jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  target_email text := lower(trim(p_change->>'email'));
+  target_id uuid;
+  result jsonb;
+begin
+  if public.work_product_review_actor_role(p_project_id,p_actor_id,p_actor_email) <> 'owner' then
+    raise exception 'review_manage_requires_owner' using errcode='42501';
+  end if;
+  if p_change is not null then
+    -- Serialize assignments and removals even before the first reviewer exists.
+    perform 1 from public.projects where id=p_project_id for update nowait;
+    if target_email is null then
+      delete from public.work_product_reviewers where project_id=p_project_id;
+    else
+      select id into target_id from auth.users where lower(email)=target_email and email_confirmed_at is not null for share nowait;
+      begin
+        if target_id is null or public.work_product_review_actor_role(p_project_id,target_id,target_email) not in ('owner','editor') then
+          raise exception 'reviewer_requires_matter_edit_access' using errcode='22023';
+        end if;
+      exception when no_data_found then
+        raise exception 'reviewer_requires_matter_edit_access' using errcode='22023';
+      end;
+      insert into public.work_product_reviewers(project_id,user_id,assigned_by) values(p_project_id,target_id,p_actor_id)
+        on conflict (project_id) do update set user_id=excluded.user_id,assigned_by=excluded.assigned_by,assigned_at=now()
+        where work_product_reviewers.user_id is distinct from excluded.user_id;
+    end if;
+  end if;
+  select jsonb_build_object('email',u.email,'assigned_at',r.assigned_at,
+    'active',coalesce(public.project_access_role(p.id,p.user_id,p.org_id,u.id::text,u.email) in ('owner','editor'),false))
+    into result from public.work_product_reviewers r join auth.users u on r.user_id=u.id
+    join public.projects p on p.id=r.project_id where r.project_id=p_project_id;
+  return result;
+end;
+$$;
+
+-- Keep compatible evidence with a successor only after checking its saved pins
+-- and the live dependencies. The new immutable revision has its own review.
+create or replace function public.save_work_product_review_successor(
+  p_project_id uuid,p_work_product_id uuid,p_actor_id uuid,p_actor_email text,p_payload jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  saved jsonb;
+  version_id uuid;
+  prior public.work_product_notice_evidence%rowtype;
+  live jsonb;
+begin
+  saved := public.save_work_product_version(p_project_id,p_work_product_id,p_actor_id,p_actor_email,p_payload);
+  version_id := (saved->'version'->>'id')::uuid;
+  if not (saved->>'idempotent')::boolean then
+    select n.* into prior from public.work_product_notice_evidence n
+      where n.version_id=(saved->'version'->>'based_on_version_id')::uuid;
+    if found and jsonb_array_length(saved->'version'->'sources')=2 and not exists (
+      select 1 from jsonb_array_elements(prior.snapshot->'sources') ref
+      where not (saved->'version'->'sources') @> jsonb_build_array(ref.value - 'head_version_id' - 'text_revision')
+    ) then
+      begin
+        live := public.work_product_notice_evidence_snapshot(p_project_id,p_actor_id,p_actor_email,
+          (prior.snapshot->>'playbook_id')::uuid,prior.snapshot->>'rule_id',prior.snapshot->'sources',null);
+        if live=prior.snapshot then
+          insert into public.work_product_notice_evidence(version_id,origin_version_id,snapshot)
+            values(version_id,prior.origin_version_id,live);
+        end if;
+      exception when sqlstate 'P0001' or lock_not_available then
+        null; -- Preserve the draft even if inherited evidence cannot be verified.
+      end;
+    end if;
+  end if;
+  return saved || jsonb_strip_nulls(jsonb_build_object('notice_evidence_status',
+    public.read_work_product_notice_evidence_status(p_project_id,p_actor_id,p_actor_email,version_id)));
+end;
+$$;
+
+create or replace function public.review_work_product_revision(
+  p_project_id uuid,p_product_id uuid,p_version_id uuid,p_actor_id uuid,p_actor_email text,p_transition jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  actor_role text;
+  product public.work_products%rowtype;
+  version public.work_product_versions%rowtype;
+  last_event public.work_product_review_events%rowtype;
+  retry public.work_product_review_events%rowtype;
+  snapshot jsonb;
+  live jsonb;
+  reviewer uuid;
+  author_label text;
+  action text := p_transition->>'action';
+  request_id uuid := (p_transition->>'request_id')::uuid;
+  expected_event_id uuid := (p_transition->>'expected_event_id')::uuid;
+  note text := p_transition->>'reason';
+  is_current boolean;
+  eligible boolean;
+begin
+  actor_role := public.work_product_review_actor_role(p_project_id,p_actor_id,p_actor_email);
+  select * into product from public.work_products where id=p_product_id and project_id=p_project_id;
+  if not found then raise exception 'review_product_missing' using errcode='P0002'; end if;
+  select * into version from public.work_product_versions where id=p_version_id and work_product_id=product.id;
+  if not found then raise exception 'review_version_missing' using errcode='P0002'; end if;
+  select n.snapshot into snapshot from public.work_product_notice_evidence n where n.version_id=p_version_id;
+  if snapshot is null then
+    if p_transition is null then return null; end if;
+    raise exception 'reviewable_evidence_required' using errcode='P0001';
+  end if;
+  select user_id into reviewer from public.work_product_reviewers where project_id=p_project_id for share nowait;
+  if p_transition is not null then
+    if actor_role not in ('owner','editor') or (action in ('approve','request_changes') and
+      (reviewer is distinct from p_actor_id or version.created_by=p_actor_id)) then
+      raise exception 'reviewer_permission_required' using errcode='42501';
+    end if;
+    live := public.work_product_notice_evidence_snapshot(p_project_id,p_actor_id,p_actor_email,
+      (snapshot->>'playbook_id')::uuid,snapshot->>'rule_id',snapshot->'sources',null);
+    if live is distinct from snapshot then raise exception 'review_evidence_changed' using errcode='P0001'; end if;
+    select * into product from public.work_products where id=p_product_id for update nowait;
+    if product.current_version_id is distinct from p_version_id then
+      raise exception 'review_version_changed' using errcode='P0001';
+    end if;
+  end if;
+  select e.* into last_event from public.work_product_review_events e where version_id=p_version_id order by position desc limit 1;
+  if p_transition is not null then
+    select e.* into retry from public.work_product_review_events e where e.id=request_id;
+    if found then
+      if retry.version_id<>p_version_id or retry.actor_id is distinct from p_actor_id
+          or retry.action is distinct from action or retry.reason is distinct from note then
+        raise exception 'review_request_conflict' using errcode='P0001';
+      end if;
+    else
+      if last_event.id is distinct from expected_event_id or
+        not coalesce((action='submit' and last_event.id is null)
+          or (action in ('approve','request_changes') and last_event.action in ('submit','invalidated_evidence')),false) then
+        raise exception 'review_state_changed' using errcode='P0001';
+      end if;
+      select coalesce(nullif(left(display_name,200),''),'NorthWrit member') into author_label from public.user_profiles where user_id=p_actor_id;
+      insert into public.work_product_review_events(id,version_id,action,actor_id,actor_label,reason)
+        values(request_id,p_version_id,action,p_actor_id,coalesce(author_label,'NorthWrit member'),note)
+        returning * into last_event;
+    end if;
+  end if;
+  is_current := product.current_version_id=p_version_id;
+  eligible := coalesce(public.read_work_product_notice_evidence_status(p_project_id,p_actor_id,p_actor_email,p_version_id)='current',false);
+  return jsonb_build_object(
+    'state',case last_event.action when 'approve' then 'approved' when 'request_changes' then 'changes_requested'
+      when 'submit' then 'in_review' when 'invalidated_evidence' then 'in_review' else 'draft' end,
+    'is_current',is_current,'evidence_current',eligible,'event_id',last_event.id,
+    'can_submit',is_current and eligible and actor_role in ('owner','editor') and last_event.id is null,
+    'can_decide',is_current and eligible and actor_role in ('owner','editor') and reviewer is not distinct from p_actor_id
+      and version.created_by is distinct from p_actor_id and coalesce(last_event.action in ('submit','invalidated_evidence'),false),
+    'events',(select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'action',e.action,'actor_label',e.actor_label,
+      'reason',e.reason,'created_at',e.created_at) order by e.position desc),'[]'::jsonb)
+      from (select * from public.work_product_review_events where version_id=p_version_id order by position desc limit 50) e));
+end;
+$$;
+
+-- Dependent approvals lose eligibility even if an input is later restored.
+-- Writers obtain source locks before deciding, so a mutation and approval
+-- can be ordered without relying on asynchronous invalidation.
+create or replace function public.invalidate_work_product_review_evidence()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  ref jsonb;
+  book_id text;
+  book_name text;
+  book_rules jsonb := '[]'::jsonb;
+  reason text;
+begin
+  case tg_table_name
+    when 'documents' then
+      ref := jsonb_build_array(jsonb_build_object('document_id',old.id));
+      reason := 'A cited document changed or became unavailable.';
+    when 'document_versions' then
+      ref := jsonb_build_array(jsonb_build_object('version_id',old.id));
+      reason := 'A cited document version changed or became unavailable.';
+    when 'document_version_texts' then
+      ref := jsonb_build_array(jsonb_build_object('version_id',old.version_id,'text_revision',old.source_revision));
+      reason := 'The indexed text for a cited version changed or became unavailable.';
+    when 'playbooks' then
+      book_id := old.id::text;
+      reason := 'The selected playbook rule changed or became unavailable.';
+      if tg_op='UPDATE' and old.org_id is not distinct from new.org_id then
+        book_name := new.name;
+        select coalesce(jsonb_agg(rule),'[]'::jsonb) into book_rules from (
+          select value as rule from jsonb_array_elements(new.content_json->'rules')
+          union all
+          select rule.value from jsonb_array_elements(new.content_json->'topics') topic
+            cross join lateral jsonb_array_elements(topic.value->'rules') rule
+        ) all_rules;
+      end if;
+  end case;
+  insert into public.work_product_review_events(version_id,action,actor_label,reason,invalidates_id)
+  select n.version_id,'invalidated_evidence','NorthWrit',reason,last_event.id from public.work_product_notice_evidence n
+    cross join lateral (select e.id,e.action from public.work_product_review_events e
+      where e.version_id=n.version_id order by e.position desc limit 1) last_event
+    where ((ref is not null and n.snapshot->'sources' @> ref)
+      or (n.snapshot->>'playbook_id'=book_id and
+        (select case when count(*)=1 then encode(sha256(convert_to(
+          jsonb_build_object('name',book_name,'rule',jsonb_agg(r.value)->0)::text,'UTF8')),'hex') end
+          from jsonb_array_elements(book_rules) r where r.value->>'id'=n.snapshot->>'rule_id')
+        is distinct from n.snapshot->>'rule_sha256'))
+      and last_event.action='approve'
+  on conflict (invalidates_id) do nothing;
+  return null;
+end;
+$$;
+drop trigger if exists notice_review_document_changed on public.documents;
+create trigger notice_review_document_changed after update of current_version_id,archived_at,project_id on public.documents
+  for each row when (old.current_version_id is distinct from new.current_version_id or old.archived_at is distinct from new.archived_at
+    or old.project_id is distinct from new.project_id) execute function public.invalidate_work_product_review_evidence();
+drop trigger if exists notice_review_version_changed on public.document_versions;
+create trigger notice_review_version_changed after update of text_revision,content_sha256,deleted_at,storage_path on public.document_versions
+  for each row when (old.text_revision is distinct from new.text_revision or old.content_sha256 is distinct from new.content_sha256
+    or old.deleted_at is distinct from new.deleted_at or old.storage_path is distinct from new.storage_path)
+  execute function public.invalidate_work_product_review_evidence();
+drop trigger if exists notice_review_text_changed on public.document_version_texts;
+create trigger notice_review_text_changed after update of status,text_content,source_sha256,textless_page_count on public.document_version_texts
+  for each row when (old.status='ready' and (old.status is distinct from new.status or old.text_content is distinct from new.text_content
+    or old.source_sha256 is distinct from new.source_sha256 or old.textless_page_count is distinct from new.textless_page_count))
+  execute function public.invalidate_work_product_review_evidence();
+drop trigger if exists notice_review_text_deleted on public.document_version_texts;
+create trigger notice_review_text_deleted after delete on public.document_version_texts for each row
+  execute function public.invalidate_work_product_review_evidence();
+drop trigger if exists notice_review_playbook_changed on public.playbooks;
+create trigger notice_review_playbook_changed after update of content_json,name,org_id or delete on public.playbooks
+  for each row execute function public.invalidate_work_product_review_evidence();
+
+revoke all on function public.invalidate_work_product_review_evidence() from public,anon,authenticated,service_role;
+revoke all on function public.manage_work_product_reviewer(uuid,uuid,text,jsonb),
+  public.save_work_product_review_successor(uuid,uuid,uuid,text,jsonb),
+  public.review_work_product_revision(uuid,uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.manage_work_product_reviewer(uuid,uuid,text,jsonb),
+  public.save_work_product_review_successor(uuid,uuid,uuid,text,jsonb),
+  public.review_work_product_revision(uuid,uuid,uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-17
+create table if not exists public.work_product_approved_exports (
+  id uuid primary key default gen_random_uuid(),
+  version_id uuid not null references public.work_product_versions(id) on delete cascade,
+  approval_id uuid not null references public.work_product_review_events(id) on delete cascade,
+  exported_by uuid references auth.users(id) on delete set null,
+  evidence_sha256 text not null check (evidence_sha256 ~ '^[a-f0-9]{64}$'),
+  file_sha256 text not null check (file_sha256 ~ '^[a-f0-9]{64}$'),
+  finalized_at timestamptz not null default now()
+);
+create index if not exists work_product_approved_exports_history
+  on public.work_product_approved_exports(version_id,finalized_at desc);
+alter table public.work_product_approved_exports enable row level security;
+revoke all on public.work_product_approved_exports from public,anon,authenticated,service_role;
+
+alter table public.work_product_review_events drop constraint if exists work_product_review_events_action_check;
+alter table public.work_product_review_events add constraint work_product_review_events_action_check
+  check (action in ('submit','request_changes','approve','invalidated_evidence','invalidated_authority'));
+
+-- Changing the designated reviewer withdraws the prior decision's authority.
+create or replace function public.invalidate_work_product_review_authority()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  affected_project uuid;
+begin
+  if tg_op='UPDATE' and old.user_id is not distinct from new.user_id and old.assigned_at=new.assigned_at then
+    return null;
+  end if;
+  affected_project := case when tg_op='DELETE' then old.project_id else new.project_id end;
+  insert into public.work_product_review_events(version_id,action,actor_label,reason,invalidates_id)
+  select v.id,'invalidated_authority','NorthWrit','The Matter reviewer designation changed or was removed.',last_event.id
+    from public.work_products w join public.work_product_versions v on v.work_product_id=w.id
+      cross join lateral (select e.id,e.action from public.work_product_review_events e
+        where e.version_id=v.id order by e.position desc limit 1) last_event
+    where w.project_id=affected_project and last_event.action='approve'
+  on conflict (invalidates_id) do nothing;
+  return null;
+end;
+$$;
+revoke all on function public.invalidate_work_product_review_authority() from public,anon,authenticated,service_role;
+drop trigger if exists work_product_reviewer_changed on public.work_product_reviewers;
+create trigger work_product_reviewer_changed after insert or update of user_id,assigned_at or delete on public.work_product_reviewers
+  for each row execute function public.invalidate_work_product_review_authority();
+
+-- Reconcile decisions made before the reviewer designation trigger existed.
+insert into public.work_product_review_events(version_id,action,actor_label,reason,invalidates_id)
+select v.id,'invalidated_authority','NorthWrit','The Matter reviewer designation changed or was removed.',last_event.id
+  from public.work_products w join public.work_product_versions v on v.work_product_id=w.id
+    cross join lateral (select e.id,e.action,e.actor_id,e.created_at from public.work_product_review_events e
+      where e.version_id=v.id order by e.position desc limit 1) last_event
+    left join public.work_product_reviewers r on r.project_id=w.project_id
+  where last_event.action='approve' and
+    (r.user_id is null or r.user_id is distinct from last_event.actor_id or r.assigned_at>last_event.created_at)
+on conflict (invalidates_id) do nothing;
+
+-- Preparation supplies the immutable material to render. Finalization locks
+-- the same dependencies, checks the exact approval and records the byte digest.
+create or replace function public.authorize_work_product_approved_export(
+  p_project_id uuid,p_product_id uuid,p_version_id uuid,p_actor_id uuid,p_actor_email text,
+  p_approval_id uuid,p_evidence_sha256 text,p_file_sha256 text
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  version public.work_product_versions%rowtype;
+  approval public.work_product_review_events%rowtype;
+  designation public.work_product_reviewers%rowtype;
+  reviewer_email text;
+  snapshot jsonb;
+  live jsonb;
+  evidence_digest text;
+  matter_name text;
+  export_id uuid;
+begin
+  if p_approval_id is null
+    or ((p_evidence_sha256 is null) <> (p_file_sha256 is null))
+    or p_evidence_sha256 !~ '^[a-f0-9]{64}$' or p_file_sha256 !~ '^[a-f0-9]{64}$' then
+    raise exception 'approved_export_invalid_request' using errcode='22023';
+  end if;
+  perform public.work_product_review_actor_role(p_project_id,p_actor_id,p_actor_email);
+  select v.* into version from public.work_product_versions v join public.work_products w on w.id=v.work_product_id
+    where v.id=p_version_id and w.id=p_product_id and w.project_id=p_project_id;
+  if not found then raise exception 'approved_export_version_missing' using errcode='P0002'; end if;
+  select * into designation from public.work_product_reviewers where project_id=p_project_id for share nowait;
+  if not found then raise exception 'approved_export_reviewer_missing' using errcode='P0001'; end if;
+  select email into reviewer_email from auth.users where id=designation.user_id and email_confirmed_at is not null for share nowait;
+  if reviewer_email is null then raise exception 'approved_export_reviewer_unavailable' using errcode='P0001'; end if;
+  begin
+    if public.work_product_review_actor_role(p_project_id,designation.user_id,reviewer_email) not in ('owner','editor') then
+      raise exception 'approved_export_reviewer_access' using errcode='P0001';
+    end if;
+  exception when no_data_found then
+    raise exception 'approved_export_reviewer_access' using errcode='P0001';
+  end;
+  select n.snapshot into snapshot from public.work_product_notice_evidence n where n.version_id=p_version_id;
+  if snapshot is null then raise exception 'approved_export_evidence_missing' using errcode='P0001'; end if;
+  live := public.work_product_notice_evidence_snapshot(p_project_id,p_actor_id,p_actor_email,
+    (snapshot->>'playbook_id')::uuid,snapshot->>'rule_id',snapshot->'sources',null);
+  if live is distinct from snapshot then raise exception 'approved_export_evidence_changed' using errcode='P0001'; end if;
+  evidence_digest := encode(sha256(convert_to(snapshot::text,'UTF8')),'hex');
+  if p_evidence_sha256 is not null and evidence_digest is distinct from p_evidence_sha256 then
+    raise exception 'approved_export_snapshot_changed' using errcode='P0001';
+  end if;
+  -- Decisions and successor saves lock the product row. Source mutations
+  -- serialize against the document, text and playbook locks acquired above.
+  perform 1 from public.work_products where id=p_product_id and project_id=p_project_id
+    and current_version_id=p_version_id for share nowait;
+  if not found then raise exception 'approved_export_revision_changed' using errcode='P0001'; end if;
+  select e.* into approval from public.work_product_review_events e
+    where e.version_id=p_version_id order by e.position desc limit 1;
+  if approval.id is distinct from p_approval_id or approval.action is distinct from 'approve'
+    or approval.actor_id is distinct from designation.user_id or designation.assigned_at>approval.created_at then
+    raise exception 'approved_export_decision_changed' using errcode='P0001';
+  end if;
+  if p_file_sha256 is not null then
+    insert into public.work_product_approved_exports(version_id,approval_id,exported_by,evidence_sha256,file_sha256)
+      values(p_version_id,p_approval_id,p_actor_id,evidence_digest,p_file_sha256) returning id into export_id;
+    return jsonb_build_object('export_id',export_id);
+  end if;
+  select name into matter_name from public.projects where id=p_project_id;
+  return jsonb_build_object('matter_name',matter_name,'version',to_jsonb(version),'approval',jsonb_build_object(
+    'id',approval.id,'reviewer_label',approval.actor_label,'approved_at',approval.created_at,'evidence_sha256',evidence_digest));
+end;
+$$;
+revoke all on function public.authorize_work_product_approved_export(uuid,uuid,uuid,uuid,text,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.authorize_work_product_approved_export(uuid,uuid,uuid,uuid,text,uuid,text,text) to service_role;
+
+create or replace function public.review_work_product_revision(
+  p_project_id uuid,p_product_id uuid,p_version_id uuid,p_actor_id uuid,p_actor_email text,p_transition jsonb
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+  actor_role text;
+  product public.work_products%rowtype;
+  version public.work_product_versions%rowtype;
+  last_event public.work_product_review_events%rowtype;
+  retry public.work_product_review_events%rowtype;
+  snapshot jsonb;
+  live jsonb;
+  reviewer uuid;
+  author_label text;
+  action text := p_transition->>'action';
+  request_id uuid := (p_transition->>'request_id')::uuid;
+  expected_event_id uuid := (p_transition->>'expected_event_id')::uuid;
+  note text := p_transition->>'reason';
+  is_current boolean;
+  eligible boolean;
+begin
+  actor_role := public.work_product_review_actor_role(p_project_id,p_actor_id,p_actor_email);
+  select * into product from public.work_products where id=p_product_id and project_id=p_project_id;
+  if not found then raise exception 'review_product_missing' using errcode='P0002'; end if;
+  select * into version from public.work_product_versions where id=p_version_id and work_product_id=product.id;
+  if not found then raise exception 'review_version_missing' using errcode='P0002'; end if;
+  select n.snapshot into snapshot from public.work_product_notice_evidence n where n.version_id=p_version_id;
+  if snapshot is null then
+    if p_transition is null then return null; end if;
+    raise exception 'reviewable_evidence_required' using errcode='P0001';
+  end if;
+  select user_id into reviewer from public.work_product_reviewers where project_id=p_project_id for share nowait;
+  if p_transition is not null then
+    if actor_role not in ('owner','editor') or (action in ('approve','request_changes') and
+      (reviewer is distinct from p_actor_id or version.created_by=p_actor_id)) then
+      raise exception 'reviewer_permission_required' using errcode='42501';
+    end if;
+    live := public.work_product_notice_evidence_snapshot(p_project_id,p_actor_id,p_actor_email,
+      (snapshot->>'playbook_id')::uuid,snapshot->>'rule_id',snapshot->'sources',null);
+    if live is distinct from snapshot then raise exception 'review_evidence_changed' using errcode='P0001'; end if;
+    select * into product from public.work_products where id=p_product_id for update nowait;
+    if product.current_version_id is distinct from p_version_id then
+      raise exception 'review_version_changed' using errcode='P0001';
+    end if;
+  end if;
+  select e.* into last_event from public.work_product_review_events e where version_id=p_version_id order by position desc limit 1;
+  if p_transition is not null then
+    select e.* into retry from public.work_product_review_events e where e.id=request_id;
+    if found then
+      if retry.version_id<>p_version_id or retry.actor_id is distinct from p_actor_id
+          or retry.action is distinct from action or retry.reason is distinct from note then
+        raise exception 'review_request_conflict' using errcode='P0001';
+      end if;
+    else
+      if last_event.id is distinct from expected_event_id or
+        not coalesce((action='submit' and last_event.id is null)
+          or (action in ('approve','request_changes') and last_event.action in ('submit','invalidated_evidence','invalidated_authority')),false) then
+        raise exception 'review_state_changed' using errcode='P0001';
+      end if;
+      select coalesce(nullif(left(display_name,200),''),'NorthWrit member') into author_label from public.user_profiles where user_id=p_actor_id;
+      insert into public.work_product_review_events(id,version_id,action,actor_id,actor_label,reason)
+        values(request_id,p_version_id,action,p_actor_id,coalesce(author_label,'NorthWrit member'),note)
+        returning * into last_event;
+    end if;
+  end if;
+  is_current := product.current_version_id=p_version_id;
+  eligible := coalesce(public.read_work_product_notice_evidence_status(p_project_id,p_actor_id,p_actor_email,p_version_id)='current',false);
+  return jsonb_build_object(
+    'state',case last_event.action when 'approve' then 'approved' when 'request_changes' then 'changes_requested'
+      when 'submit' then 'in_review' when 'invalidated_evidence' then 'in_review' when 'invalidated_authority' then 'in_review' else 'draft' end,
+    'is_current',is_current,'evidence_current',eligible,'event_id',last_event.id,
+    'can_submit',is_current and eligible and actor_role in ('owner','editor') and last_event.id is null,
+    'can_decide',is_current and eligible and actor_role in ('owner','editor') and reviewer is not distinct from p_actor_id
+      and version.created_by is distinct from p_actor_id and coalesce(last_event.action in ('submit','invalidated_evidence','invalidated_authority'),false),
+    'can_export',is_current and eligible and coalesce(last_event.action='approve',false) and exists (
+      select 1 from public.work_product_reviewers r join auth.users u on u.id=r.user_id
+        join public.projects p on p.id=r.project_id
+        where r.project_id=p_project_id and r.user_id=last_event.actor_id and r.assigned_at<=last_event.created_at
+          and u.email_confirmed_at is not null
+          and public.project_access_role(p.id,p.user_id,p.org_id,u.id::text,u.email) in ('owner','editor')),
+    'events',(select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'action',e.action,'actor_label',e.actor_label,
+      'reason',e.reason,'created_at',e.created_at) order by e.position desc),'[]'::jsonb)
+      from (select * from public.work_product_review_events where version_id=p_version_id order by position desc limit 50) e));
+end;
+$$;
+
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
   ('20260421_01_docx_editing.sql'),
@@ -12737,5 +14035,15 @@ insert into public.schema_migrations (filename) values
   ('20261116_01_matter_metadata.sql'),
   ('20261117_01_work_products.sql'),
   ('20261117_02_upload_publication_access.sql'),
-  ('20261117_03_draft_recovery.sql')
+  ('20261117_03_draft_recovery.sql'),
+  ('20261211_01_research_memos.sql'),
+  ('20261212_01_research_assessments.sql'),
+  ('20261212_02_research_assessment_context.sql'),
+  ('20261215_01_work_product_source_replacements.sql'),
+  ('20261215_02_work_product_claim_assessments.sql'),
+  ('20261215_03_work_product_missing_claim_sources.sql'),
+  ('20261215_04_research_memo_successors.sql'),
+  ('20261217_01_work_product_notice_evidence.sql'),
+  ('20261217_02_work_product_reviews.sql'),
+  ('20261217_03_work_product_approved_exports.sql')
 on conflict (filename) do nothing;

@@ -1,11 +1,12 @@
 import { Router, type Request, type Response } from "express";
-import { requireAuth } from "../../middleware/auth";
+import { requireAuth, requireMfaIfEnrolled } from "../../middleware/auth";
 import { createServerSupabase } from "../../lib/supabase";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { sendServiceFailure } from "../../lib/serviceResult";
 import { UUID_PATTERN } from "../../lib/uuid";
 import { buildContentDisposition } from "../../lib/storage";
-import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion } from "./workProducts.service";
+import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources, reviewWorkProductClaims } from "./workProducts.service";
+import { exportApprovedWorkProduct, manageWorkProductReviewer, reviewNoticePeriod, reviewWorkProductRevision } from "./workProducts.service";
 
 export const workProductsRouter = Router({ mergeParams: true });
 const actor = (req: Request, res: Response) => ({ projectId: String(req.params.projectId), userId: String(res.locals.userId), userEmail: res.locals.userEmail as string | undefined });
@@ -35,6 +36,22 @@ workProductsRouter.delete("/recoveries/:recoveryId", asyncRoute(async(req,res)=>
  const result=await writeRecovery(createServerSupabase(),actor(req,res),req.params.recoveryId,req.body,true);
  if(!result.ok)return void sendServiceFailure(res,result); res.status(204).send();
 }));
+workProductsRouter.route("/reviewer")
+    .get(asyncRoute(async (req, res) => {
+        const result = await manageWorkProductReviewer(createServerSupabase(), actor(req, res));
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json({ reviewer: result.data });
+    }))
+    .post(requireMfaIfEnrolled, asyncRoute(async (req, res) => {
+        const result = await manageWorkProductReviewer(createServerSupabase(), actor(req, res), { payload: req.body });
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json({ reviewer: result.data });
+    }))
+    .delete(requireMfaIfEnrolled, asyncRoute(async (req, res) => {
+        const result = await manageWorkProductReviewer(createServerSupabase(), actor(req, res), null);
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json({ reviewer: result.data });
+    }));
 workProductsRouter.get("/", asyncRoute(async (req, res) => {
     const result = await listWorkProducts(createServerSupabase(), actor(req,res), Number(req.query.limit ?? 50), Number(req.query.offset ?? 0));
     if (!result.ok) return void sendServiceFailure(res,result);
@@ -56,20 +73,66 @@ workProductsRouter.get("/:workProductId/versions", asyncRoute(async (req,res) =>
     res.json(result.data);
 }));
 workProductsRouter.get("/:workProductId", asyncRoute(async (req,res) => {
-    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,null);
+    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,null,true);
     if (!result.ok) return void sendServiceFailure(res,result);
     res.json(result.data);
 }));
 workProductsRouter.get("/:workProductId/versions/:versionId", asyncRoute(async (req,res) => {
-    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,req.params.versionId);
+    const result = await readWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,req.params.versionId,true);
     if (!result.ok) return void sendServiceFailure(res,result);
     res.json(result.data);
 }));
+workProductsRouter.get("/:workProductId/versions/:versionId/source-review", asyncRoute(async (req, res) => {
+    const result = await reviewWorkProductSources(createServerSupabase(), actor(req,res), req.params.workProductId, req.params.versionId);
+    if (!result.ok) return void sendServiceFailure(res,result);
+    res.json(result.data);
+}));
+workProductsRouter.post("/:workProductId/versions/:versionId/source-review", asyncRoute(async (req, res) => {
+    const result = await reviewWorkProductSources(createServerSupabase(), actor(req,res), req.params.workProductId, req.params.versionId, { payload: req.body });
+    if (!result.ok) return void sendServiceFailure(res,result);
+    res.json(result.data);
+}));
+workProductsRouter.get("/:workProductId/versions/:versionId/claim-review", asyncRoute(async (req, res) => {
+    const result = await reviewWorkProductClaims(createServerSupabase(), actor(req,res), req.params.workProductId, req.params.versionId, req.query.before);
+    if (!result.ok) return void sendServiceFailure(res,result);
+    res.json(result.data);
+}));
+workProductsRouter.post("/:workProductId/versions/:versionId/claim-review", asyncRoute(async (req, res) => {
+    const result = await reviewWorkProductClaims(createServerSupabase(), actor(req,res), req.params.workProductId, req.params.versionId, undefined, { payload: req.body });
+    if (!result.ok) return void sendServiceFailure(res,result);
+    res.json(result.data);
+}));
+workProductsRouter.post("/:workProductId/versions/:versionId/notice-review", asyncRoute(async (req, res) => {
+    const result = await reviewNoticePeriod(createServerSupabase(), actor(req, res), req.params.workProductId, req.params.versionId, req.body);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+workProductsRouter.route("/:workProductId/versions/:versionId/review")
+    .get(asyncRoute(async (req, res) => {
+        const result = await reviewWorkProductRevision(createServerSupabase(), actor(req, res), req.params.workProductId, req.params.versionId);
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json({ review: result.data });
+    }))
+    .post(requireMfaIfEnrolled, asyncRoute(async (req, res) => {
+        const result = await reviewWorkProductRevision(createServerSupabase(), actor(req, res), req.params.workProductId, req.params.versionId, { payload: req.body });
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json({ review: result.data });
+    }));
 workProductsRouter.post("/:workProductId/versions/:versionId/export", asyncRoute(async (req,res) => {
     const result = await exportWorkProductVersion(createServerSupabase(),actor(req,res),req.params.workProductId,req.params.versionId);
     if (!result.ok) return void sendServiceFailure(res,result);
     res.setHeader("Content-Type","application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     res.setHeader("Content-Disposition",buildContentDisposition("attachment",result.data.filename));
+    res.send(result.data.bytes);
+}));
+workProductsRouter.post("/:workProductId/versions/:versionId/approved-export", requireMfaIfEnrolled, asyncRoute(async (req, res) => {
+    const approvalId = req.query.approval_id;
+    if (typeof approvalId !== "string" || !UUID_PATTERN.test(approvalId))
+        return void res.status(400).json({ detail: "Choose the approval for this revision." });
+    const result = await exportApprovedWorkProduct(createServerSupabase(), actor(req, res), req.params.workProductId, req.params.versionId, approvalId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    res.setHeader("Content-Disposition", buildContentDisposition("attachment", result.data.filename));
     res.send(result.data.bytes);
 }));
 workProductsRouter.use(routerErrorHandler("[work-products]"));

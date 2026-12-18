@@ -1,4 +1,4 @@
-import type { MatterMetadataInput } from "@northwrit/contracts";
+import type { MatterMetadataInput, OntarioResearchCollection } from "@northwrit/contracts";
 import type { AssistantEvent as WireAssistantEvent } from "@northwrit/contracts";
 // Shared TypeScript types for NorthWrit AI legal assistant
 
@@ -48,6 +48,8 @@ export type ContentVisibility = "private" | "organization";
 
 export interface Project extends MatterMetadataInput {
   id: string;
+  research_fixture_enabled?: boolean;
+  research_ontario_collection?: OntarioResearchCollection;
   /** The creator. Null once an org project outlives the account that made it. */
   user_id: string;
   /** Provenance only: "created by me". Authorization reads access_role. */

@@ -792,10 +792,110 @@ export type WorkProduct = {
   updated_at: string;
 };
 
-export type WorkProductSaveResponse = { work_product: WorkProduct; version: WorkProductVersion; idempotent: boolean };
-export type WorkProductReadResponse = { work_product: WorkProduct; version: WorkProductVersion; evidence_status: "current" | "changed_or_unavailable" };
+export type NoticeEvidenceStatus = "current" | "changed_or_unavailable";
+export type WorkProductSaveResponse = {
+  work_product: WorkProduct;
+  version: WorkProductVersion;
+  idempotent: boolean;
+  notice_evidence_status?: NoticeEvidenceStatus;
+};
+export type WorkProductReviewer = { email: string; assigned_at: string; active: boolean };
+export type WorkProductReviewAction = "submit" | "request_changes" | "approve";
+export type WorkProductReviewTransition = {
+  action: WorkProductReviewAction;
+  expected_event_id: string | null;
+  request_id: string;
+  reason?: string;
+};
+export type WorkProductReview = {
+  state: "draft" | "in_review" | "changes_requested" | "approved";
+  is_current: boolean;
+  evidence_current: boolean;
+  event_id: string | null;
+  can_submit: boolean;
+  can_decide: boolean;
+  can_export: boolean;
+  events: {
+    id: string;
+    action: WorkProductReviewAction | "invalidated_evidence" | "invalidated_authority";
+    actor_label: string;
+    reason: string | null;
+    created_at: string;
+  }[];
+};
+export type NoticeReviewInput = {
+  playbook_id: string;
+  rule_id: string;
+  original: { source_index: number; excerpt: string };
+  amendment: { source_index: number; excerpt: string };
+  missing_schedule?: string;
+  audit_excerpt?: string;
+  save?: { request_id: string; preview_sha256: string };
+};
+export type NoticeReviewEvidence = {
+  source: WorkProductSource;
+  excerpt: string;
+  days: number;
+  text_revision: string;
+};
+export type NoticeReviewResult = {
+  preview_sha256: string;
+  original: NoticeReviewEvidence;
+  amendment: NoticeReviewEvidence;
+  rule: { playbook_id: string; playbook_name: string; id: string; name: string; criteria: string; ceiling_days: number; snapshot_sha256: string };
+  excess_days: number;
+  proposed_wording: string | null;
+  missing_schedule: string | null;
+  audit_excerpt: string | null;
+  saved?: WorkProductSaveResponse;
+};
+export type WorkProductReadResponse = {
+  work_product: WorkProduct;
+  version: WorkProductVersion;
+  evidence_status: "current" | "changed_or_unavailable";
+  /** Availability of the dependencies captured at notice-report creation. */
+  notice_evidence_status?: NoticeEvidenceStatus;
+  /** Original snapshot positions for the visible sources when some are unavailable. */
+  source_indices?: number[];
+};
 export type WorkProductVersionSummary = Pick<WorkProductVersion, "id" | "work_product_id" | "revision" | "title" | "created_by" | "author_label" | "created_at">;
 export type WorkProductVersionPage = { current_version_id: string | null; versions: WorkProductVersionSummary[] };
+
+export type WorkProductSourceReplacementInput = { previous_index: number; replacement_index: number; rationale: string };
+export type WorkProductSourceReview = {
+  previous_revision: number;
+  previous_sources: WorkProductSource[];
+  replacement_sources: WorkProductSource[];
+  replacements: (WorkProductSourceReplacementInput & { recorded_at: string })[];
+  can_record: boolean;
+};
+
+export type WorkProductClaimInput = {
+  id: string;
+  claim: string;
+  rationale: string;
+  state: ResearchAssessmentState;
+  evidence: { source_index: number; excerpt: string } | null;
+  missing_source?: string;
+};
+export type WorkProductClaimAssessment = Pick<WorkProductClaimInput, "id" | "state"> & {
+  reviewer_id: string | null;
+  created_at: string;
+} & ({ evidence_status: "unavailable"; missing_source?: never } | {
+  evidence_status: "unavailable";
+  missing_source: string;
+  claim: string;
+  claim_context: string;
+  rationale: string;
+} | {
+  evidence_status: "current" | "historical" | "superseded";
+  claim: string;
+  claim_context: string;
+  rationale: string;
+  source_index: number | null;
+  excerpt: string | null;
+});
+export type WorkProductClaimReview = { items: WorkProductClaimAssessment[]; next_cursor: string | null; can_record: boolean };
 
 export type WorkProductRecoveryFields = Pick<WorkProductDraftInput, "title" | "body" | "scope" | "assumptions" | "sources">;
 export type WorkProductRecoveryInput = {
@@ -806,3 +906,83 @@ export type WorkProductRecovery = Omit<WorkProductRecoveryInput,"expected_user_i
  id: string; project_id: string; updated_at: string; expires_at: string;
 };
 export type WorkProductRecoverySummary = Omit<WorkProductRecovery,"fields"> & { title: string };
+
+export type OntarioResearchCollection = {
+    source_id: string;
+    title: string;
+    coverage_from: string;
+    coverage_through: string;
+};
+
+export type ResearchPassage = {
+    source_id: string;
+    version_id: string;
+    section_id: string;
+    title: string;
+    jurisdiction: "CA-ON";
+    effective_from: string;
+    effective_until: string;
+    content_sha256: string;
+    text: string;
+} & ({ source_type: "synthetic_statute" } | {
+    source_type: "ontario_statute";
+    provenance: {
+        section_label: string;
+        canonical_url: string;
+        currency_date: string;
+        acquired_on: string;
+        source_sha256: string;
+        copyright_notice: string;
+        version_notice: string;
+    };
+});
+
+export type ResearchSourceResult =
+    | { status: "available"; passages: ResearchPassage[] }
+    | { status: "out_of_scope" | "unavailable_version"; passages: [] };
+
+export type ResearchMemoInput = {
+    id: string;
+    based_on_memo_id?: string;
+    question: string;
+    finding: string;
+    as_of: string;
+    version_id: string;
+    section_id: string;
+};
+
+export type ResearchMemo = {
+    id: string;
+    based_on_memo_id?: string | null;
+    question: string;
+    finding: string;
+    as_of: string;
+    passage: ResearchPassage & { supporting_passages?: ResearchPassage[] };
+    unavailable_sections?: string[];
+    created_at: string;
+};
+
+export type ResearchMemoSummary = Pick<ResearchMemo, "id" | "question" | "as_of" | "created_at">;
+
+export type ResearchMemoPage = { items: ResearchMemoSummary[]; next_cursor: string | null };
+
+export type ResearchAssessmentState = "verified" | "unverified" | "contradicted";
+
+export type ResearchEvidenceRef = Pick<ResearchPassage, "source_id" | "version_id" | "section_id" | "content_sha256">;
+
+export type ResearchAssessmentInput = {
+    id: string;
+    claim: string;
+    rationale: string;
+    state: ResearchAssessmentState;
+    evidence: ResearchEvidenceRef[];
+};
+
+export type ResearchAssessment = {
+    id: string;
+    reviewer_id: string | null;
+    created_at: string;
+} & ((Omit<ResearchAssessmentInput, "id"> & { claim_context: string | null }) |
+    { state: "unavailable"; historical_state: ResearchAssessmentState });
+
+export type ResearchAssessmentPage = { items: ResearchAssessment[]; next_cursor: string | null };

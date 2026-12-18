@@ -1,3 +1,4 @@
+import { getOntarioResearchCollection, isResearchFixtureEnabled } from "../research/research.service";
 import { parseMatterMetadata } from "./projects.metadata";
 // Project CRUD service functions: overview, create, detail, people, update,
 // delete, and the tamper-evident export manifest.
@@ -550,6 +551,8 @@ export async function getProjectDetail(
       owner_email: creatorContact?.email ?? null,
       owner_display_name: creatorContact?.display_name ?? null,
       admin_contacts: adminContacts,
+      ...(isResearchFixtureEnabled(projectId) ? { research_fixture_enabled: true } : {}),
+      research_ontario_collection: getOntarioResearchCollection(projectId),
       documents: docsTyped,
       folders: folderData ?? [],
     },

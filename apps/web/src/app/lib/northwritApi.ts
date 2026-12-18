@@ -1,9 +1,26 @@
 import type {
     MatterMetadataInput,
+    NoticeReviewInput,
+    NoticeReviewResult,
+    ResearchAssessment,
+    ResearchAssessmentInput,
+    ResearchAssessmentPage,
+    ResearchMemo,
+    ResearchMemoInput,
+    ResearchMemoPage,
+    ResearchPassage,
+    ResearchSourceResult,
     WorkProduct,
+    WorkProductClaimInput,
+    WorkProductClaimReview,
     WorkProductDraftInput,
     WorkProductReadResponse,
+    WorkProductReview,
+    WorkProductReviewer,
+    WorkProductReviewTransition,
     WorkProductSaveResponse,
+    WorkProductSourceReplacementInput,
+    WorkProductSourceReview,
     WorkProductVersionPage,
 } from "@northwrit/contracts";
 import type { Operation } from "@northwrit/client";
@@ -272,12 +289,13 @@ export async function uploadFilesWithSession<T>(args: {
     });
 }
 
-async function apiBlobRequest(operation: Operation, path: string, method: "GET" | "POST" = "GET"): Promise<{
+async function apiBlobRequest(operation: Operation, path: string, method: "GET" | "POST" = "GET", signal?: AbortSignal): Promise<{
     blob: Blob;
     filename: string | null;
 }> {
     const response = await apiFetch(`${API_BASE}${path}`, {
         method,
+        signal,
         cache: "no-store",
         headers: {
             Accept: "application/json",
@@ -4674,6 +4692,59 @@ export async function deletePlaybook(playbookId: string): Promise<void> {
     });
 }
 
+function researchSourcePath(projectId: string) {
+    return `/projects/${encodeURIComponent(projectId)}/research/sources`;
+}
+
+export function listResearchPassages(
+    projectId: string,
+    scope: { jurisdiction: string; source_id: string; as_of: string },
+    signal: AbortSignal,
+): Promise<ResearchSourceResult> {
+    return apiRequest("research.read", `${researchSourcePath(projectId)}?${new URLSearchParams(scope)}`, { signal });
+}
+
+export function readResearchPassage(
+    projectId: string, versionId: string, sectionId: string, signal: AbortSignal, digest?: string,
+): Promise<ResearchPassage> {
+    const path = `${researchSourcePath(projectId)}/${encodeURIComponent(versionId)}/${encodeURIComponent(sectionId)}`;
+    return apiRequest("research.read", digest === undefined ? path : `${path}?${new URLSearchParams({ digest })}`, { signal });
+}
+
+function researchMemoPath(projectId: string) {
+    return `/projects/${encodeURIComponent(projectId)}/research/memos`;
+}
+
+export function listResearchMemos(projectId: string, signal: AbortSignal, before: string | null): Promise<ResearchMemoPage> {
+    const path = researchMemoPath(projectId);
+    return apiRequest("research.read", before ? `${path}?before=${encodeURIComponent(before)}` : path, { signal });
+}
+
+export function readResearchMemo(projectId: string, id: string, signal: AbortSignal): Promise<ResearchMemo> {
+    return apiRequest("research.read", `${researchMemoPath(projectId)}/${encodeURIComponent(id)}`, { signal });
+}
+
+export function saveResearchMemo(projectId: string, input: ResearchMemoInput, signal: AbortSignal): Promise<ResearchMemo> {
+    return apiRequest("research.save", researchMemoPath(projectId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+
+export function listResearchAssessments(
+    projectId: string, memoId: string, signal: AbortSignal, before: string | null,
+): Promise<ResearchAssessmentPage> {
+    const path = `${researchMemoPath(projectId)}/${encodeURIComponent(memoId)}/assessments`;
+    return apiRequest("research.read", before ? `${path}?before=${encodeURIComponent(before)}` : path, { signal });
+}
+
+export function saveResearchAssessment(
+    projectId: string, memoId: string, input: ResearchAssessmentInput, signal: AbortSignal,
+): Promise<ResearchAssessment> {
+    return apiRequest("research.save", `${researchMemoPath(projectId)}/${encodeURIComponent(memoId)}/assessments`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+
 // Matter drafts use cookie authentication and immutable, explicitly selected revisions.
 function workProductPath(projectId: string, workProductId?: string) {
     return `/projects/${encodeURIComponent(projectId)}/work-products${workProductId ? `/${encodeURIComponent(workProductId)}` : ""}`;
@@ -4687,6 +4758,52 @@ export function readWorkProduct(projectId: string, id: string, versionId?: strin
 export function listWorkProductVersions(projectId: string, id: string, offset = 0): Promise<WorkProductVersionPage> {
     return apiRequest("work_products.read", `${workProductPath(projectId, id)}/versions?limit=50&offset=${offset}`);
 }
+function draftSourceReviewPath(projectId: string, id: string, versionId: string) {
+    return `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/source-review`;
+}
+export function readDraftSourceReview(projectId: string, id: string, versionId: string, signal: AbortSignal): Promise<WorkProductSourceReview> {
+    return apiRequest("work_products.read", draftSourceReviewPath(projectId, id, versionId), { signal });
+}
+export function recordDraftSourceReplacement(projectId: string, id: string, versionId: string,
+    input: WorkProductSourceReplacementInput, signal: AbortSignal): Promise<WorkProductSourceReview> {
+    return apiRequest("work_products.save", draftSourceReviewPath(projectId, id, versionId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+function draftClaimReviewPath(projectId: string, id: string, versionId: string) {
+    return `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/claim-review`;
+}
+export function readDraftClaimReview(projectId: string, id: string, versionId: string, before: string | null, signal: AbortSignal): Promise<WorkProductClaimReview> {
+    const path = draftClaimReviewPath(projectId, id, versionId);
+    return apiRequest("work_products.read", before ? `${path}?${new URLSearchParams({ before })}` : path, { signal });
+}
+export function recordDraftClaimAssessment(projectId: string, id: string, versionId: string,
+    input: WorkProductClaimInput, signal: AbortSignal): Promise<WorkProductClaimReview> {
+    return apiRequest("work_products.save", draftClaimReviewPath(projectId, id, versionId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+export function reviewDraftNotice(projectId: string, id: string, versionId: string, input: NoticeReviewInput): Promise<NoticeReviewResult> {
+    const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-review`;
+    return apiRequest("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    });
+}
+export function matterDraftReviewer(projectId: string, change?: { email: string } | null): Promise<{ reviewer: WorkProductReviewer | null }> {
+    const path = `${workProductPath(projectId)}/reviewer`;
+    if (change === undefined) return apiRequest("work_products.read", path);
+    if (change === null) return apiRequest("work_products.save", path, { method: "DELETE" });
+    return apiRequest("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change),
+    });
+}
+export function matterDraftReview(projectId: string, id: string, versionId: string, signal: AbortSignal, input?: WorkProductReviewTransition): Promise<{ review: WorkProductReview | null }> {
+    const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/review`;
+    if (!input) return apiRequest("work_products.read", path, { signal });
+    return apiRequest("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
 export function saveWorkProduct(projectId: string, id: string | null, input: WorkProductDraftInput): Promise<WorkProductSaveResponse> {
     return apiRequest("work_products.save", `${workProductPath(projectId, id ?? undefined)}${id ? "/versions" : ""}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
@@ -4694,6 +4811,10 @@ export function saveWorkProduct(projectId: string, id: string | null, input: Wor
 }
 export function exportWorkProduct(projectId: string, id: string, versionId: string): Promise<{ blob: Blob; filename: string | null }> {
     return apiBlobRequest("work_products.export", `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/export`, "POST");
+}
+export function exportApprovedWorkProduct(projectId: string, id: string, versionId: string, approvalId: string, signal: AbortSignal): Promise<{ blob: Blob; filename: string | null }> {
+    const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/approved-export`;
+    return apiBlobRequest("work_products.export", `${path}?${new URLSearchParams({ approval_id: approvalId })}`, "POST", signal);
 }
 
 

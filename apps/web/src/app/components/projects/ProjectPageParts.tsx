@@ -27,7 +27,8 @@ export type ProjectWorkspaceSection =
     | "documents"
     | "assistant"
     | "reviews"
-    | "drafts";
+    | "drafts"
+    | "research";
 
 export type ProjectContextMenu = {
     x: number;

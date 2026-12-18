@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import type { WorkProductVersion } from "@northwrit/contracts";
-import { renderDraftDocx } from "../workProducts.docx";
+import { renderApprovedDocx, renderDraftDocx } from "../workProducts.docx";
 
 const version: WorkProductVersion = {
     id: "version-1", work_product_id: "draft-1", revision: 3, based_on_version_id: null, title: "Draft <scope>",
@@ -25,5 +25,15 @@ describe("draft DOCX", () => {
         const zip = await JSZip.loadAsync(await renderDraftDocx({ id: "m", name: "Matter" }, { ...version, sources: [], scope: "", assumptions: "" }));
         const xml = await zip.file("word/document.xml")!.async("string");
         expect(xml).toContain("No sources attached.");expect(xml).toContain("Not specified");
+    });
+    it("binds the approved rendering to its reviewer, revision and evidence", async () => {
+        const approval = { id: "decision-3", reviewer_label: "Counsel & reviewer", approved_at: "2026-12-17T01:00:00Z", evidence_sha256: "b".repeat(64) };
+        const zip = await JSZip.loadAsync(await renderApprovedDocx({ id: "m", name: "Matter" }, version, approval));
+        const xml = await zip.file("word/document.xml")!.async("string");
+        for (const text of ["APPROVED WORK PRODUCT", "Counsel &amp; reviewer", "decision-3", approval.approved_at,
+            approval.evidence_sha256, version.id, "First &amp; second", "Synthetic scope", "Clause 4", "Limitations"])
+            expect(xml).toContain(text);
+        expect(xml).not.toContain("DRAFT — NOT APPROVED");
+        expect(await zip.file("word/header1.xml")!.async("string")).toContain("APPROVED WORK PRODUCT");
     });
 });
