@@ -5,8 +5,8 @@ import path from "path";
 import JSZip, { type JSZipObject } from "jszip";
 import { parse as parseYaml } from "yaml";
 
-const DEFAULT_REPOSITORY = "Open-Legal-Products/northwrit-workflows";
-const DEFAULT_REF = "main";
+const DEFAULT_REPOSITORY = "VenkataAnilKumar/NorthWritX";
+const DEFAULT_REF = "fe3303311cbbae4e94a6c86d496af6684676b3fd";
 const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const WORKFLOW_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -202,7 +202,10 @@ function sourceConfiguration(options: WorkflowCatalogSourceOptions) {
     options.repository ??
     (process.env.NORTHWRIT_WORKFLOWS_REPOSITORY) ??
     DEFAULT_REPOSITORY;
-  const ref = options.ref ?? (process.env.NORTHWRIT_WORKFLOWS_REF) ?? DEFAULT_REF;
+  const ref =
+    options.ref ??
+    process.env.NORTHWRIT_WORKFLOWS_REF ??
+    (repository.toLowerCase() === DEFAULT_REPOSITORY.toLowerCase() ? DEFAULT_REF : "main");
   const githubToken =
     options.githubToken ?? (process.env.NORTHWRIT_WORKFLOWS_GITHUB_TOKEN);
   if (!REPOSITORY_PATTERN.test(repository)) {
