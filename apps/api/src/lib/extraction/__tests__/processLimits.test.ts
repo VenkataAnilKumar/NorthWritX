@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import { extractionCommand, ExtractionLimitError, runIsolatedExtraction, stopExtractionProcess } from "../isolated";
 
 const directories: string[] = [];
@@ -53,16 +54,23 @@ setInterval(() => {}, 1000);
 `, { mode: 0o755 });
     vi.stubEnv("SOFFICE_BINARY_PATH", binary);
     vi.stubEnv("EXTRACTION_ISOLATION", "on");
-    vi.stubEnv("EXTRACTION_TIMEOUT_MS", "2500");
-    const outcome = runIsolatedExtraction("legacyOfficeText", async () => new TextEncoder().encode("synthetic legacy file").buffer).catch((error: unknown) => error);
+    const timeoutMs = 2500;
+    vi.stubEnv("EXTRACTION_TIMEOUT_MS", String(timeoutMs));
+    // Start the real child processes before advancing the parent's deadline.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let pids: number[] = [];
-    const until = Date.now() + 2200;
-    while (Date.now() < until) {
-      try { pids = JSON.parse(await readFile(pidFile, "utf8")); break; } catch { await new Promise((resolve) => setTimeout(resolve, 20)); }
-    }
     try {
-      expect(await outcome).toBeInstanceOf(ExtractionLimitError);
+      const outcome = runIsolatedExtraction("legacyOfficeText", async () => new TextEncoder().encode("synthetic legacy file").buffer).catch((error: unknown) => error);
+      const until = Date.now() + 10_000;
+      while (Date.now() < until) {
+        try { pids = JSON.parse(await readFile(pidFile, "utf8")); break; } catch { await delay(20); }
+      }
       expect(pids).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(timeoutMs);
+      vi.useRealTimers();
+      const failure = await outcome;
+      expect(failure).toBeInstanceOf(ExtractionLimitError);
+      expect(failure).toHaveProperty("message", "document_too_large: parser deadline exceeded");
       for (const pid of pids) {
         await expect.poll(async () => {
           try {
@@ -74,6 +82,7 @@ setInterval(() => {}, 1000);
         }, { timeout: 1500 }).toBe(false);
       }
     } finally {
+      vi.useRealTimers();
       for (const pid of pids) { try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ } }
     }
   });

@@ -118,14 +118,13 @@ test("assistant page has no critical accessibility violations", async ({
 
 /* ─── Test 3: projects list ──────────────────────────────────────────────── */
 
-test("projects page has no critical accessibility violations", async ({
+test("matters page has no critical accessibility violations", async ({
     page,
 }) => {
     await page.goto("/projects");
     await expect(page).toHaveURL(/\/projects/);
-    /* The Plus icon button (aria-label="New project") renders with the list. */
     await expect(
-        page.getByRole("button", { name: "New project" }),
+        page.getByRole("button", { name: "New matter", exact: true }),
     ).toBeVisible({ timeout: 10_000 });
 
     await expectNoBlockingViolations(page, "/projects");
