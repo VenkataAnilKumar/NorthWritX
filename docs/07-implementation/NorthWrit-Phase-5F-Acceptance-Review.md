@@ -1,6 +1,6 @@
 # Phase 5F — Bounded product and legal acceptance
 
-**Review status.** Both technical journeys passed on clean candidate `00386b7`. Product and legal dispositions for these artifacts and independent CiteCheck labels remain open. [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register)
+**Review status.** Both technical journeys passed on clean candidate `00386b7`. Product acceptance is recorded for both artifacts. The legal dispositions and independent CiteCheck labels remain open. [Sign-off record](NorthWrit-Phase-5-Closeout.md#sign-off-record)
 
 ## Scope and acceptance criteria
 
