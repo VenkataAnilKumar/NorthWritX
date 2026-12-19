@@ -72,8 +72,26 @@ Official sources checked December 19, 2026. LangGraph resumes interrupted nodes 
 | Recover | Resume safe work and open the filed copy's receipt. | Match the original key, content and destination. |
 | Stop | Keep completed evidence and identify any in-flight action awaiting reconciliation. | Block new calls, reject late updates and reconcile outstanding receipts. |
 
+## Recovery regression after review
+
+The first experiment aged the queue claim while the five-minute approval stayed fresh. A real worker waiting for the 600-second reclaim threshold could find an expired approval after the destination had already committed. The first prototype also inferred the next action from the presence of a summary and protected only the queue's final status against stale workers. The timing table above describes that original experiment. Use the [corrected recovery suite](../../scripts/phase6-runtime/README.md) for failure behavior.
+
+The second experiment used the compiled runner, isolated PostgreSQL and PostgREST, and streaming Qwen2.5 3B inference. It ran 26 individual cases plus batches of two and four tasks per runtime. It verified 126 queue jobs including 28 reclaimed jobs. Every job reached a terminal queue state. The independently committed destination records matched the domain receipts.
+
+| Runtime | Runs | Filed with matching receipt | Denied | Cancelled | Duplicate filings |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct PostgreSQL | 32 | 20 | 9 | 3 | 0 |
+| LangGraph.js on the same runner | 32 | 20 | 9 | 3 | 0 |
+
+- **Expiry and reconciliation.** Advancing both clocks by 601 seconds denied a fresh filing. After a destination commit the worker recovered the original receipt even after expiry, revocation, cancellation or edits. When lookup was unavailable, a separate reconciliation job resolved the partial outcome after lookup returned.
+- **Checkpoint replay.** Killing the worker immediately after saving the result or just before queue completion left the run waiting for review. Replaying preparation preserved the generated result and required an explicit decision. Replaying a finished delivery preserved the original filing.
+- **Concurrent execution.** Two claimants competed for one job. Four competed after the first worker paused and lost its lease. The replacement completed the action. The late worker failed its domain claim check and the queue's own fence preserved the winning result. Separate batches used distinct synthetic contract and fictional research questions. Swapping the actor, workspace, matter or run identifier blocked context retrieval.
+- **Cancellation and permission changes.** Applying each change after the first token prevented persistence and filing. A second check after recording intent prevented dispatch if access changed or the run was cancelled. The fixture discards invalidated results while the local model finishes generating.
+
+The prototype locks the claim and domain rows while checking the controlled destination. The destination uses a second database connection and one key per run. Before adopting any remote adapter, exercise per-action keys, bounded calls, interrupted networks and reconciliation under that adapter's actual guarantees. The trial uses simulated time, synthetic permissions and short extraction prompts. It establishes neither natural detection latency nor throughput limits for full legal documents. [PostgreSQL row locks](https://www.postgresql.org/docs/17/explicit-locking.html) · [LangGraph interruption and replay](https://docs.langchain.com/oss/javascript/langgraph/interrupts.md)
+
 ## Verification and remaining evidence
 
 The API build passed. The four focused enqueue and runner suites passed 44 tests, including stale-claim fencing. The isolated controller asserted expected outputs, decisions, denials, recovery counts and final receipts. The trial database, REST sidecar and dedicated model server were stopped after verification.
 
-The comparison is an engineering self-review. The test flag models revocation, the destination simulates an external service and the operator script resolves the partial case. Real permissions, live adapters, multiple competing workers, cancellation during inference, legal quality, accessible screens and deletion controls require the [6A and 6B acceptance tests](NorthWrit-Phase-6-Implementation-Plan.md#mandatory-action-checkpoint-and-recovery-tests). Product, security and operations owners still need to agree on the workload limits and review the decision. Human legal review and independent CiteCheck calibration remain on hold.
+The comparison is an engineering self-review. The original experiment used an operator script for partial outcomes. The recovery regression uses a queued continuation. Real matter permissions, live adapters, multi-host workers, provider cancellation, legal quality, accessible screens and deletion controls require the [6A and 6B acceptance tests](NorthWrit-Phase-6-Implementation-Plan.md#mandatory-action-checkpoint-and-recovery-tests). Product, security and operations owners still need to agree on workload limits and review the decision. Human legal review and independent CiteCheck calibration remain on hold.

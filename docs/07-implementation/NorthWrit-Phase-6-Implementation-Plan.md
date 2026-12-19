@@ -20,6 +20,8 @@ Use the [pilot scope register](NorthWrit-Phase-2A-Pilot-Scope.md) for decisions.
 
 **Engineering result, December 19.** Both prototypes completed the synthetic approval and recovery cases. Use the existing PostgreSQL runner for 6A with a separate domain history and per-action receipts. The engineering self-review recommends this approach for the two bounded workflows. Review the operational thresholds and remaining acceptance evidence before pilot use. [78-run evaluation and design walkthrough](NorthWrit-Phase-6-Runtime-Evaluation.md) · [ADR 0007](../decisions/0007-governed-agent-runtime.md)
 
+The follow-up suite verified approval expiry, receipt reconciliation, replay and worker takeover across 64 synthetic runs. Carry these controls into the domain implementation and repeat the cases through the authenticated product. [Recovery results](NorthWrit-Phase-6-Runtime-Evaluation.md#recovery-regression-after-review)
+
 Primary sources reviewed December 19, 2026. Vendor documentation describes product behavior. Validate the proposed adaptations against NorthWrit's fixtures and access controls.
 
 | Finding | NorthWrit decision to test |
@@ -75,6 +77,7 @@ AG03 is a 6A exit gate even when the pilot selects zero integrations. Send synth
 2. Persist a stable key per logical tool call within a run and step, including an ordinal for repeated calls. Reuse the key on retries and reject changed inputs under it. Couple internal writes and their result records transactionally. Record outbound intent before dispatch and retain the destination receipt against the key. Reconcile a missing acknowledgement before retrying. Where the destination cannot establish the outcome, pause for an operator and prevent automatic reissue.
 3. Exercise concurrent decisions, a duplicate submission, a changed payload, recipient or destination, expired approval, revoked access and cancellation before dispatch. Require one recorded decision and one effect for a valid repeated approval, and zero effects for each denied case. Cancellation blocks new calls while reconciliation records already dispatched effects.
 4. Terminate the worker before dispatch, after the destination commits but before receipt storage, and after receipt storage before step completion. Restart with a new lease, replay the job and deliver the old worker's late result. Verify one destination record, one accepted receipt, one completed step and no repeated prior steps. With receipt lookup unavailable, verify the partial state survives reload.
+5. Advance both approval and lease age past their deadlines. With no prior filing, require renewed authorization. With a committed filing, reconcile the original receipt even after expiry or revocation and keep the content inaccessible to revoked users. Repeat with a changed draft and cancellation. Exercise a crash after inference persistence and before queue completion. The original preparation job must leave review pending. Verify the old and new claimants cannot both advance the step. [Executable prototype regression](../../scripts/phase6-runtime/README.md)
 
 ### Isolation and malicious inputs
 
