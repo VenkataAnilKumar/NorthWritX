@@ -33,7 +33,9 @@ The proposal is therefore **38 P0 + 7 recommended P1**, with additional conditio
 
 ### Contract Intake & Review pilot boundary
 
-The proposed baseline uses a prebuilt workflow and ends with lawyer approval and export of the exact report revision. Test the exported content and revision against that approval. Keep guided agent creation (AG05), cloning (AG09), delegation to an external agent, and filing through a document connector (CN02) as separately selectable extensions. Record each decision, owner, destination where applicable, and acceptance evidence at scope review. Selecting filing adds destination-bound approval, queued revocation and recovery after a lost acknowledgement to Phase 6 and Phase 7.
+The proposed pilot uses a prebuilt workflow and ends with lawyer approval and export of the exact report revision. Test the exported content and revision against that approval. Every 6A build exercises destination-bound approval, queued revocation and lost acknowledgements using an isolated test destination. Repeat those checks against each selected connector in 6C and Phase 7.
+
+The [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance) requires bounded engineering demonstrations of specialists, the starter library, guided creation, cloning and team critique using synthetic matters. Record pilot enablement separately for AS05, AG04, AG05, AG09 and AG10. The 38 P0 and seven recommended P1 pilot requirements retain their current scope.
 
 ## First-pilot exclusions and boundaries
 
@@ -62,6 +64,8 @@ Numeric quality, latency, cost and capacity thresholds must be set before their 
 | --- | --- | --- |
 | Participant/use-case and named reviewers | Venkata signed off on the verified Phase 4 web and bounded AI scope. Pilot participants and reviewer assignments for the broader pilot are pending. | Confirm before final scope acceptance |
 | Seven recommended P1 inclusions | Proposed | Product/domain scope review |
+| Phase 6 Studio and team capabilities | Bounded 6B demonstrations planned. Firm enablement pending for each capability. | Product and firm administrator record selection, audience, owner and evidence before pilot access. |
+| External delegation and connector filing | Select independently. Each requires an approved destination. | Integration and security owners verify credentials, payload approval, denial and recovery on each selected adapter. |
 | Real-data classification, residency and processor terms | Not selected | Before real-data/provider or deployment acceptance |
 | Model/provider and legal-source access | Venkata approved local Ollama Qwen2.5 3B and a 30-second target for Phase 4 bounded single-term lookup on synthetic contract pairs up to 24,000 indexed characters. Providers, permitted data routes and legal sources for broader pilot workflows await selection. | Before model-dependent pilot acceptance. [Approved evaluation profile](NorthWrit-Phase-4-Model-Reliability.md#approved-phase-4-evaluation-profile) |
 | Supported client/installer profile | Web approved as the Phase 4 closeout scope. Windows browser validation is deferred to Phase 7. The pilot browser matrix and any Windows desktop installer or Word extension await confirmation. | Before client/release acceptance |

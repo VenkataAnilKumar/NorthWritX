@@ -1,14 +1,14 @@
 # NorthWrit implementation plan
 
-Updated December 7, 2026
+Updated December 19, 2026
 
 **Status as of December 7, 2026.** Phases 1 and 3 are complete. Phase 2 has documented foundation work, with pilot scope, ownership, and reviewer sign-off open. The repository organization, expanded layout, and root npm workspace are merged. The application baseline passed all seven PR checks and was verified on remote `main` at merge commit `d7e899526a389cbbe684b18618b32df98ccea237`. [PR #4](https://github.com/VenkataAnilKumar/NorthWritX/pull/4) · [Configuration verification](NorthWrit-Configuration-Verification.md)
 
-Venkata signed off on Phase 4 for the verified web workflow and bounded AI evaluation on December 7. GitHub enforces the six required checks on `main`. Phase 7 tracks Windows browser acceptance. Word-host verification applies if a later pilot scope includes the add-in. Phases 5–7 are planned. Phases 8–11 are conditional post-pilot proposals. [Closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md) · [Client verification](NorthWrit-Phase-4-Client-Verification.md)
+Venkata signed off on Phase 4 for the verified web workflow and bounded AI evaluation on December 7. Phase 5 passed the bounded technical journeys and product review. Human legal review and independent CiteCheck calibration remain on hold. Phase 6 is planned. Phase 7 tracks Windows browser acceptance and real Word-host verification if selected. Phases 8–11 are conditional post-pilot proposals. [Phase 4 closeout](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist) · [Phase 5 closeout](NorthWrit-Phase-5-Closeout.md) · [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
 
 Application baseline: subsequent GitHub changes through `7c08dba` include [PR #5](https://github.com/VenkataAnilKumar/NorthWritX/pull/5) (configuration/documentation alignment) and [PR #6](https://github.com/VenkataAnilKumar/NorthWritX/pull/6) (reference archive retirement). [ADR 0004](../decisions/0004-retire-source-reference-archive.md) and the [source provenance record](../06-technical/NorthWrit-Source-Provenance.md) govern the retained source history. Earlier verification statements refer to their own revisions.
 
-Latest merged UI/documentation baseline: [PR #11](https://github.com/VenkataAnilKumar/NorthWritX/pull/11), merge `38da785246ab4d7357461ff2fc6558cff22396dd`, includes the four-destination navigation, NorthWrit visual identity, floating workspace and refreshed demo. All seven PR checks passed. This establishes the recorded UI/build baseline, not live AI acceptance or Phase 4 completion. The proposed fifth Agents tab and Contract Intelligence section remain unimplemented.
+The earlier UI baseline introduced the four-destination navigation, NorthWrit visual identity, floating workspace and refreshed demo. All seven PR checks passed on `38da785`. Phase 5 subsequently verified the bounded Contract Intelligence workflow. Agents is the planned fifth tab. [PR #11](https://github.com/VenkataAnilKumar/NorthWritX/pull/11)
 
 Latest merged planning baseline: [PR #12](https://github.com/VenkataAnilKumar/NorthWritX/pull/12), merge `8a6ae5c8262bf95bd8ce58a3773acd81d9fd1445`, records the Harvey implementation map and approved feature navigation; all four docs-triggered CI checks passed. It adds no application capability.
 
@@ -47,8 +47,8 @@ The active application spans root `apps/` and `packages/`, with [recorded proven
 | Repository structure migration | Separate application surfaces, worker entry point, shared packages and infrastructure | Initial repository organization | Complete; PR #2 merged with all seven checks passing |
 | Root npm workspace | One frozen install graph and NorthWrit package names | Repository structure migration | Complete; PR #3 merged with all seven checks passing |
 | 4. Build the legal workspace | Complete matter-based user journeys | Merged baseline plus Phase 2 decisions needed by the selected increment | Accepted for verified web and bounded AI scope |
-| 5. Add NorthWrit capabilities | Permission-aware Knowledge, Canadian research, cited contract findings and version-bound approvals | Accepted Phase 4 matter boundaries | Planned |
-| 6. Extend integrations | Master Agent, specialist roles, Skills, prebuilt workflows, guided builder and scoped external integrations | Accepted Phase 5 evidence and approval rules | Planned |
+| 5. Add NorthWrit capabilities | Permission-aware Knowledge, Canadian research, cited contract findings and version-bound approvals | Accepted Phase 4 matter boundaries | Bounded technical and product acceptance recorded. Legal review and calibration on hold. |
+| 6. Governed agents and integrations | Shared runs, specialist handoffs, evidence, checkpoints and a guided builder. Select integrations separately. | Accepted evidence, policy and approval boundaries for the selected scope | [Planned](NorthWrit-Phase-6-Implementation-Plan.md) |
 | 7. Validate and release | End-to-end legal and operational acceptance of the selected pilot workflows | Selected Phase 4–6 capabilities | Planned |
 
 Each phase closes with a demonstration, recorded checks, known limitations, and an updated backlog. Engineering owns implementation; product/legal reviewers assess legal workflow quality; security/operations reviewers assess access, data handling, and deployment. Named owners and effort estimates remain to be assigned before implementation of the next phase. These are delivery gates, not calendar commitments.
@@ -194,7 +194,7 @@ Deliverables: Workspace UI; matter/access model and migrations; settings map; wo
 
 ## Phase 5 — Add NorthWrit capabilities
 
-The [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) maps each allocated requirement to scope, owner and evidence. Phase exit requires a scored Canadian research memo and a reviewed contract export. Venkata approved the bounded synthetic Matter Chat Shield workflow on December 9, 2026. Protected-branch CI remains pending. [Phase 5A Shield plan](NorthWrit-Phase-5A-Shield-Plan.md)
+The [Phase 5 acceptance register](NorthWrit-Phased-Delivery-Plan.md#phase-5-acceptance-register) maps each allocated requirement to scope, owner and evidence. Venkata accepted the bounded Ontario memo and reviewed contract export as product reviewer. The closeout tracks the outstanding legal dispositions and independent CiteCheck labels. [Phase 5 closeout](NorthWrit-Phase-5-Closeout.md)
 
 **Goal:** Deliver the Canadian legal and governance capabilities that distinguish NorthWrit.
 
@@ -227,18 +227,18 @@ Deliverables: Canadian research pipeline; citation evaluation set; Review Grid a
 
 **Acceptance:** Representative synthetic Canadian legal tasks produce traceable evidence and accurate citation states under a defined evaluation rubric. Changed evidence or output invalidates dependent review/approval. Forbidden data routes and cross-matter access are blocked in executable tests. Legal workflow evaluation records reviewer findings and unresolved limitations.
 
-## Phase 6 — Extend integrations
+## Phase 6 — Governed agents and integrations
 
 The proposed Master Agent coordinates specialist agents and reusable Skills within one matter-scoped run. The design defines the workflow catalog, external delegation and pilot acceptance scenario. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
 
-**Goal:** Add useful integrations while preserving matter scope and approval controls.
+Deliver one durable run across the lawyer's workspace. Demonstrate Contract Intake & Review first and verify Research-to-Memo separately for AG01. The detailed plan covers runtime selection, package reuse, failure recovery, the guided builder and all 23 requirement allocations. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
 
 ### Features in this phase
 
 | NorthWrit feature | Benchmark pattern | Scope |
 | --- | --- | --- |
 | Separate Agents tab, governed runs, run trail and checkpoints | Harvey Agents; Filevine LOIS | P0 AG01–AG03; available definitions and Runs first; show accepted sections only |
-| My Agents and Build Agent | Harvey Agent Builder; LOIS Skills | Guided no-code setup and sample-data testing before activation. Aligns with AG04–AG05. Agent versioning/clone AG09 retains its existing allocation. |
+| My Agents and Build Agent | Harvey Agent Builder and LOIS Skills | Demonstrate named specialists, two starter agents, guided setup and sample testing, version rollback, cloning and a bounded draft/critique sequence in 6B. AS05, AG04–AG05 and AG09–AG10 retain their original priorities. |
 | Connected Agents | Governed delegation to approved external services | Start with one approved integration. Scope it to authorized tasks and audit requests and results. Apply execution-time permission checks and approval for external writes or sends. |
 | Plugins and integrations | Harvey Connector Library; Filevine/Clio integrations | Admins authorize, scope and revoke plugins from Settings → Integrations. Enabled capabilities surface where relevant in Assistant, Workflows or Agents. |
 | Schedules, triggers and recurring tasks | Harvey scheduled agents; Filevine Routines | Selected AG06/AG12; scope, time zones, revocation and duplicate prevention |
@@ -261,9 +261,9 @@ Work:
 - Implement credential storage, scopes, synchronization status, retries, revocation, and deletion propagation for connectors.
 - Add agent run history, cancellation, budgets, tool permissions, and explicit approval for external writes. Apply the same controls to MCP tools and plugin-provided actions.
 - Validate Word drafting/review workflows and other required document integrations against the NorthWrit evidence and version model.
-- Use the [Contract Intake & Review pilot](NorthWrit-Phased-Delivery-Plan.md#phase-6--governed-agents-and-integrations-planned) to verify approved knowledge, a cited exception report and export of the approved revision. Phase 2 selects guided creation, cloning, external delegation and filing individually. Revisit a visual drag-and-drop builder and public plugin marketplace after pilot feedback.
+- Use the [Contract Intake & Review pilot](NorthWrit-Phased-Delivery-Plan.md#phase-6--governed-agents-and-integrations-planned) to verify approved knowledge, a cited exception report and export of the approved revision. Record pilot access to Studio, teams, external delegation and filing separately. Revisit a visual drag-and-drop builder and public plugin marketplace after pilot feedback.
 
-**Deliverables.** A matter-scoped run shared across Assistant, Matters and Workflows, a versioned Skills library, starter specialist definitions, and Contract Intake & Review as the first proposed workflow. Selected extensions can add a guided builder with sample-data tests, a capability registry, connector administration, an approved external-agent adapter, and plugin/MCP configuration and audit records.
+**Deliverables.** Phase 6A proves action approval and recovery against a controlled destination. Phase 6B delivers the shared workspace, guided Studio and specialist handoffs. Verify both the contract workflow and a live, evidence-backed Research-to-Memo Folio. Selected extensions add connector administration, external agents and plugin or MCP configuration. [Studio acceptance criteria](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance)
 
 **Acceptance:** Each enabled integration has a working authorized flow and a denied/revoked flow. Agents cannot exceed their matter, tool, or data permissions. External writes require valid approval for the actual payload; retries do not create duplicate side effects. Unsupported capabilities are clearly labelled.
 
@@ -337,4 +337,4 @@ Selected authority treatment RS10, multi-model comparison RS09, legal hold MT08,
 - [UI specification](../05-design/Northwrit_UI-Spec.md)
 - [NorthWrit and Harvey feature comparison](../03-market/Northwrit_vs_Harvey_Feature-Comparison.md)
 
-**Immediate next action.** Resolve the Phase 2 pilot scope and ownership decisions that apply to Phase 5A, then begin the evidence and policy rules for the contract fixture. Phase 7 tracks Windows browser acceptance. [Phased delivery plan](NorthWrit-Phased-Delivery-Plan.md) · [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
+**Immediate next action.** Review the 6.0 runtime recommendation with the selected owners. Prepare the 6A run contract and durable step history on the existing PostgreSQL runner. [Runtime evaluation](NorthWrit-Phase-6-Runtime-Evaluation.md) · [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)

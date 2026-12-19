@@ -18,8 +18,8 @@ Reviewed November 16, 2026 against the merged application/UI baseline `38da785` 
 - Phase 1 audit, Phase 3 integration, repository/workspace preparation, the four-tab navigation, visual identity and floating workspace are complete within their recorded scope.
 - Phase 2 foundation work is documented. Pilot scope, ownership, and reviewer sign-off remain open.
 - Venkata accepted Phase 4's core matter workflow for the verified web and bounded AI scope on December 7, 2026. The connected browser workflow without AI passed on fresh and upgraded databases. The direct notice lookup handled the reworded amendment scenario with a verified citation, and the live missing-fee scenario met its missing-evidence criterion. [Connected acceptance](NorthWrit-Phase-4E-Acceptance-Verification.md) · [Model reliability](NorthWrit-Phase-4-Model-Reliability.md)
-- Phases 5–7 remain planned. Phases 8–11 are conditional post-pilot proposals.
-- The current application has Assistant, Matters, Library and Workflows. Agents is the approved future fifth tab. Contract Intelligence is the approved proposed contract-focused section under Workflows.
+- Phase 5 passed the bounded technical journeys and product review. Human legal review and independent CiteCheck calibration are on hold. Phases 6–7 remain planned. Phases 8–11 are conditional post-pilot proposals. [Phase 5 closeout](NorthWrit-Phase-5-Closeout.md)
+- The current application has Assistant, Matters, Library and Workflows. Agents is the approved future fifth tab. Phase 5 verified the bounded Contract Intelligence workflow.
 - Source-supported AI, Word and connector paths are not automatically accepted. The synthetic demo verified document/project handling, versions/downloads, workflow configuration and web/Electron views; no live model output was evaluated.
 - The [capability matrix](../04-specs/NorthWrit-Capability-Matrix.md) and [feature disposition](NorthWrit-Feature-Disposition.md) retain all 105 IDs and priorities. P0/P1/P2 are not implementation phase numbers.
 - All 38 P0 requirements form the baseline pilot target. Each P1/P2 requirement needs a documented pilot inclusion or deferred decision; phase allocation alone does not select it. A control needed for the actual chosen workflow cannot be omitted just because its priority is P1/P2.
@@ -92,7 +92,7 @@ Basic fact sheet, matter templates/dashboard, client rooms and ethical walls hav
 
 **Owners:** API/domain and web engineering; database/access reviewer; product workflow reviewer. **Exit:** the selected matter-to-source-to-draft/export journey works without context loss; unauthorized retrieval and writes are denied, including background and download paths. The approved bounded live AI evaluation passed its selected synthetic cases. Later AI work packages require evaluation for their own use cases.
 
-## Phase 5 — Evidence-backed Canadian legal work (planned)
+## Phase 5 — Evidence-backed Canadian legal work
 
 **Entry:** accepted Phase 4 boundaries, permitted source-access decisions and model evaluation configuration. Plan the legal evaluation rubric before implementation.
 
@@ -178,14 +178,16 @@ Collect correctness, evidence support, denied access outcomes, and elapsed time 
 
 ## Phase 6 — Governed Agents and integrations (planned)
 
+The [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md) maps all 23 allocations and defines a preparatory runtime comparison (6.0). Contract Intake & Review is the first demonstration. Require separate end-to-end Research-to-Memo evidence for P0 AG01 before closing the shared 6A–6B work.
+
 The proposed Master Agent coordinates specialist agents and reusable Skills within one matter-scoped run. The design defines the workflow catalog, external delegation and pilot acceptance scenario. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
 
-**Entry:** accepted evidence/policy/approval boundaries and selected integrations with verified APIs and credential ownership.
+Confirm evidence, policy and approval boundaries for the selected work. Phase 6A uses an isolated destination. Verify API access and credential ownership before testing each selected 6C integration.
 
 | Increment | Deliverable | Exit evidence |
 | --- | --- | --- |
-| 6A — Run contract | Actor/workspace/matter/resource scope, versioned inputs, run states, trail, checkpoints, cancellation and bounds | P0 AG01–AG03 journey, permission rechecks, restart/failure behavior, and no duplicate external effects on retry |
-| 6B — Agents destination and guided builder | My Agents and Runs, plus an optional **Build Agent** for defining purpose, inputs, knowledge, tools, output format and approval rules. Test with sample data before activation. | The same run record is visible from its workflow and matter. Test a saved definition, an invalid configuration, and denial when the user or agent lacks access. |
+| 6A — Run contract | Scoped runs, versioned inputs, history, partial results, checkpoints, cancellation, budgets and durable action receipts | Require exact-payload AG03 approval, crash and replay tests against a controlled destination, memory isolation and hostile-input tests regardless of connector selection. |
+| 6B — Agents destination and guided builder | My Agents, Build Agent, Skills, Runs and Approvals. Include bounded specialist, starter, versioning and team demonstrations. | Verify the contract and live Research-to-Memo journeys, one shared run per task and every [Studio and workspace acceptance criterion](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance). |
 | 6C — Connected Agents and integrations | Evaluate each external agent or document connector selected in Phase 2. Administrators manage enabled plugins, scoped credentials and revocation under **Settings → Integrations**. | Audit outbound inputs and returned results under the firm's data policy. Recheck matter and tool permissions when queued work runs. Require explicit approval for the exact payload before external writes or sending work externally. Verify authorized, denied, expired and revoked cases. |
 | 6D — Firm Knowledge, Packs, Word and enterprise scope | Add governed firm-wide knowledge collections, selected Firm Packs, prompt/agent library and Word work. Select SSO/SCIM or enterprise APIs according to pilot scope. | Verify access and exact evidence for shared knowledge, installation/update/revocation for selected Packs, and real Office-host behavior. |
 | 6E — Conditional automation | Schedules, triggers, intake/triage, deadlines and self-service only for included IDs | Schedule identity/time zone/owner changes, authorization at execution, duplicate prevention, escalation and action approval |
@@ -193,7 +195,7 @@ The proposed Master Agent coordinates specialist agents and reusable Skills with
 **Phase 6 delivery order**
 
 1. In 6A, establish one run identity and a traceable handoff from Assistant’s Master Agent. Exercise cancellation, resumption and permission checks using the same run opened from the matter.
-2. In 6B, deliver Contract Intake & Review with Evidence Review, Contract Review and Work Product Drafting. The Master Agent can cover Intake & Planning for this pilot. Introduce the Canadian Research specialist with the research memo workflow when its sources and evaluation are accepted. Record the exact Skill, definition and Knowledge versions used in each handoff. Test guided creation if AG05 is selected. Test cloning separately if AG09 is selected.
+2. In 6B, deliver Contract Intake & Review with Evidence Review, Contract Review and Work Product Drafting. The Master Agent can cover Intake & Planning. Run AG01 with live inference over the admitted Ontario collection, claim-level citations, an editable Folio and source-outage recovery. Record the exact Skill, definition and Knowledge versions used in each handoff. Require the bounded AS05, AG04, AG05, AG09 and AG10 engineering demonstrations. Track broader research coverage and firm enablement separately.
 3. In 6C, test each selected extension separately. External delegation covers a bounded request. External filing uses a scoped plugin and document connector. Recheck permissions before disclosure and before writing. Bind approval to the payload and destination, and reconcile a lost acknowledgement before retrying.
 4. In 6D–6E, extend to selected firm collections, Packs and Routines. Confirm that a trigger and a manual start use the same versioned workflow and current permissions. Select subsequent presets from the seven candidates using pilot evidence. [Workflow catalog](../05-design/NorthWrit-Agent-Workflows.md#proposed-workflow-catalog)
 
@@ -201,7 +203,7 @@ The proposed pilot workflow is **Contract Intake & Review**. A lawyer runs the p
 
 Expose Agents sections when their workflows pass acceptance. Keep the visual drag-and-drop builder and a public plugin marketplace conditional on post-pilot demand. Define and test the selected pilot approval policy before enabling integrations. The [navigation design](../05-design/NorthWrit-Feature-Navigation.md) records where users find these tools.
 
-**Owners:** execution/domain, integration and client engineers with access/security review. **Exit:** selected integrations and agent journeys pass authorization, revocation, approval, cancellation, audit and recovery checks. Rich intake, guest portals and additional DMS adapters are extensions unless included explicitly.
+Execution, integration and client engineers own delivery with security and operations review. Require 6A and 6B evidence, the agreed evaluation metrics and authorization, revocation, approval, audit and recovery checks for each selected extension. Report unresolved legal evaluations and outstanding starter agents explicitly. Rich intake, guest portals and additional DMS adapters require separate selection.
 
 ## Phase 7 — Pilot validation and release preparation (planned)
 
@@ -237,7 +239,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-Resolve the Phase 2 pilot scope and ownership decisions that apply to Phase 5A, then begin the evidence and policy rules for the contract fixture. Phase 7 tracks Windows browser acceptance. [Phase 4 closeout checklist](NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)
+The [6.0 experiment](NorthWrit-Phase-6-Runtime-Evaluation.md) supports using the existing PostgreSQL runner. Prepare the 6A run and step contracts, domain history, authorization checks and checkpoint migrations. Confirm owners and evaluation limits for the selected workloads. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
 
 ## Allocation reconciliation: all 105 requirements
 

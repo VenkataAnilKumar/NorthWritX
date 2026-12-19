@@ -1,11 +1,13 @@
 # NorthWrit documentation
 
-NorthWrit is a legal AI workspace being developed for Canadian law firms and in-house teams. The application baseline, repository migration and npm workspace are merged. Phase 4 is accepted for the verified web workflow and bounded AI evaluation. The planned Canadian research, CiteCheck, Shield and approval workflows remain future delivery work.
+NorthWrit is a legal AI workspace being developed for Canadian law firms and in-house teams. Phase 4 is accepted for the verified web workflow and bounded AI evaluation. Phase 5 passed the bounded technical journeys and product review. Human legal review and independent CiteCheck calibration are on hold. [Phase 5 closeout](07-implementation/NorthWrit-Phase-5-Closeout.md)
 
 ## Start here
 
 | Need | Read |
 |---|---|
+| Plan governed agents, the workspace and integrations | [Phase 6 implementation plan](07-implementation/NorthWrit-Phase-6-Implementation-Plan.md) |
+| Compare the PostgreSQL runner and LangGraph.js | [Phase 6.0 runtime evaluation](07-implementation/NorthWrit-Phase-6-Runtime-Evaluation.md) |
 | Install and run | [Root README](../README.md), [developer guide](guides/developer.md), [local development](engineering/local-development.md) |
 | Use current product features | [Product catalogue](02-product/NorthWrit-Product-Catalogue.md), [user guide](guides/user-guide.md), [administrator guide](guides/administrator.md) |
 | Understand what exists today | [Current implementation and stack](06-technical/NorthWrit-Current-Implementation.md), [system flows](06-technical/NorthWrit-System-Flows.md), [engineering index](engineering/README.md) |
@@ -77,6 +79,7 @@ The product catalogue describes existing capabilities. The specifications, desig
 - [ADR 0004](decisions/0004-retire-source-reference-archive.md): retired reference archive, current provenance and root policies.
 - [ADR 0003](decisions/0003-npm-root-workspace.md): nine private npm workspaces and the authoritative root lockfile.
 - [ADR 0005](decisions/0005-matter-work-products.md): matter-bound draft storage, immutable revisions and checked export ownership.
+- [ADR 0007](decisions/0007-governed-agent-runtime.md) recommends PostgreSQL job delivery and a durable domain history for Phase 6.
 
 Preserve the [license](../LICENSE), [notice](../NOTICE.md), [credits](../Credit.md) and [source provenance](06-technical/NorthWrit-Source-Provenance.md). Historical and compatibility identifiers are explained in the configuration record.
 
