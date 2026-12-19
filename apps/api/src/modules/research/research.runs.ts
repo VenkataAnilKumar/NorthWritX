@@ -5,6 +5,7 @@ import type { Db, DbJobHandler } from "../../lib/dbq/types";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { isUuid } from "../../lib/uuid";
 import { type Actor, readCollection, resolveCollection, validDate } from "./research.collection";
+import { testFilingEnabled } from "./research.filing";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const finding = z.string().trim().min(1).max(20000);
@@ -44,6 +45,7 @@ async function runOperation<T extends ResearchRun | ResearchRunSummary[]>(
     if (error?.code === "P0002") return failure("not_found", "Run not found.");
     if (error?.code === "P0001") return failure("conflict", "The request, sources or review changed. Reopen the run or start a new check.");
     if (error) return internalFailure(error);
+    if (data?.status === "completed" && testFilingEnabled(actor.projectId)) data.test_filing_enabled = true;
     return ok(data as T);
 }
 

@@ -970,6 +970,26 @@ export type ResearchAssessmentState = "verified" | "unverified" | "contradicted"
 
 export type ResearchEvidenceRef = Pick<ResearchPassage, "source_id" | "version_id" | "section_id" | "content_sha256">;
 
+export type ResearchFilingAction =
+    | { action: "prepare" }
+    | { action: "approve" | "cancel" | "reconcile"; checkpoint: string };
+
+export type ResearchFiling =
+    | { state: "available" | "unavailable" }
+    | {
+        state: "review" | "queued" | "dispatching" | "recorded" | "completed" | "expired" | "cancelled" | "partial" | "blocked";
+        checkpoint: string;
+        expires_at: string;
+        stop_requested: boolean;
+        receipt: string | null;
+        digest: string;
+        payload: {
+            operation: string; recipient: string; destination: string; revision: number;
+            content: { as_of: string; question: string; finding: string; evidence: ResearchEvidenceRef[] };
+        } | null;
+        events: { event: string; at: string; attempt?: number }[];
+    };
+
 export type ResearchRunInput = Pick<ResearchMemoInput, "id" | "question" | "finding" | "as_of" | "version_id"> & {
     evidence: ResearchEvidenceRef[];
 };
@@ -991,6 +1011,7 @@ export type ResearchRunEvent = {
     checkpoint?: string | null;
 };
 export type ResearchRun = Omit<ResearchRunSummary, "question"> & {
+    test_filing_enabled?: boolean;
     revision: number;
     input: Omit<ResearchRunInput, "id">;
     checkpoint: string | null;

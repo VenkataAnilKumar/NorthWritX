@@ -222,3 +222,41 @@ describe("private source checks", () => {
         expect(rpc).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("test filing boundary", () => {
+    const url = `/projects/${matter}/research/runs/ca4a6f06-b55c-4576-8467-be83f0417d20/filing`;
+    const submit = (data: object) => request(app).post(url).set("Authorization", "Bearer fixture-user").send(data);
+
+    it("requires a deliberate synthetic test scope and is disabled in production", async () => {
+        vi.stubEnv("NORTHWRIT_TEST_FILING_MATTER_ID", "");
+        await submit({ action: "prepare" }).expect(404);
+        vi.stubEnv("NORTHWRIT_TEST_FILING_MATTER_ID", matter);
+        vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", matter);
+        await submit({ action: "prepare" }).expect(404);
+        vi.stubEnv("NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID", "");
+        vi.stubEnv("NODE_ENV", "production");
+        await submit({ action: "prepare" }).expect(404);
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("rejects payload, actor and destination overrides before the decision transaction", async () => {
+        vi.stubEnv("NORTHWRIT_TEST_FILING_MATTER_ID", matter);
+        for (const extra of [{ actor: matter }, { destination: "other" }, { recipient: "other" }, { payload: "new" }])
+            await submit({ action: "approve", checkpoint: "a".repeat(64), ...extra }).expect(400);
+        await submit({ action: "approve" }).expect(400);
+        await submit({ action: "reconcile" }).expect(400);
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("permits a stop while the queue is paused and keeps the result private", async () => {
+        vi.stubEnv("NORTHWRIT_TEST_FILING_MATTER_ID", matter);
+        vi.stubEnv("DB_JOBS_ENABLED", "false");
+        const checkpoint = "a".repeat(64);
+        await submit({ action: "approve", checkpoint }).expect(503);
+        rpc.mockResolvedValue({ data: { state: "cancelled" }, error: null });
+        await submit({ action: "cancel", checkpoint }).expect(200).expect("Cache-Control", "private, no-store");
+        expect(rpc).toHaveBeenCalledWith("research_filing", expect.objectContaining({
+            p_actor: "fixture-reader", p_action: "cancel", p_checkpoint: checkpoint,
+        }));
+    });
+});

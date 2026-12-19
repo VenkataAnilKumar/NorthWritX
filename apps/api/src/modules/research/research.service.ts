@@ -10,6 +10,7 @@ import { isUuid } from "../../lib/uuid";
 import { ontarioPassages } from "./research.ontario";
 import { type Actor, getOntarioResearchCollection, readCollection, validDate } from "./research.collection";
 export { getOntarioResearchCollection, isResearchFixtureEnabled } from "./research.collection";
+export { researchFiling, handleResearchFiling } from "./research.filing";
 export { handleResearchRun, listResearchRuns, readResearchRun, startResearchRun, decideResearchRun } from "./research.runs";
 
 export async function listResearchPassages(

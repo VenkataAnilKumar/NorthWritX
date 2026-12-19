@@ -7,6 +7,7 @@ import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { FieldLabel, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
 import { decideResearchRun, listResearchRuns, readResearchRun } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
+import { ResearchFilingPanel } from "./ResearchFilingPanel";
 import { PassageCard, researchPath } from "./ResearchPassageLink";
 
 const statuses: Record<ResearchRunStatus, string> = {
@@ -141,6 +142,7 @@ function RunDetails({ projectId, run, decide, busy }: {
                 </details>
             </article>
         </GlassCardUI>
+        {run.test_filing_enabled && run.status === "completed" && <ResearchFilingPanel projectId={projectId} id={run.id} />}
         {passages.map(passage => <PassageCard key={passage.section_id} passage={passage} />)}
         {edit !== undefined && <div>
             <FieldLabel htmlFor="revised-finding">Revised finding</FieldLabel>

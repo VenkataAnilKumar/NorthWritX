@@ -21,6 +21,7 @@ const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
+const filingChecks = args.includes('--research-filings');
 const researchRuns = args.includes('--research-runs');
 const researchBrowser = args.includes('--research-browser');
 const researchOntario = args.includes('--research-ontario');
@@ -93,7 +94,7 @@ async function check(name, fn) {
     console.log('PASS ' + name);
 }
 async function stopWorker() {
-    if (!worker || worker.exitCode !== null) return;
+    if (!worker || worker.exitCode !== null || worker.signalCode !== null) return;
     worker.kill('SIGTERM');
     await Promise.race([new Promise(resolve => worker.once('exit', resolve)), pause(20000)]);
     if(worker.exitCode === null) { worker.kill('SIGKILL'); await new Promise(resolve => worker.once('exit',resolve)); }
@@ -120,6 +121,7 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
+    assert(!filingChecks || (!connectedBrowser && !shieldLive && !researchRuns), "Run --research-filings separately");
     assert(!researchRuns || (!connectedBrowser && !shieldLive), 'Run --research-runs separately');
     assert(!productionWeb || connectedBrowser, '--production-web requires a browser check');
     assert(!shieldRevocation || shieldLive, '--shield-revocation requires --shield-live');
@@ -174,6 +176,8 @@ alter role supabase_auth_admin set search_path=auth;`);
         sql(`do $$ begin if not exists(select 1 from public.projects where id='${legacyId}' and cm_number='UPGRADE-REF' and practice='Legacy vocabulary') then raise exception 'Upgrade changed legacy matter'; end if; end; $$;`);
         evidence.runtime.schema_baseline=baseline;
     } else sql(fs.readFileSync(path.join(repo,'apps/api/schema.sql'),'utf8'));
+    if (filingChecks || (researchBrowser && !researchOntario))
+        sql(fs.readFileSync(path.join(repo,'apps/api/scripts/test-filing-destination.sql'),'utf8'));
     container('rest','postgrest/postgrest:v14.12',{
         PGRST_DB_URI:`postgres://authenticator:${dbPassword}@${db}:5432/postgres`,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:jwtSecret,
     },['-p',`127.0.0.1:${restPort}:3000`]);
@@ -188,6 +192,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         res.write(`data: ${JSON.stringify({...chunk, choices:[{index:0, delta:{role:'assistant', ...delta}, finish_reason:null}]})}\n\n`);
         res.end(`data: ${JSON.stringify({...chunk, choices:[{index:0, delta:{}, finish_reason:finishReason}]})}\n\ndata: [DONE]\n\n`);
     };
+    const faults = { hold: null, offline: false, held: false };
     gateway = http.createServer((req,res)=>{
         if (acceptance && req.method === 'POST' && req.url === '/model/v1/chat/completions') {
             req.resume();
@@ -220,9 +225,28 @@ alter role supabase_auth_admin set search_path=auth;`);
             });
             return;
         }
+        if (filingChecks && faults.offline && req.url === '/rest/v1/rpc/test_filing_lookup') {
+            req.resume();
+            res.writeHead(503).end();
+            return;
+        }
+        let phaseBody = '';
+        if (filingChecks && faults.hold && req.url === '/rest/v1/rpc/research_filing_step')
+            req.on('data', chunk => { phaseBody += chunk; });
         const auth = req.url.startsWith('/auth/v1/'), rest = req.url.startsWith('/rest/v1/');
         if (!auth&&!rest) {res.writeHead(404).end();return;}
-        const upstream=http.request({hostname:'127.0.0.1',port:auth?authPort:restPort,path:req.url.replace(auth?'/auth/v1':'/rest/v1',''),method:req.method,headers:req.headers},reply=>{res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);});
+        const upstream=http.request({hostname:'127.0.0.1',port:auth?authPort:restPort,path:req.url.replace(auth?'/auth/v1':'/rest/v1',''),method:req.method,headers:req.headers},reply=>{
+            // Hold a successful RPC acknowledgement after PostgreSQL committed. Kill the
+            // worker from the test process without adding crash switches to product code.
+            if (filingChecks && faults.hold && reply.statusCode >= 200 && reply.statusCode < 300 &&
+                (req.url === '/rest/v1/rpc/' + faults.hold || (phaseBody && JSON.parse(phaseBody).p_phase === faults.hold))) {
+                reply.resume();
+                faults.held = true;
+                return;
+            }
+            res.writeHead(reply.statusCode,reply.headers);
+            reply.pipe(res);
+        });
         upstream.on('error',()=>{res.writeHead(502).end();});req.pipe(upstream);
     });
     await new Promise(resolve=>gateway.listen(gatewayPort,'127.0.0.1',resolve));
@@ -230,7 +254,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
-        WORKERS_MODE:acceptance || researchRuns?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
+        WORKERS_MODE:acceptance || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
     if (acceptance) {
         apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
@@ -303,6 +327,21 @@ alter role supabase_auth_admin set search_path=auth;`);
         Object.assign(apiEnv, settings);
         await startApi();
     };
+    if (filingChecks) {
+        await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, NORTHWRIT_TEST_FILING_MATTER_ID: matterA.id,
+            DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
+        const killWorker = async () => {
+            const exited = new Promise(resolve => worker.once('exit', resolve));
+            worker.kill('SIGKILL');
+            await exited;
+            faults.hold = null;
+            faults.held = false;
+        };
+        const { verifyFilings } = require('./verify-research-filings.cjs');
+        await verifyFilings({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, startWorker, killWorker, faults });
+        evidence.status = 'passed';
+        return;
+    }
     if (researchRuns) {
         await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '300' });
         const { verifyResearchRuns } = require('./verify-research-runs.cjs');
@@ -314,7 +353,8 @@ alter role supabase_auth_admin set search_path=auth;`);
         const setting = researchOntario ? 'NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID' : 'NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID';
         const sourceId = researchOntario ? 'on-eca-2000' : 'synthetic-electronic-agreement';
         const asOf = researchOntario ? '2026-11-27' : '2024-06-01';
-        await restartApi({ [setting]: matterA.id });
+        await restartApi({ [setting]: matterA.id,
+            ...(!researchOntario && { NORTHWRIT_TEST_FILING_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '300' }) });
         await call(a, '/user/onboarding', {});
         await check('Connected Research UI reopens an exact passage and persists its memo', async () => {
             const query = `jurisdiction=CA-ON&source_id=${sourceId}&as_of=${asOf}`;
@@ -348,11 +388,11 @@ alter role supabase_auth_admin set search_path=auth;`);
             if (!researchOntario) {
                 assert(next_cursor);
                 const older = await call(a, `${memoPath}?before=${next_cursor}`);
-                assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 1']);
+                assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 2', 'Archive fixture 1']);
                 assert.equal(older.next_cursor, null);
             }
             await call(a, `${memoPath}?before=bad-cursor`, undefined, 'GET', [400]);
-            const original = researchOntario ? items.find(item => item.as_of === asOf) : items[0];
+            const original = items.find(item => item.as_of === asOf);
             const memo = await call(a, `${memoPath}/${original.id}`);
             assert.equal(memo.passage.version_id, passage.version_id);
             if (researchOntario) {

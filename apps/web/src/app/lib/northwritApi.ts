@@ -8,6 +8,8 @@ import type {
     ResearchMemo,
     ResearchMemoInput,
     ResearchMemoPage,
+    ResearchFiling,
+    ResearchFilingAction,
     ResearchRun,
     ResearchRunDecision,
     ResearchRunInput,
@@ -4737,6 +4739,15 @@ export function decideResearchRun(projectId: string, id: string, decision: Resea
     return apiRequest("research.save", `${researchRunsPath(projectId)}/${encodeURIComponent(id)}/decisions`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision), signal,
     });
+}
+
+export function researchFiling(
+    projectId: string, id: string, signal: AbortSignal, decision?: ResearchFilingAction,
+): Promise<ResearchFiling> {
+    const path = `${researchRunsPath(projectId)}/${encodeURIComponent(id)}/filing`;
+    return decision ? apiRequest("research.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision), signal,
+    }) : apiRequest("research.read", path, { signal });
 }
 
 function researchMemoPath(projectId: string) {

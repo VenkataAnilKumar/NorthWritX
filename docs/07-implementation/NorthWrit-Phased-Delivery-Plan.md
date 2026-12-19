@@ -239,7 +239,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-The [6.0 experiment](NorthWrit-Phase-6-Runtime-Evaluation.md) supports using the existing PostgreSQL runner. The [first research run](NorthWrit-Phase-6A-Research-Runs.md) covers an internal save. Next exercise AG03 with the real worker and an isolated receipt ledger. Confirm owners and evaluation limits for the selected workloads. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
+The [6.0 experiment](NorthWrit-Phase-6-Runtime-Evaluation.md) supports using the existing PostgreSQL runner. The [first research run](NorthWrit-Phase-6A-Research-Runs.md) covers an internal save. The [AG03 exercise](NorthWrit-Phase-6A-Filing.md) covers a separate approval and recovery with the real worker and an isolated receipt ledger. Next apply the run boundary to Contract Intake & Review and verify cancellation during live inference. Confirm owners and evaluation limits for the selected workloads. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
 
 ## Allocation reconciliation: all 105 requirements
 
