@@ -21,6 +21,7 @@ const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
+const researchRuns = args.includes('--research-runs');
 const researchBrowser = args.includes('--research-browser');
 const researchOntario = args.includes('--research-ontario');
 const connectedBrowser = acceptance || shieldBrowser || researchBrowser;
@@ -119,6 +120,7 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
+    assert(!researchRuns || (!connectedBrowser && !shieldLive), 'Run --research-runs separately');
     assert(!productionWeb || connectedBrowser, '--production-web requires a browser check');
     assert(!shieldRevocation || shieldLive, '--shield-revocation requires --shield-live');
     assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
@@ -228,7 +230,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
-        WORKERS_MODE:acceptance?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
+        WORKERS_MODE:acceptance || researchRuns?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
     if (acceptance) {
         apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
@@ -301,6 +303,13 @@ alter role supabase_auth_admin set search_path=auth;`);
         Object.assign(apiEnv, settings);
         await startApi();
     };
+    if (researchRuns) {
+        await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '300' });
+        const { verifyResearchRuns } = require('./verify-research-runs.cjs');
+        await verifyResearchRuns({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, db, startWorker, stopWorker });
+        evidence.status = 'passed';
+        return;
+    }
     if (researchBrowser) {
         const setting = researchOntario ? 'NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID' : 'NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID';
         const sourceId = researchOntario ? 'on-eca-2000' : 'synthetic-electronic-agreement';
@@ -335,7 +344,7 @@ alter role supabase_auth_admin set search_path=auth;`);
             evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
             const memoPath = `/projects/${matterA.id}/research/memos`;
             const { items, next_cursor } = await call(a, memoPath);
-            assert.equal(items.length, researchOntario ? 2 : 50);
+            assert.equal(items.length, researchOntario ? 3 : 50);
             if (!researchOntario) {
                 assert(next_cursor);
                 const older = await call(a, `${memoPath}?before=${next_cursor}`);

@@ -5,6 +5,7 @@ import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { requireAuth } from "../../middleware/auth";
 import {
     listResearchAssessments, listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage,
+    decideResearchRun, listResearchRuns, readResearchRun, startResearchRun,
     saveResearchAssessment, saveResearchMemo,
 } from "./research.service";
 
@@ -36,6 +37,30 @@ researchRouter.get("/sources/:versionId/:sectionId", asyncRoute(async (req, res)
     const result = await readResearchPassage(
         createServerSupabase(), actor(req, res), req.params.versionId, req.params.sectionId, req.query.digest,
     );
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.get("/runs", asyncRoute(async (req, res) => {
+    const result = await listResearchRuns(createServerSupabase(), actor(req, res));
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.get("/runs/:runId", asyncRoute(async (req, res) => {
+    const result = await readResearchRun(createServerSupabase(), actor(req, res), req.params.runId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.post("/runs", asyncRoute(async (req, res) => {
+    const result = await startResearchRun(createServerSupabase(), actor(req, res), req.body);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.post("/runs/:runId/decisions", asyncRoute(async (req, res) => {
+    const result = await decideResearchRun(createServerSupabase(), actor(req, res), req.params.runId, req.body);
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);
 }));

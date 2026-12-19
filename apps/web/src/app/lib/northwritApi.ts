@@ -8,6 +8,10 @@ import type {
     ResearchMemo,
     ResearchMemoInput,
     ResearchMemoPage,
+    ResearchRun,
+    ResearchRunDecision,
+    ResearchRunInput,
+    ResearchRunSummary,
     ResearchPassage,
     ResearchSourceResult,
     WorkProduct,
@@ -4709,6 +4713,30 @@ export function readResearchPassage(
 ): Promise<ResearchPassage> {
     const path = `${researchSourcePath(projectId)}/${encodeURIComponent(versionId)}/${encodeURIComponent(sectionId)}`;
     return apiRequest("research.read", digest === undefined ? path : `${path}?${new URLSearchParams({ digest })}`, { signal });
+}
+
+function researchRunsPath(projectId: string) {
+    return `/projects/${encodeURIComponent(projectId)}/research/runs`;
+}
+
+export function listResearchRuns(projectId: string, signal: AbortSignal): Promise<ResearchRunSummary[]> {
+    return apiRequest("research.read", researchRunsPath(projectId), { signal });
+}
+
+export function readResearchRun(projectId: string, id: string, signal: AbortSignal): Promise<ResearchRun> {
+    return apiRequest("research.read", `${researchRunsPath(projectId)}/${encodeURIComponent(id)}`, { signal });
+}
+
+export function startResearchRun(projectId: string, input: ResearchRunInput, signal: AbortSignal): Promise<ResearchRun> {
+    return apiRequest("research.save", researchRunsPath(projectId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+
+export function decideResearchRun(projectId: string, id: string, decision: ResearchRunDecision, signal: AbortSignal): Promise<ResearchRun> {
+    return apiRequest("research.save", `${researchRunsPath(projectId)}/${encodeURIComponent(id)}/decisions`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision), signal,
+    });
 }
 
 function researchMemoPath(projectId: string) {

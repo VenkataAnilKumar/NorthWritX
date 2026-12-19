@@ -1,8 +1,8 @@
 # Phase 6 implementation plan — Governed agents and integrations
 
-**Proposed on December 19, 2026.** A lawyer should be able to delegate a matter task, leave the workspace, return to the same run, inspect the evidence and decide which revision to approve. The first demonstration is **Contract Intake & Review**. Phase 6 also needs a working **Research-to-Memo** run to satisfy AG01. Both use the same execution, history and checkpoint controls.
+**In progress on December 19, 2026.** A lawyer should be able to delegate a matter task, leave the workspace, return to the same run, inspect the evidence and decide which revision to approve. The first demonstration is **Contract Intake & Review**. Phase 6 also needs a working **Research-to-Memo** run to satisfy AG01. Both use the same execution, history and checkpoint controls.
 
-The [roadmap](NorthWrit-Implementation-Plan.md) and [delivery gates](NorthWrit-Phased-Delivery-Plan.md#phase-6--governed-agents-and-integrations-planned) govern scope. This plan breaks that work into reviewable changes. **6.0** is preparation for 6A. Agent Studio is the proposed authoring experience under **Agents → Build Agent**. The agent workspace spans Assistant, Matters, Workflows and Agents.
+The [roadmap](NorthWrit-Implementation-Plan.md) and [delivery gates](NorthWrit-Phased-Delivery-Plan.md#phase-6--governed-agents-and-integrations-in-progress) govern scope. This plan breaks that work into reviewable changes. **6.0** is preparation for 6A. Agent Studio is the proposed authoring experience under **Agents → Build Agent**. The agent workspace spans Assistant, Matters, Workflows and Agents.
 
 ## Starting point and decisions
 
@@ -53,6 +53,8 @@ Exercise the same controlled destination and crash points specified in 6A with b
 Recheck the profile after changing models, prompts, sources, tools or policy. Record any approved differences from the [architecture targets](../06-technical/Northwrit_System-Architecture.md) with the named evaluators. [Verification plan](NorthWrit-Phase-2D-Delivery-Verification-Plan.md)
 
 ## 6A — Build the shared run contract
+
+**First implementation.** The [research source check](NorthWrit-Phase-6A-Research-Runs.md) exercises the run contract with an editor-written finding and a transactional internal save. It is limited to configured Research pilot Matters. The Contract Intake & Review demonstration, live AG01 workflow and AG03 destination tests remain open.
 
 Deliver the following changes in dependency order. API and worker engineering own persistence and execution. Security reviews authorization and the client team verifies the shared run view.
 

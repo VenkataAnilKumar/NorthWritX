@@ -7,15 +7,16 @@ import type { ResearchMemo, ResearchMemoPage, ResearchPassage, ResearchSourceRes
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
 import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
-import { listResearchMemos, listResearchPassages, NorthWritApiError, readResearchMemo, readResearchPassage, saveResearchMemo } from "@/app/lib/northwritApi";
+import { listResearchMemos, listResearchPassages, NorthWritApiError, readResearchMemo, readResearchPassage, saveResearchMemo, startResearchRun } from "@/app/lib/northwritApi";
 import { notifyError } from "@/app/lib/userFacingError";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 import { ResearchCiteCheck } from "./ResearchCiteCheck";
-import { PassageLink, researchPath } from "./ResearchPassageLink";
+import { ResearchRunHistory, ResearchRunView } from "./ResearchRuns";
+import { PassageCard, PassageLink, researchPath } from "./ResearchPassageLink";
 
 type Citation = { version: string; section: string; digest?: string; returnMemo?: string };
 
-export function ProjectResearch({ citation, memoId, reviseId }: { citation?: Citation; memoId?: string; reviseId?: string }) {
+export function ProjectResearch({ citation, memoId, reviseId, runId }: { runId?: string; citation?: Citation; memoId?: string; reviseId?: string }) {
     const { project, projectId, projectLoading, canDo } = useProjectWorkspace();
     const collection = project?.id === projectId ? project.research_ontario_collection : undefined;
     const fixtureEnabled = project?.id === projectId && project.research_fixture_enabled;
@@ -34,6 +35,9 @@ export function ProjectResearch({ citation, memoId, reviseId }: { citation?: Cit
                     </header>
                     {projectLoading ? <p role="status">Loading research…</p>
                         : !sourceId ? <p role="status">Research is unavailable for this Matter.</p>
+                        : runId ? canDo("content.edit")
+                            ? <ResearchRunView key={`${projectId}:${runId}`} projectId={projectId} id={runId} />
+                            : <p role="status">Opening a run requires Matter editor access.</p>
                         : memoId ? <SavedMemo key={`${projectId}:${memoId}`} projectId={projectId} id={memoId} canSave={canDo("content.edit")} />
                         : citation ? <PinnedPassage key={JSON.stringify([projectId, citation.version, citation.section, citation.digest])} projectId={projectId} citation={citation} />
                         : reviseId ? canDo("content.edit")
@@ -160,6 +164,7 @@ function SourceLookup({ projectId, sourceId, fixedCollection, canSave, predecess
             {canSave && result?.status === "available" && result.passages[0] &&
                 <MemoForm projectId={projectId} question={question} asOf={date} passages={result.passages}
                     predecessorId={predecessor?.id} onDirtyChange={setDraftDirty} />}
+            {canSave && !predecessor && !draftDirty && <ResearchRunHistory projectId={projectId} />}
             <MemoList projectId={projectId} />
         </>
     );
@@ -194,28 +199,6 @@ function PinnedPassage({ projectId, citation }: { projectId: string; citation: C
     );
 }
 
-function PassageCard({ passage, children }: { passage: ResearchPassage; children?: React.ReactNode }) {
-    const provenance = passage.source_type === "ontario_statute" ? passage.provenance : undefined;
-    return (
-        <GlassCardUI>
-            <article className="space-y-3 p-5">
-                <div>
-                    <h2 className="font-medium text-foreground">{passage.title}</h2>
-                    {provenance ? <p className="text-sm text-muted-foreground">
-                        Ontario legislation · {provenance.section_label} · {passage.effective_from} to {provenance.currency_date}
-                    </p> : <p className="text-sm text-muted-foreground">Ontario · {passage.section_id} · version effective {passage.effective_from}</p>}
-                </div>
-                <blockquote className="whitespace-pre-line border-l border-border pl-4 text-sm leading-relaxed">{passage.text}</blockquote>
-                {provenance && <footer className="space-y-1 text-sm text-muted-foreground">
-                    <p>{provenance.copyright_notice} {provenance.version_notice}</p>
-                    <a className="underline underline-offset-4" href={provenance.canonical_url}>Ontario e-Laws source</a>
-                </footer>}
-                {children}
-            </article>
-        </GlassCardUI>
-    );
-}
-
 function MemoForm({ projectId, question, asOf, passages, predecessorId, onDirtyChange }: {
     projectId: string; question: string; asOf: string; passages: ResearchPassage[];
     predecessorId?: string; onDirtyChange: (dirty: boolean) => void;
@@ -224,19 +207,28 @@ function MemoForm({ projectId, question, asOf, passages, predecessorId, onDirtyC
     const router = useRouter();
     const [finding, setFinding] = useState("");
     const [confirmDiscard, setConfirmDiscard] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const [saving, setSaving] = useState<"run" | "memo">();
+    const busy = saving !== undefined;
     const requestId = useRef<string | null>(null);
     const pending = useRef<AbortController | null>(null);
     useEffect(() => () => pending.current?.abort(), []);
 
-    async function save(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    async function save(checkSources: boolean) {
         if (pending.current || !question.trim() || !finding.trim()) return;
         const controller = new AbortController();
         pending.current = controller;
-        setBusy(true);
+        setSaving(checkSources ? "run" : "memo");
         requestId.current ??= crypto.randomUUID();
         try {
+            if (checkSources) {
+                const run = await startResearchRun(projectId, {
+                    id: requestId.current, question, finding, as_of: asOf, version_id: passage.version_id,
+                    evidence: passages.map(({ source_id, version_id, section_id, content_sha256 }) =>
+                        ({ source_id, version_id, section_id, content_sha256 })),
+                }, controller.signal);
+                if (!controller.signal.aborted) router.push(`${researchPath(projectId)}?run=${run.id}`);
+                return;
+            }
             const memo = await saveResearchMemo(projectId, {
                 id: requestId.current, question, finding, as_of: asOf,
                 version_id: passage.version_id, section_id: passage.section_id,
@@ -246,16 +238,16 @@ function MemoForm({ projectId, question, asOf, passages, predecessorId, onDirtyC
                 router.push(`${researchPath(projectId)}?memo=${encodeURIComponent(memo.id)}`);
         } catch (error) {
             if (!controller.signal.aborted)
-                notifyError(error, { action: "save the research memo", operation: "research.save" });
+                notifyError(error, { action: checkSources ? "start the source check" : "save the research memo", operation: "research.save" });
         } finally {
             pending.current = null;
-            if (!controller.signal.aborted) setBusy(false);
+            if (!controller.signal.aborted) setSaving(undefined);
         }
     }
 
     return (
         <GlassCardUI>
-            <form className="space-y-4 p-5" onSubmit={save}>
+            <form className="space-y-4 p-5" onSubmit={event => { event.preventDefault(); void save(false); }}>
                 <h2 className="font-medium">Draft memo</h2>
                 {passages.length > 1 && <p className="text-sm text-muted-foreground">
                     All {passages.length} displayed passages will be saved with this memo.
@@ -270,8 +262,14 @@ function MemoForm({ projectId, question, asOf, passages, predecessorId, onDirtyC
                             onDirtyChange(Boolean(event.target.value));
                         }} />
                 </div>
+                {!predecessorId && <p className="text-sm text-muted-foreground">
+                    Check the {passages.length === 1 ? "passage" : "passages"} shown above for {asOf} before sharing.
+                    The run stays private until you approve the memo for this Matter.
+                </p>}
                 <div className="flex flex-wrap gap-2">
-                    <PillButtonUI type="submit" tone="white" disabled={busy}>{busy ? "Saving…" : "Save memo"}</PillButtonUI>
+                    {!predecessorId && <PillButtonUI type="button" tone="white" disabled={busy || !finding.trim() || !question.trim()}
+                        onClick={() => void save(true)}>{saving === "run" ? "Starting…" : "Start source check"}</PillButtonUI>}
+                    <PillButtonUI type="submit" tone="white" disabled={busy}>{saving === "memo" ? "Saving…" : "Save memo"}</PillButtonUI>
                     {finding && <PillButtonUI type="button" tone="white" disabled={busy}
                         onClick={() => setConfirmDiscard(true)}>Discard draft</PillButtonUI>}
                 </div>

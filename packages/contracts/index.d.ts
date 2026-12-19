@@ -970,6 +970,36 @@ export type ResearchAssessmentState = "verified" | "unverified" | "contradicted"
 
 export type ResearchEvidenceRef = Pick<ResearchPassage, "source_id" | "version_id" | "section_id" | "content_sha256">;
 
+export type ResearchRunInput = Pick<ResearchMemoInput, "id" | "question" | "finding" | "as_of" | "version_id"> & {
+    evidence: ResearchEvidenceRef[];
+};
+
+export type ResearchRunDecision =
+    | { action: "approve"; revision: number; checkpoint: string }
+    | { action: "revise"; revision: number; checkpoint: string; finding: string }
+    | { action: "retry" | "cancel"; revision: number };
+
+export type ResearchRunStatus = "queued" | "running" | "review" | "partial" | "failed" | "cancelled" | "completed";
+export type ResearchRunSummary = { id: string; question: string; created_at: string; status: ResearchRunStatus };
+export type ResearchRunEvent = {
+    event: "started" | "checking" | "rescheduled" | "worker_failed" | "source_changed" | "access_changed"
+        | "checked" | "revised" | "expired" | "retried" | "approved" | "cancelled";
+    at: string;
+    revision: number;
+    attempt?: number;
+    reviewer?: string;
+    checkpoint?: string | null;
+};
+export type ResearchRun = Omit<ResearchRunSummary, "question"> & {
+    revision: number;
+    input: Omit<ResearchRunInput, "id">;
+    checkpoint: string | null;
+    review_until: string | null;
+    passages: ResearchPassage[];
+    events: ResearchRunEvent[];
+    memo_id: string | null;
+};
+
 export type ResearchAssessmentInput = {
     id: string;
     claim: string;

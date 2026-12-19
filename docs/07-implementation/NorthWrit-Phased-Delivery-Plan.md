@@ -176,7 +176,7 @@ Collect correctness, evidence support, denied access outcomes, and elapsed time 
 
 **Owners:** research/document/domain engineering, legal evaluators and policy/security reviewers. **Exit:** source-grounded outputs, meaningful citation states, enforceable routing and durable approval pass the selected rubric. Data residency and no-training claims require deployment/provider evidence, not only code settings.
 
-## Phase 6 — Governed Agents and integrations (planned)
+## Phase 6 — Governed Agents and integrations (in progress)
 
 The [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md) maps all 23 allocations and defines a preparatory runtime comparison (6.0). Contract Intake & Review is the first demonstration. Require separate end-to-end Research-to-Memo evidence for P0 AG01 before closing the shared 6A–6B work.
 
@@ -239,7 +239,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-The [6.0 experiment](NorthWrit-Phase-6-Runtime-Evaluation.md) supports using the existing PostgreSQL runner. Prepare the 6A run and step contracts, domain history, authorization checks and checkpoint migrations. Confirm owners and evaluation limits for the selected workloads. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
+The [6.0 experiment](NorthWrit-Phase-6-Runtime-Evaluation.md) supports using the existing PostgreSQL runner. The [first research run](NorthWrit-Phase-6A-Research-Runs.md) covers an internal save. Next exercise AG03 with the real worker and an isolated receipt ledger. Confirm owners and evaluation limits for the selected workloads. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
 
 ## Allocation reconciliation: all 105 requirements
 
