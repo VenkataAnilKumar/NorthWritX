@@ -2,6 +2,8 @@
 
 **Proposed for Phases 5 and 6.** A lawyer can ask Assistant to review an agreement or select **Contract Intake & Review** in Workflows. Both routes open the same matter-scoped run. The lawyer sees the selected documents, can inspect each finding and approves the exact report revision for export. Contract Intake & Review is the first proposed pilot. The remaining workflows are catalog candidates.
 
+**Available in the bounded web pilot.** Open **Conversations → Contract Intake & Review** or select the same link in an empty Matter chat. Choose a saved draft in that Matter. After previewing the clauses and rule, select **Confirm and prepare privately**. Reopen the draft and expand **Assistant handoff** in the private review to see the assigned versions. This [guided route](../07-implementation/NorthWrit-Phase-6A-Contract-Review.md) covers a single notice ceiling. Other goals, free-text delegation and the Workflows entry remain planned.
+
 ## One Master Agent and five specialist roles
 
 Assistant is the lawyer-facing entry point for the **Master Agent**. It confirms the goal and matter, proposes a plan, selects skills or delegates steps, and brings the results back to one run history. The lawyer can narrow the scope, correct a finding or stop the run. Each specialist has a defined handoff.

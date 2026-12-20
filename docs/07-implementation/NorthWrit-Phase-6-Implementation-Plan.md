@@ -1,6 +1,6 @@
 # Phase 6 implementation plan — Governed agents and integrations
 
-**In progress on December 19, 2026.** A lawyer should be able to delegate a matter task, leave the workspace, return to the same run, inspect the evidence and decide which revision to approve. The first demonstration is **Contract Intake & Review**. Phase 6 also needs a working **Research-to-Memo** run to satisfy AG01. Both use the same execution, history and checkpoint controls.
+**In progress on December 20, 2026.** A lawyer should be able to delegate a matter task, leave the workspace, return to the same run, inspect the evidence and decide which revision to approve. The first demonstration is **Contract Intake & Review**. Phase 6 also needs a working **Research-to-Memo** run to satisfy AG01. Both use the same execution, history and checkpoint controls.
 
 The [roadmap](NorthWrit-Implementation-Plan.md) and [delivery gates](NorthWrit-Phased-Delivery-Plan.md#phase-6--governed-agents-and-integrations-in-progress) govern scope. This plan breaks that work into reviewable changes. **6.0** is preparation for 6A. Agent Studio is the proposed authoring experience under **Agents → Build Agent**. The agent workspace spans Assistant, Matters, Workflows and Agents.
 
@@ -54,7 +54,7 @@ Recheck the profile after changing models, prompts, sources, tools or policy. Re
 
 ## 6A — Build the shared run contract
 
-**First implementation.** The [research source check](NorthWrit-Phase-6A-Research-Runs.md) exercises the run contract with an editor-written finding and a transactional internal save. It is limited to configured Research pilot Matters. The [filing checkpoint](NorthWrit-Phase-6A-Filing.md) adds independent action approval and receipt recovery against a disposable synthetic destination. The [contract notice review](NorthWrit-Phase-6A-Contract-Review.md) lets the editor resume a private report from a pinned draft, then save it for separate Folio approval. Master Agent intake and handoff, the live AG01 workflow, memory isolation and cancellation during inference remain open.
+**First implementation.** The [research source check](NorthWrit-Phase-6A-Research-Runs.md) exercises the run contract with an editor-written finding and a transactional internal save. It is limited to configured Research pilot Matters. The [filing checkpoint](NorthWrit-Phase-6A-Filing.md) adds independent action approval and receipt recovery against a disposable synthetic destination. The [contract notice review](NorthWrit-Phase-6A-Contract-Review.md) lets the editor resume a private report from a pinned draft, then save it for separate Folio approval. Assistant now supports [guided intake and a fixed specialist handoff](NorthWrit-Phase-6A-Contract-Review.md#assistant-intake-and-specialist-handoff--ag02-ag03-and-as05) for one notice ceiling. Natural-language task selection, the live AG01 workflow, memory isolation and cancellation during inference remain open.
 
 Deliver the following changes in dependency order. API and worker engineering own persistence and execution. Security reviews authorization and the client team verifies the shared run view.
 

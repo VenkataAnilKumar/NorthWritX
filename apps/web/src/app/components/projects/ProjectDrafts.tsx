@@ -17,6 +17,7 @@ import { useProjectDocumentState } from "./useProjectDocumentState";
 import { DraftRevisionComparison } from "./DraftRevisionComparison";
 import { DraftSourceReview } from "./DraftSourceReview";
 import { DraftClaimReview } from "./DraftClaimReview";
+import { NoticeIntakePlan } from "./NoticeIntake";
 import { DraftNoticeReview } from "./DraftNoticeReview";
 import { DraftApprovalReview } from "./DraftApprovalReview";
 import { getDocumentFileUrl } from "@/app/lib/northwritApi";
@@ -26,7 +27,7 @@ const dateLabel = (value: string) => new Date(value).toLocaleString();
 const readySource = (doc: Document) => Boolean(doc.current_version_id && /^[a-f0-9]{64}$/.test(doc.content_sha256 ?? ""));
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function ProjectDrafts() {
+export function ProjectDrafts({ noticeIntake = false }: { noticeIntake?: boolean }) {
     const { user } = useAuth();
     const { projectId, project, projectLoading, canDo } = useProjectWorkspace();
     if (projectLoading || !project || project.id !== projectId || !user) return <>
@@ -37,10 +38,10 @@ export function ProjectDrafts() {
         </section>
     </>;
     // A different matter or access role must never inherit this editor's async callbacks or text.
-    return <MatterDraftWorkspace key={`${user.id}:${projectId}:${project.access_role}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
+    return <MatterDraftWorkspace noticeIntake={noticeIntake} key={`${user.id}:${projectId}:${project.access_role}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
 }
 
-function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; canEdit: boolean; userId: string }) {
+function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake }: { project: Project; canEdit: boolean; userId: string; noticeIntake: boolean }) {
     const state = useMatterDrafts(project.id, canEdit);
     const recovery = useMatterDraftRecovery(project.id,userId,canEdit,state);
     const busy = state.busy || recovery.busy;
@@ -82,6 +83,11 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
     const editable = canEdit && !state.historical && !busy && !state.readFailed;
     const sourceNames = new Map((project.documents ?? []).map(doc => [doc.id, doc.filename]));
     const selected = state.selected;
+    const guided = canEdit && noticeIntake && !selected?.notice_evidence_status;
+    const notice = editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&
+        <DraftNoticeReview key={`notice:${selected.version.id}`} projectId={project.id} workspace={project.org_id ?? "personal"}
+            version={selected.version} disabled={state.dirty || busy} intakeMatter={guided ? project.name : undefined}
+            onOpenReport={id => request(() => void state.open(id).then(() => state.loadList()))} />;
     const update = (name: "title" | "body" | "scope" | "assumptions", value: string) => state.setFields(old => ({ ...old, [name]: value }));
     return <>
         <ProjectSectionToolbar />
@@ -95,6 +101,9 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                     </div>
                     {canEdit && <PillButtonUI tone="black" disabled={busy} onClick={() => request(state.create)}><Plus aria-hidden="true" className="h-4 w-4" />New draft</PillButtonUI>}
                 </div>
+                {guided && <NoticeIntakePlan matter={project.name} selected={selected} dirty={state.dirty}
+                    historical={state.historical} failed={state.readFailed} />}
+                {guided && notice}
                 {canEdit && <GlassCardUI><section aria-label="Private recovery copies" className="space-y-3 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-medium">Private recovery copies</h3><PillButtonUI tone="white" size="sm" disabled={recovery.loading || busy} onClick={()=>void recovery.refresh()}>Refresh recovery copies</PillButtonUI></div>
                     <p className="text-sm text-muted-foreground">Only you can recover these edits. Copies expire after 24 hours. Explicit Save creates a revision.</p>
@@ -173,10 +182,7 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 projectId={project.id} version={selected.version} canAssign={project.access_role === "owner"} disabled={state.dirty || busy} />}
                             {!state.readFailed && selected && <DraftClaimReview key={`claims:${selected.version.id}`}
                                 projectId={project.id} version={selected.version} sourceIndices={selected.source_indices} />}
-                            {editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&
-                                <DraftNoticeReview key={`notice:${selected.version.id}`} projectId={project.id} workspace={project.org_id ?? "personal"}
-                                    version={selected.version} disabled={state.dirty || busy}
-                                    onOpenReport={id => request(() => void state.open(id).then(() => state.loadList()))} />}
+                            {!guided && notice}
                             {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={`sources:${selected.version.id}`}
                                 projectId={project.id} productId={selected.work_product.id} versionId={selected.version.id} />}
                             {selected && <GlassCardUI><section aria-label="Revision history" className="min-w-0 space-y-3 p-5">

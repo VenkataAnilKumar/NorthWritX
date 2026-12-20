@@ -22,7 +22,8 @@ function Evidence({ label, item }: { label: string; item: NoticeReviewEvidence }
     </div>;
 }
 
-export function DraftNoticeReview({ projectId, workspace, version, disabled, onOpenReport }: {
+export function DraftNoticeReview({ projectId, workspace, version, disabled, onOpenReport, intakeMatter }: {
+    intakeMatter?: string;
     projectId: string;
     workspace: string;
     version: WorkProductVersion;
@@ -108,6 +109,13 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
             requestId.current ??= crypto.randomUUID();
             const prepared = await noticeRunApi(projectId, version.work_product_id, version.id).start({
                 request_id: requestId.current, preview_sha256: result.preview_sha256, scope,
+                ...(intakeMatter !== undefined && { intake: {
+                    goal: "check_notice_ceiling", output: "private_report",
+                    project_id: projectId, product_id: version.work_product_id, version_id: version.id,
+                    original_version_id: result.original.source.version_id,
+                    amendment_version_id: result.amendment.source.version_id,
+                    rule_sha256: result.rule.snapshot_sha256,
+                } }),
             });
             discardPreview();
             setPlaybooks(null);
@@ -213,6 +221,12 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
             {result.saved ? <div className="space-y-2">
                 <p role="status">Draft review report saved.</p>
                 <PillButtonUI tone="white" disabled={disabled || busy} onClick={() => onOpenReport(result.saved!.work_product.id)}>Open saved report</PillButtonUI>
+            </div> : intakeMatter !== undefined ? <div className="space-y-2 [overflow-wrap:anywhere]">
+                <h5 className="font-medium">Confirm the handoff</h5>
+                <p>{intakeMatter} · {version.title} · Revision {version.revision}</p>
+                <p>Confirm that the selected amendment governs. Send the verified finding above to Work Product Drafting.
+                    The report stays private until you save it to the Matter.</p>
+                <PillButtonUI tone="black" disabled={disabled || busy} onClick={() => void prepare()}>Confirm and prepare privately</PillButtonUI>
             </div> : <div className="space-y-2">
                 <p className="text-muted-foreground">Saving shares the quoted rule, excerpts and proposed wording with readers of this Matter.</p>
                 <p>Prepare privately to review the full report now or reopen it from this draft later.</p>

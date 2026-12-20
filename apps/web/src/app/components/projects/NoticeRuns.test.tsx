@@ -62,3 +62,16 @@ it("stops polling when a queued run is cancelled", async () => {
     expect(client.read.mock.calls[0][1].aborted).toBe(true);
     expect(client.decide).toHaveBeenCalledWith("run", { action: "cancel", revision: 1 });
 });
+
+it("shows the persisted handoff on a reopened run, including after a save", async () => {
+    client.read.mockResolvedValue({ ...ready, status: "completed", report_id: "saved", report: null, handoff: {
+        coordinator: "master@1", evidence: "evidence-review@1", review: "contract-review@1",
+        drafting: "work-product-drafting@1", skill: "notice-report@1",
+    } });
+    render(<NoticeRuns {...props} />);
+    fireEvent.click(await screen.findByText("Assistant handoff"));
+    expect(screen.getByText(/Master Agent · master@1/)).toBeVisible();
+    expect(screen.getByText(/Assigned notice-report@1/)).toBeVisible();
+    expect(screen.queryByText(ready.report)).toBeNull();
+    expect(client.decide).not.toHaveBeenCalled();
+});

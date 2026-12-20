@@ -48,3 +48,27 @@ it("never publishes for a missing or superseded lease", async () => {
         p_job: job.id, p_attempt: job.attempts, p_claimed_at: job.claimed_at, p_report: null,
     });
 });
+
+it.each([
+    { goal: "check_notice_ceiling", handoff: null },
+    { goal: "check_notice_ceiling", handoff: { drafting: "external@1" } },
+    { goal: "submit", handoff: { skill: "notice-report@1" } },
+])("rejects an unsupported specialist assignment without producing a report", async data => {
+    rpc.mockResolvedValueOnce({ data });
+    await expect(handleNoticeRun(db, job)).rejects.toThrow("Unsupported contract review handoff");
+    expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a substituted Matter before loading the selected evidence", async () => {
+    const id = "10000000-0000-4000-8000-000000000001";
+    const digest = "b".repeat(64);
+    const response = await startNoticeRun(db, context, {
+        request_id: id, preview_sha256: digest,
+        scope: { playbook_id: id, rule_id: "notice", original: { source_index: 0, excerpt: "original" },
+            amendment: { source_index: 1, excerpt: "amendment" } },
+        intake: { goal: "check_notice_ceiling", output: "private_report", project_id: id,
+            product_id: id, version_id: id, original_version_id: id, amendment_version_id: id, rule_sha256: digest },
+    });
+    expect(response).toMatchObject({ kind: "conflict" });
+    expect(rpc).not.toHaveBeenCalled();
+});

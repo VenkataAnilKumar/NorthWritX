@@ -14319,7 +14319,7 @@ begin
     outcome := 'scope_changed';
   elsif p_report is null then
     return jsonb_build_object('id',r.id,'product_id',r.input->'product_id','version_id',r.input->'version_id',
-      'finding',r.input->'finding');
+      'finding',r.input->'finding','handoff',r.input->'handoff','goal',r.input->'goal');
   else
     if p_report->>'request_id' is distinct from r.id::text then raise exception 'invalid_report'; end if;
     r.prepared_report := p_report;
@@ -14346,6 +14346,7 @@ declare
   project public.projects%rowtype;
   actor_email text;
   scope jsonb;
+  handoff jsonb;
   fingerprint text;
   event_name text;
   current_scope boolean;
@@ -14354,7 +14355,7 @@ declare
   definition_v1 constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
     "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
 begin
-  if p_action not in ('start','list') then
+  if p_action not in ('start','delegate','list') then
     select * into strict r from public.agent_runs where id=p_run and actor_id=p_actor
       and project_id=p_project and definition=definition_v1 and input->>'product_id'=p_product::text
       and input->>'version_id'=p_version::text for update;
@@ -14373,15 +14374,21 @@ begin
         order by created_at desc,id desc limit 25
     ) item);
   end if;
-  if p_action='start' then
+  if p_action in ('start','delegate') then
     scope := jsonb_build_object('product_id',p_product,'version_id',p_version,'snapshot',p_data->'snapshot',
       'finding',p_data->'finding');
+    if p_action='delegate' then
+      if p_data->>'goal' is distinct from 'check_notice_ceiling' then raise exception 'unsupported_goal'; end if;
+      handoff := jsonb_build_object('coordinator','master@1','evidence','evidence-review@1',
+        'review',definition_v1->'agent','drafting','work-product-drafting@1','skill',definition_v1->'skill');
+      scope := scope || jsonb_build_object('goal',p_data->'goal','output','private_report','handoff',handoff);
+    end if;
     fingerprint := encode(sha256(convert_to(scope::text,'UTF8')),'hex');
     insert into public.agent_runs(actor_id,project_id,org_id,request_id,definition,input,original_digest,status,job_id)
       values(p_actor,p_project,project.org_id,(p_data->>'request_id')::uuid,definition_v1,scope,fingerprint,'queued',gen_random_uuid())
       on conflict(actor_id,project_id,request_id) do nothing returning * into r;
     if found then
-      event_name := 'confirmed';
+      event_name := case when handoff is null then 'confirmed' else 'delegated' end;
     else
       select * into strict r from public.agent_runs where actor_id=p_actor and project_id=p_project
         and request_id=(p_data->>'request_id')::uuid and org_id is not distinct from project.org_id;
@@ -14390,8 +14397,8 @@ begin
   end if;
 
   current_scope := public.notice_run_evidence_current(r);
-  if p_action='start' and not current_scope then raise exception 'scope_changed';
-  elsif p_action in ('read','start') then null;
+  if p_action in ('start','delegate') and not current_scope then raise exception 'scope_changed';
+  elsif p_action in ('read','start','delegate') then null;
   elsif r.revision is distinct from (p_data->>'revision')::integer then raise exception 'stale_revision';
   elsif p_action='cancel' and r.status<>'completed' then
     if r.status<>'cancelled' then
@@ -14440,7 +14447,7 @@ begin
   end if;
   expired := coalesce(r.status='review' and r.review_until<=clock_timestamp(),false);
   return jsonb_build_object('id',r.id,'created_at',r.created_at,'status',r.status,
-    'revision',r.revision,'events',r.events,'report_id',r.report_id,'current_scope',current_scope,
+    'revision',r.revision,'events',r.events,'handoff',r.input->'handoff','report_id',r.report_id,'current_scope',current_scope,
     'expired',expired,
     'review_until',r.review_until,'checkpoint',case when current_scope and not expired then r.checkpoint end,
     'finding',case when current_scope and not expired and r.status='review' then r.input->'finding' end,
@@ -14671,5 +14678,6 @@ insert into public.schema_migrations (filename) values
   ('20261217_03_work_product_approved_exports.sql'),
   ('20261219_01_governed_research_runs.sql'),
   ('20261219_02_agent_filing_checkpoints.sql'),
-  ('20261220_01_contract_notice_runs.sql')
+  ('20261220_01_contract_notice_runs.sql'),
+  ('20261220_02_notice_intake.sql')
 on conflict (filename) do nothing;

@@ -849,7 +849,25 @@ export type NoticeReviewResult = {
   audit_excerpt: string | null;
   saved?: WorkProductSaveResponse;
 };
+export type NoticeIntake = {
+  goal: "check_notice_ceiling";
+  output: "private_report";
+  project_id: string;
+  product_id: string;
+  version_id: string;
+  original_version_id: string;
+  amendment_version_id: string;
+  rule_sha256: string;
+};
+export type NoticeHandoff = {
+  coordinator: "master@1";
+  evidence: "evidence-review@1";
+  review: "contract-review@1";
+  drafting: "work-product-drafting@1";
+  skill: "notice-report@1";
+};
 export type NoticeRunStart = {
+  intake?: NoticeIntake;
   request_id: string;
   preview_sha256: string;
   scope: Omit<NoticeReviewInput, "save">;
@@ -863,6 +881,7 @@ export type NoticeRunSummary = {
   status: "queued" | "running" | "review" | "partial" | "failed" | "completed" | "cancelled";
 };
 export type NoticeRun = NoticeRunSummary & {
+  handoff?: NoticeHandoff | null;
   revision: number;
   checkpoint: string | null;
   current_scope: boolean;
@@ -873,7 +892,7 @@ export type NoticeRun = NoticeRunSummary & {
   report_id: string | null;
   events: {
     at: string; revision: number; attempt?: number;
-    event: "confirmed" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
+    event: "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
       "prepared" | "expired" | "cancelled" | "retried" | "saved";
   }[];
 };

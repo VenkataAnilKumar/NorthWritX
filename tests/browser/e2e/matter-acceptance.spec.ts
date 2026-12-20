@@ -172,6 +172,13 @@ test("connected matter source draft export and two-user revocation", async ({ br
             await owner.getByLabel("Add matter document", { exact: true }).selectOption(fixture.amendmentId);
             await owner.getByRole("button", { name: "Save revision", exact: true }).click();
             const notice = owner.getByRole("region", { name: "Contract Intelligence", exact: true });
+            await expect(notice).toBeVisible();
+            await owner.getByRole("button", { name: "Conversations", exact: true }).click();
+            await owner.getByRole("link", { name: "Contract Intake & Review" }).click();
+            const plan = owner.getByRole("region", { name: "Contract intake plan" });
+            await expect(plan).toContainText("Choose a saved draft");
+            await owner.getByRole("button", { name: /^Supplier notice review inputs/ }).click();
+            await expect(plan).toContainText("Supplier notice review inputs · Revision 1");
             await notice.getByRole("button", { name: "Review contract notice", exact: true }).click();
             await notice.getByLabel("Playbook", { exact: true }).selectOption(fixture.playbookId);
             await notice.getByLabel("Notice rule", { exact: true }).selectOption("notice-ceiling");
@@ -220,15 +227,21 @@ test("connected matter source draft export and two-user revocation", async ({ br
             expect(staleSave.status()).toBe(409);
             expect((await owner.request.put(playbookPath, { data: { content: playbook.content } })).status()).toBe(200);
             const started = owner.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/notice-runs"));
-            await notice.getByRole("button", { name: "Prepare private report" }).click();
+            await expect(notice.getByRole("button", { name: "Save draft review report" })).toHaveCount(0);
+            await notice.getByRole("button", { name: "Confirm and prepare privately" }).click();
             const startResponse = await started;
             expect(startResponse.status()).toBe(200);
             const run = await startResponse.json();
             expect(run.report_id).toBeNull();
+            expect(run.handoff).toMatchObject({ coordinator: "master@1", drafting: "work-product-drafting@1" });
+            await owner.goto(`/projects/${fixture.matterId}/drafts`, { waitUntil: "domcontentloaded" });
             await owner.reload({ waitUntil: "domcontentloaded" });
             await owner.getByRole("button", { name: /^Supplier notice review inputs/ }).click();
             const reviews = owner.getByRole("region", { name: "Contract review runs" });
             await reviews.getByRole("button", { name: /^Reopen review/ }).click();
+            await reviews.getByText("Assistant handoff", { exact: true }).click();
+            await expect(reviews.getByText(/Evidence Review · evidence-review@1/)).toBeVisible();
+            await expect(reviews.getByText(/Assigned notice-report@1/)).toBeVisible();
             await expect(reviews).toContainText(finding.proposed_wording, { timeout: 30000 });
             const savedResponse = owner.waitForResponse(response => response.url().endsWith(`/notice-runs/${run.id}/decisions`));
             await reviews.getByRole("button", { name: "Save report to Matter" }).click();
@@ -242,6 +255,7 @@ test("connected matter source draft export and two-user revocation", async ({ br
             const replay = await owner.request.post(savedNotice.url(), { data: savedNotice.request().postDataJSON() });
             expect(replay.status()).toBe(200);
             expect(await replay.json()).toEqual(savedRun);
+            expect(savedRun.handoff).toEqual(run.handoff);
             await reviews.getByRole("button", { name: "Open saved report", exact: true }).click();
             await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue(savedFinding.saved.version.body);
             for (const marker of [finding.amendment.excerpt, finding.proposed_wording, finding.rule.snapshot_sha256,
@@ -354,9 +368,10 @@ test("connected matter source draft export and two-user revocation", async ({ br
         }
         await signIn(viewer, fixture.viewer);
         console.log("STEP independent viewer signed in");
-        await viewer.goto(`/projects/${fixture.matterId}/drafts`, { waitUntil: "domcontentloaded" });
+        await viewer.goto(`/projects/${fixture.matterId}/drafts${noticeReportPath ? "?intake=notice" : ""}`, { waitUntil: "domcontentloaded" });
         if (noticeReportPath) {
             await viewer.getByRole("button", { name: /^Contract notice review/ }).click();
+            await expect(viewer.getByRole("region", { name: "Contract intake plan" })).toHaveCount(0);
             await expect(viewer.getByLabel("Draft text", { exact: true })).toHaveValue(/exceeds the selected ceiling by 2 days/);
             await expect(viewer.getByRole("region", { name: "Contract Intelligence" })).toHaveCount(0);
         }

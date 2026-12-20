@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brain, MessageSquare, Pencil, Trash2, X } from "lucide-react";
+import { NoticeIntakeLink } from "./NoticeIntake";
 import { researchPath } from "./ResearchPassageLink";
 import { findPendingAskInput } from "@/app/lib/pendingAskInput";
 import { deleteChat } from "@/app/lib/northwritApi";
@@ -67,7 +68,7 @@ const GAP = 14;
 const DEFAULT_ASSISTANT_BOTTOM_PADDING = 116;
 const ASSISTANT_HEADER_HEIGHT = 48;
 
-function AssistantGreeting({ username, researchId }: { username: string; researchId?: string }) {
+function AssistantGreeting({ username, researchId, intakeId }: { username: string; researchId?: string; intakeId?: string }) {
     const { profile } = useUserProfile();
     const [loaded, setLoaded] = useState(false);
     const [iconOffset, setIconOffset] = useState(0);
@@ -119,6 +120,7 @@ function AssistantGreeting({ username, researchId }: { username: string; researc
                     Hi, {username}
                 </h1>
             </div>
+            {intakeId && <NoticeIntakeLink projectId={intakeId} />}
             {researchId && <Link href={researchPath(researchId)} className="text-sm underline underline-offset-4">
                 Check sources for a research memo
             </Link>}
@@ -827,7 +829,9 @@ export function ProjectChatPanel({
                     </div>
                 ) : messages.length === 0 ? (
                     <div className="flex-1 flex flex-col min-h-0">
-                        <AssistantGreeting username={username} researchId={
+                        <AssistantGreeting username={username} intakeId={
+                            !isSideChat && canEditContent && project?.id === projectId ? projectId : undefined
+                        } researchId={
                             !isSideChat && canEditContent && project?.id === projectId &&
                             (project.research_ontario_collection || project.research_fixture_enabled) ? projectId : undefined
                         } />

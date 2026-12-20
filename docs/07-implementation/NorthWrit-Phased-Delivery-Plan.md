@@ -239,7 +239,7 @@ Each increment records requirement IDs, selected scope, owner/reviewer, evidence
 
 ## Next implementation package to prepare
 
-The [6.0 experiment](NorthWrit-Phase-6-Runtime-Evaluation.md) supports using the existing PostgreSQL runner. The [first research run](NorthWrit-Phase-6A-Research-Runs.md) covers an internal save. The [AG03 exercise](NorthWrit-Phase-6A-Filing.md) covers a separate approval and recovery with the real worker and an isolated receipt ledger. The [contract notice workflow](NorthWrit-Phase-6A-Contract-Review.md) covers resumable private preparation and a separate save for Folio review. Verify Master Agent routing, scoped memory and cancellation during live inference next. Confirm owners and evaluation limits for the selected workloads. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
+The [6.0 experiment](NorthWrit-Phase-6-Runtime-Evaluation.md) supports using the existing PostgreSQL runner. The [first research run](NorthWrit-Phase-6A-Research-Runs.md) covers an internal save. The [AG03 exercise](NorthWrit-Phase-6A-Filing.md) covers a separate approval and recovery with the real worker and an isolated receipt ledger. The [contract notice workflow](NorthWrit-Phase-6A-Contract-Review.md) covers resumable private preparation and a separate save for Folio review. Assistant can route a confirmed notice check to the pinned drafting Skill. Verify scoped memory, cancellation during live inference and broader routing next. Confirm owners and evaluation limits for the selected workloads. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
 
 ## Allocation reconciliation: all 105 requirements
 

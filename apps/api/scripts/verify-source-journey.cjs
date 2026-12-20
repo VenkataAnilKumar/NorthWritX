@@ -756,13 +756,29 @@ alter role supabase_auth_admin set search_path=auth;`);
             assert.equal(preview.excess_days, 2);
             await check('private contract preparation, changed evidence, expiry, retry, stop and concurrent save', async () => {
                 const runs = reviewPath.replace(/notice-review$/, 'notice-runs');
-                const start = { request_id: crypto.randomUUID(), scope: inputs, preview_sha256: preview.preview_sha256 };
+                const intake = {
+                    goal: 'check_notice_ceiling', output: 'private_report', project_id: matter.id,
+                    product_id: origin.work_product.id, version_id: origin.version.id, rule_sha256: preview.rule.snapshot_sha256,
+                    original_version_id: pins[0].version_id, amendment_version_id: pins[1].version_id,
+                };
+                const direct = { request_id: crypto.randomUUID(), scope: inputs, preview_sha256: preview.preview_sha256 };
+                const start = { ...direct, intake };
+                for (const [change, status] of [
+                    [{ project_id: crypto.randomUUID() }, 409], [{ product_id: crypto.randomUUID() }, 409],
+                    [{ version_id: crypto.randomUUID() }, 409], [{ original_version_id: pins[1].version_id }, 409],
+                    [{ rule_sha256: '0'.repeat(64) }, 409], [{ output: 'publish' }, 400], [{ agent: 'external' }, 400],
+                ]) await call(a, runs, { ...start, intake: { ...intake, ...change } }, 'POST', [status]);
+                assert.deepEqual(await call(a, runs), []);
                 await call(a, runs, { ...start, scope: { ...inputs, save: {} } }, 'POST', [400]);
                 await call(a, runs, { ...start, preview_sha256: '0'.repeat(64) }, 'POST', [409]);
                 await stopWorker();
                 const [run, duplicate] = await Promise.all([call(a, runs, start), call(a, runs, start)]);
                 assert.equal(run.id, duplicate.id);
                 assert.equal(run.status, 'queued');
+                assert.deepEqual(run.handoff, { coordinator: 'master@1', evidence: 'evidence-review@1',
+                    review: 'contract-review@1', drafting: 'work-product-drafting@1', skill: 'notice-report@1' });
+                assert.equal(run.events[0].event, 'delegated');
+                await call(a, runs, direct, 'POST', [409]);
                 // Simulate two workers losing their leases. Only the real worker's final claim may publish.
                 sql(`do $$ declare j public.db_jobs%rowtype; previous public.db_jobs%rowtype;
                     begin
@@ -827,7 +843,11 @@ alter role supabase_auth_admin set search_path=auth;`);
                 const report = await call(a, drafts + '/' + saved.report_id);
                 assert.equal(report.version.id, run.id);
                 assert.equal(report.version.body, final.report);
-                const other = await call(a, runs, { ...start, request_id: crypto.randomUUID() });
+                assert.deepEqual(replay.handoff, run.handoff);
+                assert.equal(replay.events.filter(e => e.event === 'delegated').length, 1);
+                const other = await call(a, runs, { ...direct, request_id: crypto.randomUUID() });
+                assert.equal(other.handoff, null);
+                assert.equal(other.events[0].event, 'confirmed');
                 const stop = runs + '/' + other.id + '/decisions';
                 assert.equal((await call(a, stop, { action: 'cancel', revision: 1 })).status, 'cancelled');
                 await call(a, stop, save(first), 'POST', [409]);

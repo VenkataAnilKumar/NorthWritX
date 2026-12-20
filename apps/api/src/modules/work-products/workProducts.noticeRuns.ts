@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
+import type { NoticeHandoff, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
 import { dbJobsEnabled } from "../../lib/dbq/runner";
 import type { Db, DbJobHandler } from "../../lib/dbq/types";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
@@ -8,7 +8,21 @@ import { buildNoticeReport, evaluateNotice, noticeInput } from "./workProducts.n
 
 type Context = { projectId: string; userId: string; userEmail?: string; productId: string; versionId: string };
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const uuid = z.string().uuid();
+const intakeSchema = z.object({
+    goal: z.literal("check_notice_ceiling"), output: z.literal("private_report"),
+    project_id: uuid, product_id: uuid, version_id: uuid, original_version_id: uuid, amendment_version_id: uuid, rule_sha256: digest,
+}).strict() satisfies z.ZodType<NoticeIntake>;
+
+// Only these local implementations may consume a guided handoff. Unknown versions fail closed.
+const handoffSchema = z.object({
+    coordinator: z.literal("master@1"), evidence: z.literal("evidence-review@1"),
+    review: z.literal("contract-review@1"), drafting: z.literal("work-product-drafting@1"),
+    skill: z.literal("notice-report@1"),
+}).strict() satisfies z.ZodType<NoticeHandoff>;
+
 const start = z.object({
+    intake: intakeSchema.optional(),
     request_id: z.string().uuid(), preview_sha256: digest, scope: noticeInput.omit({ save: true }).strict(),
 }).strict();
 const revision = z.number().int().min(1).max(5);
@@ -18,10 +32,10 @@ const decision = z.union([
 ]);
 
 async function operation<T extends NoticeRun | NoticeRunSummary[]>(
-    db: Db, ctx: Context, action: "list" | "start" | "read" | NoticeRunDecision["action"],
+    db: Db, ctx: Context, action: "list" | "start" | "delegate" | "read" | NoticeRunDecision["action"],
     id: string | null, input: object = {},
 ): Promise<ServiceResult<T>> {
-    if ((action === "start" || action === "retry") && !dbJobsEnabled())
+    if ((action === "start" || action === "delegate" || action === "retry") && !dbJobsEnabled())
         return failure("unavailable", "Report preparation is paused. Try again later.");
     const { data, error } = await db.rpc("contract_notice_run", {
         p_project: ctx.projectId, p_actor: ctx.userId, p_product: ctx.productId, p_version: ctx.versionId,
@@ -37,13 +51,21 @@ async function operation<T extends NoticeRun | NoticeRunSummary[]>(
 export async function startNoticeRun(db: Db, ctx: Context, body: unknown): Promise<ServiceResult<NoticeRun>> {
     const parsed = start.safeParse(body);
     if (!parsed.success) return failure("validation", "Confirm the notice review inputs and current preview.");
-    const { request_id, preview_sha256, scope } = parsed.data;
+    const { request_id, preview_sha256, scope, intake } = parsed.data;
+    if (intake && (intake.project_id !== ctx.projectId || intake.product_id !== ctx.productId || intake.version_id !== ctx.versionId))
+        return failure("conflict", "The selected Matter or draft changed. Confirm the review again.");
     const result = await evaluateNotice(db, ctx, ctx.productId, ctx.versionId, scope);
     if (!result.ok) return result;
     const { finding, snapshot } = result.data;
     if (preview_sha256 !== finding.preview_sha256)
         return failure("conflict", "The finding or its evidence changed. Preview it again.");
-    return operation<NoticeRun>(db, ctx, "start", null, { request_id, finding, snapshot });
+    if (intake && (intake.original_version_id !== finding.original.source.version_id ||
+        intake.amendment_version_id !== finding.amendment.source.version_id ||
+        intake.rule_sha256 !== finding.rule.snapshot_sha256))
+        return failure("conflict", "The selected clauses or playbook changed. Confirm the review again.");
+    return operation<NoticeRun>(db, ctx, intake ? "delegate" : "start", null, {
+        request_id, finding, snapshot, ...(intake && { goal: intake.goal }),
+    });
 }
 
 export function listNoticeRuns(db: Db, ctx: Context) {
@@ -66,6 +88,9 @@ export const handleNoticeRun: DbJobHandler = async (db, job) => {
     const { data, error } = await db.rpc("prepare_notice_run", { ...claim, p_report: null });
     if (error) throw new Error("Unable to load contract review");
     if (!data) return;
+    if ((data.goal != null || data.handoff != null) &&
+        (data.goal !== "check_notice_ceiling" || !handoffSchema.safeParse(data.handoff).success))
+        throw new Error("Unsupported contract review handoff");
     const draft = draftInput.safeParse(buildNoticeReport(data.product_id, data.version_id, data.id, data.finding));
     if (!draft.success) throw new Error("Invalid notice report");
     const published = await db.rpc("prepare_notice_run", { ...claim, p_report: draft.data });

@@ -11,7 +11,7 @@ const labels = {
     partial: "Preparation interrupted", failed: "Preparation failed", completed: "Draft saved", cancelled: "Stopped",
 };
 const historyLabels = {
-    confirmed: "Inputs confirmed", checking: "Checking evidence", rescheduled: "Worker retry scheduled",
+    delegated: "Contract review delegated by Assistant", confirmed: "Inputs confirmed", checking: "Checking evidence", rescheduled: "Worker retry scheduled",
     worker_failed: "Worker failed", scope_changed: "Evidence changed", prepared: "Private report prepared",
     expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", saved: "Shared with Matter",
 };
@@ -103,6 +103,15 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
         {selected && !run && !error && <p role="status">Loading review…</p>}
         {run && <>
             <p role="status">{run.expired ? "Review expired" : labels[run.status]} · Attempt {run.revision} of 5</p>
+            {run.handoff && <details>
+                <summary className="cursor-pointer">Assistant handoff</summary>
+                <ol className="mt-2 space-y-1 [overflow-wrap:anywhere]">
+                    <li>Master Agent · {run.handoff.coordinator} · Notice ceiling check</li>
+                    <li>Evidence Review · {run.handoff.evidence} · Verified both pinned excerpts</li>
+                    <li>Contract Review · {run.handoff.review} · Compared the operative term with the playbook</li>
+                    <li>Work Product Drafting · {run.handoff.drafting} · Assigned {run.handoff.skill}</li>
+                </ol>
+            </details>}
             {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
             {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
                 <div className="flex flex-wrap gap-3">
