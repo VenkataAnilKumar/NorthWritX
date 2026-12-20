@@ -19,6 +19,7 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
+const workProducts = acceptance || args.includes('--work-products');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
 const filingChecks = args.includes('--research-filings');
@@ -254,7 +255,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
-        WORKERS_MODE:acceptance || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
+        WORKERS_MODE:workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
     if (acceptance) {
         apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
@@ -279,7 +280,10 @@ alter role supabase_auth_admin set search_path=auth;`);
             return fs.readFileSync(workerLog,'utf8').includes('NorthWrit worker process running');
         });
     };
-    if(acceptance) await startWorker();
+    if (workProducts && !researchRuns && !filingChecks) {
+        await startWorker();
+        evidence.runtime.workers = 'separate disposable worker with controlled restarts for claim recovery';
+    }
     console.log('Isolated Auth, PostgREST, API, workers and file storage ready');
     const rest = (resource,body,token=service,method) => request(gatewayUrl+'/rest/v1',resource,token,body,method);
     const account = async name => {
@@ -553,7 +557,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     await check('model catalogue has no configured inference model',async()=>{
         const models=await call(a,'/models/configured');assert.equal(Array.isArray(models)?models.length:models.models.length,0);
     });
-    if(args.includes('--work-products') || acceptance) {
+    if(workProducts) {
         let draft, firstVersion, secondDraftVersion, currentDraftVersion, initial;
         const revisedBody = 'Updated draft. The operative notice period is 30 days. The agreement requires at least $2 million in insurance coverage.';
         const base=`/projects/${matterA.id}/work-products`;
@@ -750,6 +754,84 @@ alter role supabase_auth_admin set search_path=auth;`);
             assert.equal((await call(a, `${drafts}/${origin.work_product.id}`)).notice_evidence_status, undefined);
             const preview = await call(a, reviewPath, inputs);
             assert.equal(preview.excess_days, 2);
+            await check('private contract preparation, changed evidence, expiry, retry, stop and concurrent save', async () => {
+                const runs = reviewPath.replace(/notice-review$/, 'notice-runs');
+                const start = { request_id: crypto.randomUUID(), scope: inputs, preview_sha256: preview.preview_sha256 };
+                await call(a, runs, { ...start, scope: { ...inputs, save: {} } }, 'POST', [400]);
+                await call(a, runs, { ...start, preview_sha256: '0'.repeat(64) }, 'POST', [409]);
+                await stopWorker();
+                const [run, duplicate] = await Promise.all([call(a, runs, start), call(a, runs, start)]);
+                assert.equal(run.id, duplicate.id);
+                assert.equal(run.status, 'queued');
+                // Simulate two workers losing their leases. Only the real worker's final claim may publish.
+                sql(`do $$ declare j public.db_jobs%rowtype; previous public.db_jobs%rowtype;
+                    begin
+                      select * into strict previous from public.claim_db_job(
+                        (select job_id from public.agent_runs where id='${run.id}'));
+                      if previous.payload <> '{}'::jsonb then raise exception 'unexpected notice payload'; end if;
+                      update public.db_jobs set claimed_at=now()-interval '11 minutes' where id=previous.id;
+                      select * into strict j from public.claim_db_job(previous.id);
+                      perform public.prepare_notice_run(previous.id,previous.attempts,previous.claimed_at,
+                        jsonb_build_object('request_id','${run.id}','body','late result'));
+                      if (select status from public.agent_runs where id='${run.id}') <> 'running'
+                        then raise exception 'late notice result was published'; end if;
+                      update public.db_jobs set claimed_at=now()-interval '11 minutes' where id=j.id;
+                    end; $$;`);
+                await startWorker();
+                assert.deepEqual((await call(a, runs)).map(r => r.id), [run.id]);
+                const path = runs + '/' + run.id;
+                const decide = (body, expected) => call(a, path + '/decisions', body, 'POST', expected);
+                await call(a, `/projects/${matter.id}/access`, { email: b.email, role: 'editor' });
+                await call(b, path, undefined, 'GET', [404]);
+                assert.deepEqual(await call(b, runs), []);
+                await call(b, path + '/decisions', { action: 'cancel', revision: 1 }, 'POST', [404]);
+                await call(a, `/projects/${matter.id}/access/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+                const prepared = () => until('private contract report', async () => {
+                    const r = await call(a, path);
+                    assert(['queued','running','review'].includes(r.status), 'unexpected report state ' + r.status);
+                    return r.status === 'review' && r;
+                }, 30000);
+                const first = await prepared();
+                assert.deepEqual(first.events.filter(e => e.event === 'checking').map(e => e.attempt), [1, 2, 3]);
+                assert(first.report.includes(preview.proposed_wording));
+                assert.equal(first.report_id, null);
+                assert.deepEqual(first.finding, preview);
+                const save = r => ({ action: 'save', revision: r.revision, checkpoint: r.checkpoint });
+                await decide({ ...save(first), report: 'override' }, [400]);
+                await updateRules([{ ...rules[0], standard: { ...rules[0].standard, criteria: 'The notice period must not exceed 46 days.' } }]);
+                const hidden = await call(a, path);
+                assert.equal(hidden.current_scope, false);
+                assert.equal(hidden.report, null);
+                assert.equal(hidden.finding, null);
+                assert.equal((await decide(save(first))).status, 'partial');
+                await decide({ action: 'retry', revision: 1 }, [409]);
+                await updateRules(rules);
+                await decide({ action: 'retry', revision: 1 });
+                const second = await prepared();
+                assert.equal(second.revision, 2);
+                sql(`update public.agent_runs set review_until=now()-interval '1 minute' where id='${run.id}'`);
+                const expired = await call(a, path);
+                assert.equal(expired.expired, true);
+                assert.equal(expired.report, null);
+                assert.equal(expired.finding, null);
+                assert.equal(expired.checkpoint, null);
+                assert.equal((await decide(save(second))).events.at(-1).event, 'expired');
+                await decide({ action: 'retry', revision: 2 });
+                const final = await prepared();
+                await decide(save(first), [409]);
+                await decide({ ...save(first), revision: 3 }, [409]);
+                const [saved, replay] = await Promise.all([decide(save(final)), decide(save(final))]);
+                assert.equal(saved.status, 'completed');
+                assert.equal(saved.report_id, replay.report_id);
+                assert.equal(replay.events.filter(e => e.event === 'saved').length, 1);
+                const report = await call(a, drafts + '/' + saved.report_id);
+                assert.equal(report.version.id, run.id);
+                assert.equal(report.version.body, final.report);
+                const other = await call(a, runs, { ...start, request_id: crypto.randomUUID() });
+                const stop = runs + '/' + other.id + '/decisions';
+                assert.equal((await call(a, stop, { action: 'cancel', revision: 1 })).status, 'cancelled');
+                await call(a, stop, save(first), 'POST', [409]);
+            });
             const requestId = crypto.randomUUID();
             const submission = { ...inputs, save: { request_id: requestId, preview_sha256: preview.preview_sha256 } };
             const report = (await call(a, reviewPath, submission)).saved;
@@ -1295,7 +1377,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         });
         evidence.runtime.browser='Chromium connected through candidate Next.js gateway; no mocked API responses';
         evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
-        evidence.runtime.workers='separate disposable worker, paused only for deterministic queued revocation';
+        evidence.runtime.workers = 'separate disposable worker with controlled restarts for claim recovery and revocation';
         evidence.download_limit='New source URLs recheck the issuing account and exact source identity at redemption; original links are denied after revocation. Legacy object-store URLs retain their original expiry.';
     }
     if (reviewArtifacts) {

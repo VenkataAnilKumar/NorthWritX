@@ -1,0 +1,141 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
+import { PillButtonUI } from "@northwrit/ui";
+import { getDocumentFileUrl, noticeRunApi } from "@/app/lib/northwritApi";
+import { userFacingApiError } from "@/app/lib/userFacingError";
+
+const labels = {
+    queued: "Waiting to prepare", running: "Checking evidence", review: "Awaiting your review",
+    partial: "Preparation interrupted", failed: "Preparation failed", completed: "Draft saved", cancelled: "Stopped",
+};
+const historyLabels = {
+    confirmed: "Inputs confirmed", checking: "Checking evidence", rescheduled: "Worker retry scheduled",
+    worker_failed: "Worker failed", scope_changed: "Evidence changed", prepared: "Private report prepared",
+    expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", saved: "Shared with Matter",
+};
+
+type Props = {
+    projectId: string;
+    productId: string;
+    versionId: string;
+    selected: string | null;
+    onSelect: (id: string | null) => void;
+    disabled: boolean;
+    onOpenReport: (id: string) => void;
+};
+
+export function NoticeRuns({ projectId, productId, versionId, selected, onSelect, disabled, onOpenReport }: Props) {
+    const [recent, setRecent] = useState<NoticeRunSummary[]>([]);
+    const [run, setRun] = useState<NoticeRun | null>(null);
+    const [error, setError] = useState("");
+    const [refresh, setRefresh] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const active = useRef<AbortController | null>(null);
+    const locked = useRef(false);
+
+    useEffect(() => {
+        const client = noticeRunApi(projectId, productId, versionId);
+        const controller = new AbortController();
+        const { signal } = controller;
+        active.current = controller;
+        let timer: ReturnType<typeof setTimeout>;
+        async function load() {
+            if (signal.aborted) return;
+            try {
+                if (!selected) {
+                    const list = await client.list(signal);
+                    if (!signal.aborted) setRecent(list);
+                    return;
+                }
+                const next = await client.read(selected, signal);
+                if (signal.aborted) return;
+                setRun(next);
+                if (next.status === "queued" || next.status === "running") timer = setTimeout(load, 1500);
+                else if (next.status === "review" && !next.expired && next.current_scope) {
+                    const remaining = Date.parse(next.review_until!) - Date.now();
+                    timer = setTimeout(load, Math.min(60000, Math.max(5000, remaining)));
+                }
+            } catch (cause) {
+                if (signal.aborted) return;
+                setRun(null);
+                setError(userFacingApiError(cause, "Could not load your private reports."));
+            }
+        }
+        void load();
+        return () => { controller.abort(); clearTimeout(timer); };
+    }, [projectId, productId, versionId, selected, refresh]);
+
+    function reload() {
+        setError("");
+        setRefresh(value => value + 1);
+    }
+
+    async function decide(input: NoticeRunDecision) {
+        if (!run || disabled || locked.current) return;
+        locked.current = true;
+        active.current?.abort();
+        setSaving(true);
+        try {
+            const result = await noticeRunApi(projectId, productId, versionId).decide(run.id, input);
+            setRun(result);
+            if (result.status === "queued") reload();
+        } catch (cause) {
+            setRun(null);
+            setError(userFacingApiError(cause, "Could not confirm the decision. Reload to check the result."));
+        } finally {
+            locked.current = false;
+            setSaving(false);
+        }
+    }
+
+    if (!selected && !recent.length && !error) return null;
+    const blocked = disabled || saving;
+    return <section aria-label="Contract review runs" className="min-w-0 space-y-3 text-sm">
+        <h4 className="font-medium">Your private reviews for this revision</h4>
+        {error && <p role="alert">{error}</p>}
+        {!selected && recent.map(item => <div key={item.id} className="flex flex-wrap items-center gap-2">
+            <PillButtonUI tone="white" disabled={blocked} onClick={() => onSelect(item.id)}
+                aria-label={`Reopen review from ${new Date(item.created_at).toLocaleString()}`}>Reopen review</PillButtonUI>
+            <span className="text-muted-foreground">{new Date(item.created_at).toLocaleString()} · {labels[item.status]}</span>
+        </div>)}
+        {selected && !run && !error && <p role="status">Loading review…</p>}
+        {run && <>
+            <p role="status">{run.expired ? "Review expired" : labels[run.status]} · Attempt {run.revision} of 5</p>
+            {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
+            {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
+                <div className="flex flex-wrap gap-3">
+                    {[run.finding.original, run.finding.amendment].map(({ source }) =>
+                        <a key={source.version_id} className="underline [overflow-wrap:anywhere]" target="_blank" rel="noreferrer"
+                            href={getDocumentFileUrl(source.document_id, source.version_id)}>
+                            {source.filename} · v{source.version_number ?? "?"}
+                        </a>)}
+                </div>
+                <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{run.report}</div>
+                <p>Review by {new Date(run.review_until!).toLocaleString()}. Saving shares this draft with Matter readers. Submit it separately for Folio approval.</p>
+                <PillButtonUI tone="black" disabled={blocked} onClick={() => void decide({
+                    action: "save", revision: run.revision, checkpoint: run.checkpoint!,
+                })}>Save report to Matter</PillButtonUI>
+            </>}
+            {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope &&
+                (run.revision < 5 ? <PillButtonUI tone="white" disabled={blocked}
+                    onClick={() => void decide({ action: "retry", revision: run.revision })}>Retry preparation</PillButtonUI>
+                    : <p>Start a new review to check these inputs again.</p>)}
+            {run.report_id && <PillButtonUI tone="white" disabled={blocked}
+                onClick={() => onOpenReport(run.report_id!)}>Open saved report</PillButtonUI>}
+            <details>
+                <summary className="cursor-pointer">Review history</summary>
+                <ol>{run.events.map((entry, index) => <li key={index}>
+                    {historyLabels[entry.event]} · {new Date(entry.at).toLocaleString()}
+                </li>)}</ol>
+            </details>
+        </>}
+        <div className="flex flex-wrap gap-2">
+            {run && !["completed", "cancelled"].includes(run.status) && <PillButtonUI tone="white" disabled={blocked}
+                onClick={() => void decide({ action: "cancel", revision: run.revision })}>Stop run</PillButtonUI>}
+            {(error || (run && !run.current_scope)) && <PillButtonUI tone="white" disabled={blocked} onClick={reload}>Reload reviews</PillButtonUI>}
+            {selected && <PillButtonUI tone="white" disabled={blocked} onClick={() => onSelect(null)}>All reviews</PillButtonUI>}
+        </div>
+    </section>;
+}

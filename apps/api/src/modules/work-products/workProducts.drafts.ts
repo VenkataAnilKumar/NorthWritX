@@ -13,7 +13,7 @@ const uuid = z.string().uuid();
 const invalidXml = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/u;
 const validText = (value: string, max: number) => Array.from(value).length <= max && !invalidXml.test(value);
 const boundedText = (max: number) => z.string().refine(value => validText(value, max));
-const input = z.object({
+export const draftInput = z.object({
     request_id: uuid, expected_version_id: uuid.nullable(),
     title: z.string().trim().min(1).refine(value => validText(value, 200)),
     body: boundedText(100000).refine(value => value.trim().length > 0),
@@ -36,7 +36,7 @@ export async function listWorkProducts(db: Db, actor: Actor, limit: number, offs
 export async function saveWorkProduct(db: Db, actor: Actor, workProductId: string | null, payload: unknown,
     notice?: { productId: string; versionId: string; snapshot: Record<string, unknown> },
 ): Promise<ServiceResult<WorkProductSaveResponse>> {
-    const parsed = input.safeParse(payload);
+    const parsed = draftInput.safeParse(payload);
     if (!parsed.success || (workProductId === null && parsed.data.expected_version_id !== null) || (workProductId !== null && !parsed.data.expected_version_id))
         return failure("validation", "Provide a valid draft and the expected current version (null for a new work product).");
     const access = await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db);

@@ -337,4 +337,4 @@ Selected authority treatment RS10, multi-model comparison RS09, legal hold MT08,
 - [UI specification](../05-design/Northwrit_UI-Spec.md)
 - [NorthWrit and Harvey feature comparison](../03-market/Northwrit_vs_Harvey_Feature-Comparison.md)
 
-**Immediate next action.** Review the 6.0 runtime recommendation with the selected owners. Apply the run contract to Contract Intake & Review and test live inference cancellation and scoped memory. Retain the [AG03 filing regression](NorthWrit-Phase-6A-Filing.md) for each selected adapter. [Runtime evaluation](NorthWrit-Phase-6-Runtime-Evaluation.md) · [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)
+**Immediate next action.** Review the 6.0 runtime recommendation with the selected owners. Extend the [resumable contract notice review](NorthWrit-Phase-6A-Contract-Review.md) to Master Agent intake and specialist handoff. Test live inference cancellation and scoped memory. Retain the [AG03 filing regression](NorthWrit-Phase-6A-Filing.md) for each selected adapter. [Runtime evaluation](NorthWrit-Phase-6-Runtime-Evaluation.md) · [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)

@@ -1,5 +1,6 @@
 import type {
     MatterMetadataInput,
+    NoticeRun, NoticeRunSummary, NoticeRunStart, NoticeRunDecision,
     NoticeReviewInput,
     NoticeReviewResult,
     ResearchAssessment,
@@ -4822,6 +4823,19 @@ export function recordDraftClaimAssessment(projectId: string, id: string, versio
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
 }
+export function noticeRunApi(projectId: string, id: string, versionId: string) {
+    const base = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-runs`;
+    const post = (path: string, input: NoticeRunStart | NoticeRunDecision) => apiRequest<NoticeRun>("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    });
+    return {
+        list: (signal: AbortSignal) => apiRequest<NoticeRunSummary[]>("work_products.read", base, { signal }),
+        start: (input: NoticeRunStart) => post(base, input),
+        read: (runId: string, signal: AbortSignal) => apiRequest<NoticeRun>("work_products.read", `${base}/${encodeURIComponent(runId)}`, { signal }),
+        decide: (runId: string, input: NoticeRunDecision) => post(`${base}/${encodeURIComponent(runId)}/decisions`, input),
+    };
+}
+
 export function reviewDraftNotice(projectId: string, id: string, versionId: string, input: NoticeReviewInput): Promise<NoticeReviewResult> {
     const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-review`;
     return apiRequest("work_products.save", path, {

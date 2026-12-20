@@ -219,18 +219,30 @@ test("connected matter source draft export and two-user revocation", async ({ br
             } });
             expect(staleSave.status()).toBe(409);
             expect((await owner.request.put(playbookPath, { data: { content: playbook.content } })).status()).toBe(200);
-            const savedResponse = owner.waitForResponse(response => response.url().endsWith("/notice-review"));
-            await notice.getByRole("button", { name: "Save draft review report", exact: true }).click();
+            const started = owner.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/notice-runs"));
+            await notice.getByRole("button", { name: "Prepare private report" }).click();
+            const startResponse = await started;
+            expect(startResponse.status()).toBe(200);
+            const run = await startResponse.json();
+            expect(run.report_id).toBeNull();
+            await owner.reload({ waitUntil: "domcontentloaded" });
+            await owner.getByRole("button", { name: /^Supplier notice review inputs/ }).click();
+            const reviews = owner.getByRole("region", { name: "Contract review runs" });
+            await reviews.getByRole("button", { name: /^Reopen review/ }).click();
+            await expect(reviews).toContainText(finding.proposed_wording, { timeout: 30000 });
+            const savedResponse = owner.waitForResponse(response => response.url().endsWith(`/notice-runs/${run.id}/decisions`));
+            await reviews.getByRole("button", { name: "Save report to Matter" }).click();
             const savedNotice = await savedResponse;
             expect(savedNotice.status()).toBe(200);
-            const savedFinding = await savedNotice.json();
-            noticeReportPath = `/api/projects/${fixture.matterId}/work-products/${savedFinding.saved.work_product.id}`;
-            const replay = await owner.request.post(path, { data: savedNotice.request().postDataJSON() });
+            const savedRun = await savedNotice.json();
+            expect(savedRun.status).toBe("completed");
+            noticeReportPath = `/api/projects/${fixture.matterId}/work-products/${savedRun.report_id}`;
+            const savedFinding = { saved: await (await owner.request.get(noticeReportPath)).json() };
+            expect(savedFinding.saved.version.id).toBe(run.id);
+            const replay = await owner.request.post(savedNotice.url(), { data: savedNotice.request().postDataJSON() });
             expect(replay.status()).toBe(200);
-            expect((await replay.json()).saved).toMatchObject({
-                idempotent: true, version: { id: savedFinding.saved.version.id },
-            });
-            await notice.getByRole("button", { name: "Open saved report", exact: true }).click();
+            expect(await replay.json()).toEqual(savedRun);
+            await reviews.getByRole("button", { name: "Open saved report", exact: true }).click();
             await expect(owner.getByLabel("Draft text", { exact: true })).toHaveValue(savedFinding.saved.version.body);
             for (const marker of [finding.amendment.excerpt, finding.proposed_wording, finding.rule.snapshot_sha256,
                 "Insurance Schedule", auditQuote]) expect(savedFinding.saved.version.body).toContain(marker);

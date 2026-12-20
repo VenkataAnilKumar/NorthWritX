@@ -54,7 +54,7 @@ Recheck the profile after changing models, prompts, sources, tools or policy. Re
 
 ## 6A — Build the shared run contract
 
-**First implementation.** The [research source check](NorthWrit-Phase-6A-Research-Runs.md) exercises the run contract with an editor-written finding and a transactional internal save. It is limited to configured Research pilot Matters. The [filing checkpoint](NorthWrit-Phase-6A-Filing.md) adds independent action approval and receipt recovery against a disposable synthetic destination. The Contract Intake & Review demonstration, live AG01 workflow, memory isolation and cancellation during inference remain open.
+**First implementation.** The [research source check](NorthWrit-Phase-6A-Research-Runs.md) exercises the run contract with an editor-written finding and a transactional internal save. It is limited to configured Research pilot Matters. The [filing checkpoint](NorthWrit-Phase-6A-Filing.md) adds independent action approval and receipt recovery against a disposable synthetic destination. The [contract notice review](NorthWrit-Phase-6A-Contract-Review.md) lets the editor resume a private report from a pinned draft, then save it for separate Folio approval. Master Agent intake and handoff, the live AG01 workflow, memory isolation and cancellation during inference remain open.
 
 Deliver the following changes in dependency order. API and worker engineering own persistence and execution. Security reviews authorization and the client team verifies the shared run view.
 

@@ -1,0 +1,73 @@
+import { z } from "zod";
+import type { NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
+import { dbJobsEnabled } from "../../lib/dbq/runner";
+import type { Db, DbJobHandler } from "../../lib/dbq/types";
+import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
+import { draftInput } from "./workProducts.drafts";
+import { buildNoticeReport, evaluateNotice, noticeInput } from "./workProducts.noticeReview";
+
+type Context = { projectId: string; userId: string; userEmail?: string; productId: string; versionId: string };
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const start = z.object({
+    request_id: z.string().uuid(), preview_sha256: digest, scope: noticeInput.omit({ save: true }).strict(),
+}).strict();
+const revision = z.number().int().min(1).max(5);
+const decision = z.union([
+    z.object({ action: z.enum(["cancel", "retry"]), revision }).strict(),
+    z.object({ action: z.literal("save"), revision, checkpoint: digest }).strict(),
+]);
+
+async function operation<T extends NoticeRun | NoticeRunSummary[]>(
+    db: Db, ctx: Context, action: "list" | "start" | "read" | NoticeRunDecision["action"],
+    id: string | null, input: object = {},
+): Promise<ServiceResult<T>> {
+    if ((action === "start" || action === "retry") && !dbJobsEnabled())
+        return failure("unavailable", "Report preparation is paused. Try again later.");
+    const { data, error } = await db.rpc("contract_notice_run", {
+        p_project: ctx.projectId, p_actor: ctx.userId, p_product: ctx.productId, p_version: ctx.versionId,
+        p_run: id, p_action: action, p_data: input,
+    });
+    if (error?.code === "P0002" || error?.code === "42501") return failure("not_found", "Review run unavailable.");
+    if (error?.code === "P0001" || error?.code === "55P03")
+        return failure("conflict", "The review, evidence or decision changed. Reload before continuing.");
+    if (error) return internalFailure(error);
+    return ok(data as T);
+}
+
+export async function startNoticeRun(db: Db, ctx: Context, body: unknown): Promise<ServiceResult<NoticeRun>> {
+    const parsed = start.safeParse(body);
+    if (!parsed.success) return failure("validation", "Confirm the notice review inputs and current preview.");
+    const { request_id, preview_sha256, scope } = parsed.data;
+    const result = await evaluateNotice(db, ctx, ctx.productId, ctx.versionId, scope);
+    if (!result.ok) return result;
+    const { finding, snapshot } = result.data;
+    if (preview_sha256 !== finding.preview_sha256)
+        return failure("conflict", "The finding or its evidence changed. Preview it again.");
+    return operation<NoticeRun>(db, ctx, "start", null, { request_id, finding, snapshot });
+}
+
+export function listNoticeRuns(db: Db, ctx: Context) {
+    return operation<NoticeRunSummary[]>(db, ctx, "list", null);
+}
+
+export function readNoticeRun(db: Db, ctx: Context, id: string) {
+    return operation<NoticeRun>(db, ctx, "read", id);
+}
+
+export async function decideNoticeRun(db: Db, ctx: Context, id: string, body: unknown): Promise<ServiceResult<NoticeRun>> {
+    const parsed = decision.safeParse(body);
+    if (!parsed.success) return failure("validation", "Submit a valid decision for this report.");
+    return operation<NoticeRun>(db, ctx, parsed.data.action, id, parsed.data);
+}
+
+export const handleNoticeRun: DbJobHandler = async (db, job) => {
+    if (!job.claimed_at) throw new Error("Missing contract review lease");
+    const claim = { p_job: job.id, p_attempt: job.attempts, p_claimed_at: job.claimed_at };
+    const { data, error } = await db.rpc("prepare_notice_run", { ...claim, p_report: null });
+    if (error) throw new Error("Unable to load contract review");
+    if (!data) return;
+    const draft = draftInput.safeParse(buildNoticeReport(data.product_id, data.version_id, data.id, data.finding));
+    if (!draft.success) throw new Error("Invalid notice report");
+    const published = await db.rpc("prepare_notice_run", { ...claim, p_report: draft.data });
+    if (published.error) throw new Error("Unable to checkpoint contract review");
+};

@@ -849,6 +849,35 @@ export type NoticeReviewResult = {
   audit_excerpt: string | null;
   saved?: WorkProductSaveResponse;
 };
+export type NoticeRunStart = {
+  request_id: string;
+  preview_sha256: string;
+  scope: Omit<NoticeReviewInput, "save">;
+};
+export type NoticeRunDecision =
+  | { action: "retry" | "cancel"; revision: number }
+  | { action: "save"; revision: number; checkpoint: string };
+export type NoticeRunSummary = {
+  id: string;
+  created_at: string;
+  status: "queued" | "running" | "review" | "partial" | "failed" | "completed" | "cancelled";
+};
+export type NoticeRun = NoticeRunSummary & {
+  revision: number;
+  checkpoint: string | null;
+  current_scope: boolean;
+  expired: boolean;
+  review_until: string | null;
+  finding: Omit<NoticeReviewResult, "saved"> | null;
+  report: string | null;
+  report_id: string | null;
+  events: {
+    at: string; revision: number; attempt?: number;
+    event: "confirmed" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
+      "prepared" | "expired" | "cancelled" | "retried" | "saved";
+  }[];
+};
+
 export type WorkProductReadResponse = {
   work_product: WorkProduct;
   version: WorkProductVersion;

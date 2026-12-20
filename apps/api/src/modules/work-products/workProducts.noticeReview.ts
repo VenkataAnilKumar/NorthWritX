@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { NoticeReviewEvidence, NoticeReviewResult, WorkProductSource } from "@northwrit/contracts";
+import type { NoticeReviewEvidence, NoticeReviewResult, WorkProductSource, WorkProductDraftInput } from "@northwrit/contracts";
 import { checkProjectAccess } from "../../lib/access";
 import { can } from "../../lib/permissions";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
@@ -13,7 +13,7 @@ type Actor = { projectId: string; userId: string; userEmail?: string };
 const quote = (max: number) => z.string().trim().min(1).max(max);
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const clause = z.object({ source_index: z.number().int().min(0).max(49), excerpt: quote(1000) }).strict();
-const input = z.object({
+export const noticeInput = z.object({
     playbook_id: z.string().uuid(),
     rule_id: quote(100),
     original: clause,
@@ -75,8 +75,8 @@ async function readNoticeRule(db: Db, actor: Actor, orgId: string | null, playbo
     }
 }
 
-export async function reviewNoticePeriod(db: Db, actor: Actor, productId: string, versionId: string, payload: unknown): Promise<ServiceResult<NoticeReviewResult>> {
-    const parsed = input.safeParse(payload);
+export async function evaluateNotice(db: Db, actor: Actor, productId: string, versionId: string, payload: unknown) {
+    const parsed = noticeInput.safeParse(payload);
     if (!parsed.success || parsed.data.original.source_index === parsed.data.amendment.source_index)
         return failure("validation", "Select distinct agreement and amendment versions, exact excerpts and a playbook rule.");
     const access = await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db);
@@ -113,9 +113,7 @@ export async function reviewNoticePeriod(db: Db, actor: Actor, productId: string
     if ((missing && !agreement.indexed.includes(missing)) || (audit && !hasUniquePassage(agreement.indexed, audit)))
         return failure("validation", "Enter the schedule name and audit excerpt exactly as they appear in the agreement.");
 
-    const sources = [agreementSource, amendmentSource].map(({ document_id, version_id, content_sha256, locator }) => ({
-        document_id, version_id, content_sha256, ...(locator ? { locator } : {}),
-    }));
+    const sources = noticeSources(agreementSource, amendmentSource);
     const { data, error } = await db.rpc("capture_work_product_notice_evidence", {
         p_project_id: actor.projectId, p_actor_id: actor.userId, p_actor_email: actor.userEmail ?? null,
         p_playbook_id: playbook_id, p_rule_id: rule_id, p_rule: rule.data.rule,
@@ -138,10 +136,21 @@ export async function reviewNoticePeriod(db: Db, actor: Actor, productId: string
     if (save && save.preview_sha256 !== preview_sha256)
         return failure("conflict", "The review evidence or rule changed. Preview the finding again before saving.");
 
-    if (!save) return ok({ preview_sha256, ...finding });
+    return ok({ finding: { preview_sha256, ...finding }, snapshot, save });
+}
 
-    const report = await saveWorkProduct(db, actor, null, {
-        request_id: save.request_id,
+function noticeSources(agreementSource: WorkProductSource, amendmentSource: WorkProductSource) {
+    return [agreementSource, amendmentSource].map(({ document_id, version_id, content_sha256, locator }) => ({
+        document_id, version_id, content_sha256, ...(locator ? { locator } : {}),
+    }));
+}
+
+export function buildNoticeReport(productId: string, versionId: string, requestId: string, finding: NoticeReviewResult): WorkProductDraftInput {
+    const { rule: selectedRule, excess_days: excess, proposed_wording: proposed, missing_schedule: missing, audit_excerpt: audit } = finding;
+    const { playbook_id, id: rule_id } = selectedRule;
+    const sources = noticeSources(finding.original.source, finding.amendment.source);
+    return {
+        request_id: requestId,
         expected_version_id: null,
         title: "Contract notice review",
         scope: `Notice review from Matter Draft ${productId}, revision ${versionId}.`,
@@ -156,7 +165,16 @@ export async function reviewNoticePeriod(db: Db, actor: Actor, productId: string
             missing ? `Unavailable evidence (reported by reviewer) · ${missing}` : "",
             audit ? `Counsel follow-up · audit rights outside this notice review\n“${audit}”` : "",
         ].filter(Boolean).join("\n\n"),
-    }, { productId, versionId, snapshot });
+    };
+}
+
+export async function reviewNoticePeriod(db: Db, actor: Actor, productId: string, versionId: string, payload: unknown): Promise<ServiceResult<NoticeReviewResult>> {
+    const result = await evaluateNotice(db, actor, productId, versionId, payload);
+    if (!result.ok) return result;
+    const { finding, snapshot, save } = result.data;
+    if (!save) return ok(finding);
+    const report = await saveWorkProduct(db, actor, null, buildNoticeReport(productId, versionId, save.request_id, finding),
+        { productId, versionId, snapshot });
     if (!report.ok) return report;
-    return ok({ preview_sha256, ...finding, saved: report.data });
+    return ok({ ...finding, saved: report.data });
 }

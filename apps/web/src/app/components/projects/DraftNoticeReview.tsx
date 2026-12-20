@@ -5,8 +5,9 @@ import type { NoticeReviewEvidence, NoticeReviewInput, NoticeReviewResult, WorkP
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { FORM_CONTROL_GLASS_CLASS, FormTextInput, FieldLabel } from "@/app/components/ui/form-field";
 import { ModalTextarea } from "@/app/components/modals/ModalTextarea";
-import { getDocumentFileUrl, listPlaybooks, reviewDraftNotice, type Playbook } from "@/app/lib/northwritApi";
+import { getDocumentFileUrl, listPlaybooks, noticeRunApi, reviewDraftNotice, type Playbook } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
+import { NoticeRuns } from "./NoticeRuns";
 
 function Evidence({ label, item }: { label: string; item: NoticeReviewEvidence }) {
     const { source, excerpt } = item;
@@ -34,6 +35,8 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
     const [result, setResult] = useState<NoticeReviewResult | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [runId, setRunId] = useState<string | null>(null);
+    const requestId = useRef<string | null>(null);
     const pending = useRef<NoticeReviewInput | null>(null);
     const lock = useRef(false);
     const playbook = playbooks?.find(item => item.id === playbookId);
@@ -55,6 +58,7 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
     }
 
     function discardPreview() {
+        requestId.current = null;
         pending.current = null;
         setResult(null);
         setError("");
@@ -93,6 +97,30 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
         void run(request);
     }
 
+    async function prepare() {
+        if (disabled || !result || !pending.current || lock.current) return;
+        lock.current = true;
+        setBusy(true);
+        setError("");
+        try {
+            const scope = { ...pending.current };
+            delete scope.save;
+            requestId.current ??= crypto.randomUUID();
+            const prepared = await noticeRunApi(projectId, version.work_product_id, version.id).start({
+                request_id: requestId.current, preview_sha256: result.preview_sha256, scope,
+            });
+            discardPreview();
+            setPlaybooks(null);
+            setPlaybookId("");
+            setRunId(prepared.id);
+        } catch (cause) {
+            setError(userFacingApiError(cause, "Could not start preparation. Try again."));
+        } finally {
+            lock.current = false;
+            setBusy(false);
+        }
+    }
+
     function save() {
         if (disabled || !result || !pending.current || lock.current) return;
         pending.current.save ??= { request_id: crypto.randomUUID(), preview_sha256: result.preview_sha256 };
@@ -104,6 +132,11 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
         {!playbooks && <PillButtonUI tone="white" disabled={disabled || busy} onClick={() => void loadPlaybooks()}>
             {busy ? "Loading playbooks…" : "Review contract notice"}
         </PillButtonUI>}
+        {playbooks && <PillButtonUI tone="white" disabled={busy} onClick={() => {
+            discardPreview();
+            setPlaybooks(null);
+            setPlaybookId("");
+        }}>Close notice review</PillButtonUI>}
         {playbooks && !playbooks.length && <>
             <p className="text-sm text-muted-foreground">Create a playbook in this workspace or ask its owner to run this review.</p>
             <PillButtonUI tone="white" disabled={disabled || busy} onClick={() => void loadPlaybooks()}>Reload playbooks</PillButtonUI>
@@ -182,8 +215,14 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
                 <PillButtonUI tone="white" disabled={disabled || busy} onClick={() => onOpenReport(result.saved!.work_product.id)}>Open saved report</PillButtonUI>
             </div> : <div className="space-y-2">
                 <p className="text-muted-foreground">Saving shares the quoted rule, excerpts and proposed wording with readers of this Matter.</p>
-                <PillButtonUI tone="black" disabled={disabled || busy} onClick={save}>Save draft review report</PillButtonUI>
+                <p>Prepare privately to review the full report now or reopen it from this draft later.</p>
+                <div className="flex flex-wrap gap-2">
+                    <PillButtonUI tone="white" disabled={disabled || busy} onClick={() => void prepare()}>Prepare private report</PillButtonUI>
+                    <PillButtonUI tone="black" disabled={disabled || busy} onClick={save}>Save draft review report</PillButtonUI>
+                </div>
             </div>}
         </div>}
+        {!playbooks && <NoticeRuns key={runId ?? "recent"} projectId={projectId} productId={version.work_product_id}
+            versionId={version.id} selected={runId} onSelect={setRunId} disabled={disabled || busy} onOpenReport={onOpenReport} />}
     </section></GlassCardUI>;
 }

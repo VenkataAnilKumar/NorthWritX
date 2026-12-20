@@ -6,6 +6,7 @@ import { sendServiceFailure } from "../../lib/serviceResult";
 import { UUID_PATTERN } from "../../lib/uuid";
 import { buildContentDisposition } from "../../lib/storage";
 import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources, reviewWorkProductClaims } from "./workProducts.service";
+import { startNoticeRun, listNoticeRuns, readNoticeRun, decideNoticeRun } from "./workProducts.service";
 import { exportApprovedWorkProduct, manageWorkProductReviewer, reviewNoticePeriod, reviewWorkProductRevision } from "./workProducts.service";
 
 export const workProductsRouter = Router({ mergeParams: true });
@@ -16,7 +17,7 @@ workProductsRouter.use((req,res,next) => {
     if (!UUID_PATTERN.test(String(req.params.projectId))) return void res.status(400).json({ detail: "Invalid matter identifier." });
     next();
 });
-for (const key of ["workProductId","versionId","recoveryId"]) workProductsRouter.param(key, (_req,res,next,value: string) => {
+for (const key of ["workProductId","versionId","recoveryId","runId"]) workProductsRouter.param(key, (_req,res,next,value: string) => {
     if (!UUID_PATTERN.test(value)) return void res.status(400).json({ detail: "Invalid work-product identifier." });
     next();
 });
@@ -102,6 +103,35 @@ workProductsRouter.post("/:workProductId/versions/:versionId/claim-review", asyn
     if (!result.ok) return void sendServiceFailure(res,result);
     res.json(result.data);
 }));
+const noticeContext = (req: Request, res: Response) => ({
+    ...actor(req, res), productId: String(req.params.workProductId), versionId: String(req.params.versionId),
+});
+const noticeRuns = "/:workProductId/versions/:versionId/notice-runs";
+
+workProductsRouter.get(noticeRuns, asyncRoute(async (req, res) => {
+    const result = await listNoticeRuns(createServerSupabase(), noticeContext(req, res));
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+workProductsRouter.post(noticeRuns, asyncRoute(async (req, res) => {
+    const result = await startNoticeRun(createServerSupabase(), noticeContext(req, res), req.body);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+workProductsRouter.get(noticeRuns + "/:runId", asyncRoute(async (req, res) => {
+    const result = await readNoticeRun(createServerSupabase(), noticeContext(req, res), req.params.runId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+workProductsRouter.post(noticeRuns + "/:runId/decisions", asyncRoute(async (req, res) => {
+    const result = await decideNoticeRun(createServerSupabase(), noticeContext(req, res), req.params.runId, req.body);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
 workProductsRouter.post("/:workProductId/versions/:versionId/notice-review", asyncRoute(async (req, res) => {
     const result = await reviewNoticePeriod(createServerSupabase(), actor(req, res), req.params.workProductId, req.params.versionId, req.body);
     if (!result.ok) return void sendServiceFailure(res, result);
