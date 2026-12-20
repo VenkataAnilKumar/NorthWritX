@@ -11,7 +11,7 @@ async function stop(child) {
     if (child.exitCode === null) await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 5000))]);
     try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
 }
-exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, shield = false, research = false, production = false }) {
+exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, shield = false, research = false, routing = false, production = false }) {
     const remoteEndpoint = process.env.NORTHWRIT_PLAYWRIGHT_ENDPOINT;
     if (remoteEndpoint) {
         const endpoint = new URL(remoteEndpoint);
@@ -34,6 +34,9 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     config = config.replace('import { releaseName } from "@northwrit/client";', 'const releaseName = () => "northwrit-acceptance";');
     config = config.replace('path.resolve(__dirname, "../..")', JSON.stringify(shadowRepo));
     config = config.replace('webpack: (config) => {', 'webpack: (config) => { config.cache = false;');
+    // Keep the warmed routes in memory through login and local inference on slower hosts.
+    if (routing && !production) config = config.replace('const nextConfig: NextConfig = {',
+        'const nextConfig: NextConfig = { onDemandEntries: { maxInactiveAge: 600000, pagesBufferLength: 10 },');
     fs.writeFileSync(path.join(shadow, 'next.config.ts'), config);
     const ts = require(path.join(app, 'node_modules/typescript'));
     const parsed = ts.parseConfigFileTextToJson('tsconfig.json', fs.readFileSync(path.join(app, 'tsconfig.json'), 'utf8'));
@@ -45,7 +48,7 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     const manifest = path.join(work, 'browser-fixture.json');
     fs.writeFileSync(manifest, JSON.stringify(fixture), { mode: 0o600 });
     const configPath = path.join(work, 'playwright.config.cjs');
-    const specialProject = research ? "research" : shield ? "shield" : ai ? "ai" : null;
+    const specialProject = routing ? "routing" : research ? "research" : shield ? "shield" : ai ? "ai" : null;
     const browserProject = specialProject ? `isolated-matter-${specialProject}` : "isolated-matter";
     const extraProjects = specialProject
         ? `module.exports.projects = [{ name: ${JSON.stringify(browserProject)}, testMatch: ${JSON.stringify(`**/matter-${specialProject}-acceptance.spec.ts`)} }];`
@@ -82,7 +85,9 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
         signal.throwIfAborted();
         server = spawnNext([...(production ? ['start', shadow] : ['dev', shadow, '--webpack']), '--port',String(webPort),'--hostname','127.0.0.1']);
         const aiRoutes = ai || shield ? [`/projects/${fixture.matterId}/assistant/chat/${fixture.chatId}`] : [];
-        const routes = research
+        const routes = routing
+            ? ['/login', `/projects/${fixture.matterId}/assistant`, `/projects/${fixture.matterId}/drafts`, '/api/auth/session']
+            : research
             ? ['/login', `/projects/${fixture.matterId}/overview`, `/projects/${fixture.matterId}/research`, '/api/auth/session']
             : shield
             ? ['/login', ...aiRoutes, '/api/auth/session']

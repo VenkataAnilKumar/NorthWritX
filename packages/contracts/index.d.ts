@@ -849,6 +849,23 @@ export type NoticeReviewResult = {
   audit_excerpt: string | null;
   saved?: WorkProductSaveResponse;
 };
+export type WorkflowSuggestionInput = { request_id: string; task: string };
+export type WorkflowSuggestion = {
+  id: string;
+  status: "queued" | "running" | "cancelled" | "failed" | "completed";
+  created_at: string;
+  model: "qwen2.5:3b";
+  route: "notice" | "research" | "none" | null;
+  events: {
+    event: "queued" | "claimed" | "preparing" | "inference" | "suggested" | "cancelled" |
+      "denied" | "expired" | "invalid_output" | "unavailable" | "worker_failed";
+    at: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    elapsedMs?: number;
+  }[];
+};
+
 export type NoticeIntake = {
   goal: "check_notice_ceiling";
   output: "private_report";

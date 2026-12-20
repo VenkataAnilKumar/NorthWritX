@@ -1,5 +1,6 @@
 import type {
     MatterMetadataInput,
+    WorkflowSuggestion, WorkflowSuggestionInput,
     NoticeRun, NoticeRunSummary, NoticeRunStart, NoticeRunDecision,
     NoticeReviewInput,
     NoticeReviewResult,
@@ -4783,6 +4784,20 @@ export function saveResearchAssessment(
     return apiRequest("research.save", `${researchMemoPath(projectId)}/${encodeURIComponent(memoId)}/assessments`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
+}
+
+export function workflowSuggestions(projectId: string) {
+    const base = `/projects/${encodeURIComponent(projectId)}/workflow-suggestions`;
+    return {
+        latest: (signal: AbortSignal) => apiRequest<WorkflowSuggestion | null>("assistant.suggestions", base, { signal }),
+        read: (id: string, signal: AbortSignal) => apiRequest<WorkflowSuggestion>("assistant.suggestions",
+            `${base}/${encodeURIComponent(id)}`, { signal }),
+        start: (input: WorkflowSuggestionInput) => apiRequest<WorkflowSuggestion>("assistant.suggestions", base, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+        }),
+        cancel: (id: string) => apiRequest<WorkflowSuggestion>("assistant.suggestions",
+            `${base}/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+    };
 }
 
 // Matter drafts use cookie authentication and immutable, explicitly selected revisions.
