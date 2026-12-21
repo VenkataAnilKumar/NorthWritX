@@ -157,6 +157,7 @@ export function useProjectWorkspace() {
 function activeSectionFromSegments(
     segments: string[],
 ): ProjectWorkspaceSection {
+    if (segments[0] === "agents") return "agents";
     if (segments[0] === "drafts") return "drafts";
     if (segments[0] === "research") return "research";
     if (segments[0] === "overview") return "overview";
@@ -169,7 +170,7 @@ function shouldShowWorkspaceShell(segments: string[]) {
     if (segments.length === 0) return true;
     if (segments.length === 2 && segments[0] === "folders") return true;
     if (segments.length !== 1) return false;
-    return segments[0] === "research" || segments[0] === "drafts" || segments[0] === "overview" || segments[0] === "assistant" || segments[0] === "tabular-reviews";
+    return segments[0] === "agents" || segments[0] === "research" || segments[0] === "drafts" || segments[0] === "overview" || segments[0] === "assistant" || segments[0] === "tabular-reviews";
 }
 
 export function ProjectWorkspaceProvider({
@@ -189,7 +190,7 @@ export function ProjectWorkspaceProvider({
     const [projectLoading, setProjectLoading] = useState(true);
     const [searchBySection, setSearchBySection] = useState<
         Record<ProjectWorkspaceSection, string>
-    >({ overview: "", documents: "", assistant: "", reviews: "", drafts: "", research: "" });
+    >({ overview: "", documents: "", assistant: "", reviews: "", drafts: "", research: "", agents: "" });
     const [projectChats, setProjectChats] = useState<Chat[] | null>(null);
     const [projectChatsLoading, setProjectChatsLoading] = useState(false);
     const [accessModalOpen, setAccessModalOpen] = useState(false);
@@ -772,6 +773,8 @@ export function ProjectSectionToolbar({
                           { id: "documents", label: "Documents" },
                           { id: "assistant", label: "Conversations" },
                           { id: "reviews", label: "Reviews" },
+                          ...(project?.id === projectId && project.research_drafting_enabled
+                              ? [{ id: "agents", label: "Agents" }] : []),
                           { id: "drafts", label: "Drafts" },
                           ...(project?.research_fixture_enabled || project?.research_ontario_collection ? [{ id: "research", label: "Research" }] : []),
                       ]
@@ -779,7 +782,7 @@ export function ProjectSectionToolbar({
             active={activeSection}
             onChange={(next) => {
                 const href =
-                    next === "drafts" || next === "research"
+                    next === "agents" || next === "drafts" || next === "research"
                         ? `/projects/${projectId}/${next}`
                         : next === "overview"
                         ? `/projects/${projectId}/overview`

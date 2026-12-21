@@ -6,6 +6,7 @@ import { mapWithConcurrency } from "../../lib/concurrency";
 import { can } from "../../lib/permissions";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { resolveWorkProductSources } from "../documents/documents.service";
+import { currentMemoOrigin } from "../research/research.service";
 import { renderDraftDocx } from "./workProducts.docx";
 
 type Actor = { projectId: string; userId: string; userEmail?: string };
@@ -55,7 +56,12 @@ export async function saveWorkProduct(db: Db, actor: Actor, workProductId: strin
     if (error?.code === "P0002") return failure("not_found", "Matter or work product not found.");
     if (error?.code === "42501") return failure("forbidden", "Editing matter content requires editor access.");
     if (error?.code === "P0001" || error?.code === "55P03") return failure("conflict", "The draft, request identity or evidence changed. Reload and review before saving.");
-    return error ? internalFailure(error) : ok(data as WorkProductSaveResponse);
+    if (error) return internalFailure(error);
+    const saved = data as WorkProductSaveResponse;
+    if (!saved.work_product.research_memo_id) return ok(saved);
+    const origin = await currentMemoOrigin(db, actor, saved.work_product.id, saved.version.body);
+    // The revision has already committed. A failed follow-up check cannot undo it.
+    return ok({ ...saved, evidence_status: origin.ok && origin.data ? "current" as const : "changed_or_unavailable" as const });
 }
 
 async function productAccess(db: Db, actor: Actor, id: string) {
@@ -86,7 +92,12 @@ export async function readWorkProductVersion(db: Db, actor: Actor, id: string, v
     ]);
     if (notice?.error) return internalFailure(notice.error);
     const noticeStatus = notice?.data ? { notice_evidence_status: notice.data as WorkProductReadResponse["notice_evidence_status"] } : {};
-    if (sources.ok) return ok({ work_product: access.data.product, version, evidence_status: "current", ...noticeStatus });
+    if (sources.ok) {
+        const product = access.data.product;
+        const origin = product.research_memo_id ? await currentMemoOrigin(db, actor, product.id, version.body) : ok(true);
+        if (!origin.ok) return origin;
+        return ok({ work_product: product, version, evidence_status: origin.data ? "current" : "changed_or_unavailable", ...noticeStatus });
+    }
     if (sources.kind !== "conflict") return sources;
 
     // The batch resolver fails if any source is unavailable. Resolve each
@@ -153,6 +164,11 @@ export async function exportWorkProductVersion(db: Db, actor: Actor, id: string,
     const sources: WorkProductSourceRef[] = draft.data.version.sources;
     const final = await resolveWorkProductSources(db, { ...actor, sources });
     if (!final.ok) return final;
+    if (access.data.product.research_memo_id) {
+        const origin = await currentMemoOrigin(db, actor, id, draft.data.version.body);
+        if (!origin.ok) return origin;
+        if (!origin.data) return failure("conflict", "The source memo changed. Reopen Research before exporting.");
+    }
     const title = draft.data.version.title.replace(/[\\/\x00-\x1f\x7f]/g, "_");
     return ok({ bytes, filename: `${title} - draft r${draft.data.version.revision}.docx` });
 }

@@ -95,7 +95,7 @@ Use two authorized sessions, another matter and an unrelated tenant. Put distinc
 
 ### Research-to-Memo acceptance · AG01
 
-**Pilot scope.** The [live Research memo](NorthWrit-Phase-6B-Live-Research-Memo.md) supports an editable application, six reviewer decisions and an approved DOCX. General Folio integration and independent legal evaluation of generated work remain open.
+**Pilot scope.** The [live Research memo](NorthWrit-Phase-6B-Live-Research-Memo.md) supports an editable application, six reviewer decisions and an approved DOCX. The [Agents workspace and Folio handoff](NorthWrit-Phase-6B-Memo-Workspace.md) support resuming the same run and starting a separately editable working copy after approval. Pre-approval general Folio editing and independent legal evaluation remain open.
 
 The [Phase 5 browser test](../../tests/browser/e2e/matter-research-acceptance.spec.ts) supplies the finding manually. Keep that regression and add a separate connected journey. Supply only the question, facts, matter, jurisdiction, date and permitted collection. Keep expected findings outside the model input.
 
@@ -107,6 +107,8 @@ The [Phase 5 browser test](../../tests/browser/e2e/matter-research-acceptance.sp
 Record the result independently of contract review. Broader Canadian Research specialization depends on accepted sources and evaluation. [AG01 user story](../04-specs/Northwrit_User-Stories.md#us-ag01-bounded-research-to-memo-workflow-run-trail--checkpoints-ag01-ag02-ag03-p0)
 
 ### Agent Studio and workspace acceptance
+
+**Current scope.** The configured Matter reviewer can start and resume the [Research to Memo agent](NorthWrit-Phase-6B-Memo-Workspace.md) in Agents or Research. The multi-agent catalog, Assistant and Workflows entry points for this run, and a shared approval inbox remain open.
 
 **Workspace design.** Open **Agents → Runs** on the shared history. Show the step list, selected work product and supporting passage together. On narrow screens, restore the selected finding and keyboard focus after source inspection. Provide accessible progress updates, empty states, actionable errors and recovery after reconnect. Expose My Agents, Skills and Approvals as their operations pass acceptance. Keep the workflow catalog in Workflows and authorized sources in Library → Knowledge.
 

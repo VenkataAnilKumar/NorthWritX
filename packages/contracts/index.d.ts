@@ -784,6 +784,8 @@ export type WorkProductVersion = {
   created_at: string;
 };
 export type WorkProduct = {
+  research_memo_id?: string | null;
+  research_revision?: number | null;
   id: string;
   project_id: string;
   title: string;
@@ -794,6 +796,7 @@ export type WorkProduct = {
 
 export type NoticeEvidenceStatus = "current" | "changed_or_unavailable";
 export type WorkProductSaveResponse = {
+  evidence_status?: "current" | "changed_or_unavailable";
   work_product: WorkProduct;
   version: WorkProductVersion;
   idempotent: boolean;
@@ -1114,8 +1117,9 @@ export type MemoDraftVersion = {
     finding: string;
     checks?: MemoClaimCheck[];
 };
-export type MemoDraftSummary = { id: string; status: ResearchRunStatus; revision: number; created_at: string };
-export type MemoDraftRun = Omit<MemoDraftSummary, "created_at"> & {
+export type MemoDraftSummary = { phase: string; last_event: string; updated_at: string; id: string; status: ResearchRunStatus; revision: number; created_at: string };
+export type MemoDraftRun = Pick<MemoDraftSummary, "id" | "status" | "revision"> & {
+    folio_id?: string | null;
     input: MemoScenario & { phase: "sources" | "claims" | "changes" | "approval"; attempts: number; versions: MemoDraftVersion[] };
     events: { event: string; at: string; revision: number; inputTokens?: number; outputTokens?: number; elapsedMs?: number }[];
     model: string;
@@ -1126,5 +1130,5 @@ export type MemoDraftRun = Omit<MemoDraftSummary, "created_at"> & {
 };
 export type MemoDraftIndex = { scenario: MemoScenario; runs: MemoDraftSummary[]; enabled: boolean };
 export type MemoDraftDecision = { action: "cancel" | "retry" } | ({ checkpoint: string; revision: number } & (
-    { action: "draft" | "approve" } | { action: "assess"; checks: MemoClaimCheck[] } | { action: "revise"; analysis: string }
+    { action: "draft" | "approve" | "folio" } | { action: "assess"; checks: MemoClaimCheck[] } | { action: "revise"; analysis: string }
 ));

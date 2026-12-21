@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { Download, Plus, Save } from "lucide-react";
@@ -27,7 +28,7 @@ const dateLabel = (value: string) => new Date(value).toLocaleString();
 const readySource = (doc: Document) => Boolean(doc.current_version_id && /^[a-f0-9]{64}$/.test(doc.content_sha256 ?? ""));
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function ProjectDrafts({ noticeIntake = false }: { noticeIntake?: boolean }) {
+export function ProjectDrafts({ noticeIntake = false, initialProduct }: { noticeIntake?: boolean; initialProduct?: string }) {
     const { user } = useAuth();
     const { projectId, project, projectLoading, canDo } = useProjectWorkspace();
     if (projectLoading || !project || project.id !== projectId || !user) return <>
@@ -38,11 +39,11 @@ export function ProjectDrafts({ noticeIntake = false }: { noticeIntake?: boolean
         </section>
     </>;
     // A different matter or access role must never inherit this editor's async callbacks or text.
-    return <MatterDraftWorkspace noticeIntake={noticeIntake} key={`${user.id}:${projectId}:${project.access_role}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
+    return <MatterDraftWorkspace initialProduct={initialProduct} noticeIntake={noticeIntake} key={`${user.id}:${projectId}:${project.access_role}:${initialProduct ?? ""}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
 }
 
-function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake }: { project: Project; canEdit: boolean; userId: string; noticeIntake: boolean }) {
-    const state = useMatterDrafts(project.id, canEdit);
+function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake, initialProduct }: { initialProduct?: string; project: Project; canEdit: boolean; userId: string; noticeIntake: boolean }) {
+    const state = useMatterDrafts(project.id, canEdit, initialProduct);
     const recovery = useMatterDraftRecovery(project.id,userId,canEdit,state);
     const busy = state.busy || recovery.busy;
     const [discarding,setDiscarding] = useState(false);
@@ -148,6 +149,13 @@ function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake }: { proj
                                         {canEdit && !state.historical && <PillButtonUI tone="black" type="submit" disabled={!editable || state.conflict || !state.fields.title.trim() || !state.fields.body.trim() || (!state.dirty && !state.creating)}><Save aria-hidden="true" className="h-4 w-4" />Save revision</PillButtonUI>}
                                     </div>
                                 </div>
+                                {selected?.work_product.research_memo_id && <aside aria-label="Folio source memo" className="space-y-1 text-sm">
+                                    <p>Folio working copy · Research memo revision {selected.work_product.research_revision}</p>
+                                    <p className="text-muted-foreground">Edits stay in this draft. Preserve the five statutory passages and copyright notice for export.</p>
+                                    <Link className="underline underline-offset-4" href={{ pathname: `/projects/${project.id}/research`,
+                                        query: { memo: selected.work_product.research_memo_id } }}>Review original memo and citations</Link>
+                                    {selected.evidence_status !== "current" && <p role="alert">Check the original approval, quotations and attribution before exporting.</p>}
+                                </aside>}
                                 {state.conflict && <div className="space-y-2 text-sm"><p role="status">Save conflict: the draft or its sources changed. Your text is preserved. Copy any edits you need, then reload the current revision and review its source references.</p>{selected && <PillButtonUI tone="white" disabled={busy} onClick={() => request(() => void state.open(selected.work_product.id))}>Reload current revision</PillButtonUI>}{!selected && <p>For a new draft, review and change its source references, then retry saving.</p>}</div>}
                                 {selected?.evidence_status === "changed_or_unavailable" && <p role="status" className="text-sm text-muted-foreground">Sources changed or are unavailable. Export is blocked. Review the references in a new revision; historical text does not establish current claim support.</p>}
                                 {selected?.evidence_status === "current" && selected.notice_evidence_status === "changed_or_unavailable" &&

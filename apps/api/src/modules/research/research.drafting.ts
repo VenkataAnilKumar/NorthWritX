@@ -24,6 +24,7 @@ const paragraph = z.string().trim().min(3).max(1200).regex(/^[^\u0000-\u001f\uD8
 const gate = { revision: z.number().int().min(1).max(5), checkpoint: z.string().regex(/^[a-f0-9]{64}$/) };
 const decision = z.discriminatedUnion("action", [
     z.object({ action: z.literal("draft"), ...gate }).strict(),
+    z.object({ action: z.literal("folio"), ...gate }).strict(),
     z.object({ action: z.literal("approve"), ...gate }).strict(),
     z.object({ action: z.literal("revise"), ...gate, analysis: paragraph }).strict(),
     z.object({ action: z.literal("assess"), ...gate, checks: z.array(z.object({
@@ -102,7 +103,7 @@ export async function memoOperation(db: Db, actor: Actor, passages: ResearchPass
             input = { revision: parsed.data.revision, checkpoint: parsed.data.checkpoint, draft: memoVersion(parsed.data.analysis, passages) };
         } else input = parsed.data;
     }
-    const { data, error } = await db.rpc("research_ai_run", {
+    const { data, error } = await db.rpc("research_memo_workspace", {
         p_project: config.project, p_org: config.org, p_actor: actor.userId, p_action: action,
         p_id: runId ?? null, p_data: input, p_case: pinned, p_catalog: pinned ? passages : [], p_enabled: config.enabled,
     });

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MemoAgent } from "./MemoAgent";
 
-const api = vi.hoisted(() => ({ read: vi.fn(), submit: vi.fn(), file: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), read: vi.fn(), submit: vi.fn(), file: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/lib/northwritApi", () => ({ memoAgentApi: () => api }));
 vi.mock("@/app/lib/userFacingError", () => ({ userFacingApiError: () => "Unable to load" }));
@@ -60,4 +60,28 @@ it("recovers from a failed read without replaying a decision", async () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reload memo runs" }));
     await waitFor(() => expect(screen.getAllByRole("combobox")).toHaveLength(6));
     expect(api.submit).not.toHaveBeenCalled();
+});
+
+it("uses the same private run for Agents history and Research", async () => {
+    api.list.mockResolvedValue({ scenario: { question: "Question" }, enabled: true, runs: [
+        { id: "run", last_event: "drafted", revision: 1, updated_at: "2026-12-21", status: "review" },
+    ] });
+    const index = render(<MemoAgent projectId="matter" agents />);
+    expect(await screen.findByRole("link", { name: /Resume review/ })).toHaveAttribute("href", "/projects/matter/agents?run=run");
+    index.unmount();
+    api.read.mockResolvedValue(run);
+    render(<MemoAgent projectId="matter" id="run" agents />);
+    expect(await screen.findByRole("link", { name: "Open run in Research" })).toHaveAttribute("href", "/research?draft=run");
+    expect(screen.queryByText("Create Folio draft")).not.toBeInTheDocument();
+});
+
+it("binds the Folio request to the approved checkpoint and reopens the existing product", async () => {
+    const saved = { ...run, memo_id: "memo", status: "completed", input: { ...run.input, phase: "approval" } };
+    api.read.mockResolvedValue(saved);
+    api.submit.mockResolvedValue({ ...saved, folio_id: "product" });
+    render(<MemoAgent projectId="matter" id="run" agents />);
+    fireEvent.click(await screen.findByRole("button", { name: "Create Folio draft" }));
+    expect(api.submit).toHaveBeenCalledWith("run", { action: "folio", revision: 1, checkpoint: "pin" });
+    expect(await screen.findByRole("link", { name: "Open Folio draft" })).toHaveAttribute("href", "/projects/matter/drafts?product=product");
+    expect(screen.queryByText("Create Folio draft")).not.toBeInTheDocument();
 });

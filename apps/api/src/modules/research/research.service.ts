@@ -232,3 +232,16 @@ export async function liveMemo(db: Db, actor: Actor, action: "list" | "start" | 
 export function approvedMemoFile(db: Db, actor: Actor, id: string, checkpoint: string) {
     return exportMemo(() => liveMemo(db, actor, "read", id), checkpoint);
 }
+
+// A working copy is shared with the Matter. Its private run stays with the
+// designated reviewer. A stale origin must not authorize a draft export.
+export async function currentMemoOrigin(db: Db, actor: Actor, productId: string, body: string): Promise<ServiceResult<boolean>> {
+    const passages = await readCollection(db, actor);
+    if (!passages || passages.length !== 5 || !passages.every(p => p.source_type === "ontario_statute" &&
+        body.includes(p.text)) || !body.includes("© King's Printer for Ontario, 2000. This reproduction is not an official version."))
+        return ok(false);
+    const { data, error } = await db.rpc("research_folio_current", {
+        p_project: actor.projectId, p_actor: actor.userId, p_product: productId, p_catalog: passages,
+    });
+    return error ? internalFailure(error) : ok(data === true);
+}

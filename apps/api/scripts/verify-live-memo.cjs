@@ -83,6 +83,7 @@ exports.verifyMemo = async function ({ a, b, orgA, matterA, otherMatter, call, r
         assert.match(draft.claims[1].text, /does not establish an enforceable contract/i);
         assert.equal((await rest("/research_memos")).length, 0);
         await decide(run, "approve", {}, [409]);
+        await decide(run, "folio", {}, [409]);
         assert.equal((await file(run)).status, 409);
         evidence.generation = { ...run.events.at(-1), analysis: draft.claims[1].text };
         assert(evidence.generation.outputTokens > 0);
@@ -98,7 +99,7 @@ exports.verifyMemo = async function ({ a, b, orgA, matterA, otherMatter, call, r
         assert.equal(run.input.attempts, 1);
     });
     const revised = "The supplier may express the offer by email and the buyer may accept by the invited reply because they agreed to email and chose no different method. This addresses form only.";
-    await check("CiteCheck, revision, stale decisions, atomic save and DOCX verification", async () => {
+    await check("CiteCheck, approval, concurrent Folio handoff, version isolation and DOCX invalidation", async () => {
         const checks = ["Electronic expression, contracting out and form alone", "Email method applied to these facts",
             "Consent to electronic form", "Specific legal and transmission rules preserved",
             "Prescribed legal requirements excluded", "Excluded documents and title exception"].map(rationale => ({ state: "verified", rationale }));
@@ -124,6 +125,46 @@ exports.verifyMemo = async function ({ a, b, orgA, matterA, otherMatter, call, r
         const xml = await zip.file("word/document.xml").async("string");
         assert(xml.includes(revised) && xml.includes("Approved revision 2"));
         for (const passage of run.passages) assert(xml.includes(passage.content_sha256));
+        await decide(first, "folio", {}, [409]);
+        await decide(approved, "folio", { body: "substituted draft" }, [400]);
+        await call(b, base + "/" + approved.id, { action: "folio", checkpoint: approved.checkpoint,
+            revision: approved.revision }, "POST", [404]);
+        const drafts = "/projects/" + matterA.id + "/work-products";
+        assert.equal((await rest("/work_products")).length, 0);
+        const [created, repeated] = await Promise.all([decide(approved, "folio"), decide(approved, "folio")]);
+        assert(created.folio_id && created.folio_id === repeated.folio_id);
+        assert.equal((await read(approved)).folio_id, created.folio_id);
+        const item = (await call(a, base)).runs.find(entry => entry.id === approved.id);
+        assert.equal(item.last_event, "folio_created");
+        assert.equal((await rest("/work_products")).length, 1);
+        const path = drafts + "/" + created.folio_id;
+        await call(b, path, undefined, "GET", [404]);
+        await call(a, path.replace(matterA.id, otherMatter.id), undefined, "GET", [404]);
+        const draft = await call(a, path);
+        assert.equal(draft.version.body, memo.finding);
+        assert.equal(draft.work_product.research_memo_id, memo.id);
+        assert.equal(draft.work_product.research_revision, 2);
+        assert.equal(draft.evidence_status, "current");
+        const save = (prior, body) => call(a, path + "/versions", {
+            expected_version_id: prior.id, request_id: randomUUID(), title: prior.title, body,
+            assumptions: prior.assumptions, scope: prior.scope, sources: [],
+        });
+        const download = version => fetch(apiUrl + path + "/versions/" + version.id + "/export", {
+            method: "POST", headers: { Authorization: "Bearer " + a.token },
+        });
+        const edited = await save(draft.version, memo.finding + "\n\nIndependent reviewer note.");
+        assert.equal(edited.version.revision, 2);
+        assert.equal((await decide(approved, "folio")).folio_id, created.folio_id);
+        assert.equal((await call(a, path)).version.id, edited.version.id);
+        assert.equal((await call(a, root + "/memos/" + approved.memo_id)).finding, memo.finding);
+        const doc = await download(edited.version);
+        assert.equal(doc.status, 200);
+        const contents = await JSZip.loadAsync(await doc.arrayBuffer());
+        const text = await contents.file("word/document.xml").async("string");
+        assert(text.includes("DRAFT — NOT APPROVED") && text.includes("Independent reviewer note."));
+        const damaged = await save(edited.version, edited.version.body.replace(run.passages[0].text, "Omitted statute"));
+        assert.equal(damaged.evidence_status, "changed_or_unavailable");
+        assert.equal((await download(damaged.version)).status, 409);
         // Simulate two independent dependency changes on the same approval.
         // Leave the fixture intact for the subsequent withdrawal and browser checks.
         sql(`begin;
@@ -148,6 +189,8 @@ exports.verifyMemo = async function ({ a, b, orgA, matterA, otherMatter, call, r
             rollback;`);
         withdraw(approved);
         assert.equal((await file(approved)).status, 409);
+        await decide(approved, "folio", {}, [409]);
+        assert.equal((await download(edited.version)).status, 409);
         assert.equal((await read(approved)).status, "partial");
         assert.equal((await rest("/research_memos")).length, 1);
     });
