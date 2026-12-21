@@ -1,10 +1,16 @@
 # NorthWrit user guide
 
-Navigation updated November 16, 2026; capability baseline reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
+Navigation updated December 21, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
 
 ## Navigation
 
-The main destinations are **Assistant**, **Matters**, **Library** and **Workflows**. Library groups Files, Templates and Playbooks; Workflows groups saved workflows and Reviews. Matters opens the existing project workspace with Documents, Conversations and Reviews. Stored project identifiers and `/projects` links remain unchanged; the fuller matter model is future work. Settings and Account are at the bottom, with Administration for owners/admins of the active organization. Open IDE through Settings → Advanced.
+The main destinations are **Assistant**, **Matters**, **Library**, **Workflows** and **Agent Workspace**. Library groups Files, Templates and Playbooks. Workflows groups saved workflows and Reviews. Settings and Account are at the bottom, with Administration for owners and admins of the active organization. Open IDE through Settings → Advanced.
+
+### Open Agent Workspace
+
+Select **Agent Workspace** below **Workflows**. Search for a Matter in the current workspace and select **My Agents** to start a Contract Review. The configured Ontario pilot reviewer can also start a Research Memo. **Skills** explains the evidence and processing for each starter. **Runs** resumes your work and **Approvals** lists your pending decisions. You can also open **Agents** inside a Matter.
+
+Owners and editors can use agents. Viewers can open the Matter and need editor access to run an agent. **Build Agent** reuses the sources and rule of one saved notice report. [Test the threshold](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#build-a-private-agent) before enabling it for yourself.
 
 ## Sign in and select a workspace
 

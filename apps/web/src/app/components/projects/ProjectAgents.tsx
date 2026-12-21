@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { agentViews as views } from "@/app/lib/navigation";
 import { useRouter } from "next/navigation";
 import { BookOpen, FileCheck2 } from "lucide-react";
 import { GlassCardUI } from "@northwrit/ui";
@@ -10,7 +11,6 @@ import { MemoAgent } from "./MemoAgent";
 import { NoticeRuns } from "./NoticeRuns";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 
-const views = { runs: "Runs", catalog: "My Agents", skills: "Skills", approvals: "Approvals", builder: "Build Agent" };
 type View = keyof typeof views;
 export type AgentSelection = {
     view?: View;

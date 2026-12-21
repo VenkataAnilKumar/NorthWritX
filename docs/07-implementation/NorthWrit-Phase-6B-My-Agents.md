@@ -13,9 +13,11 @@ On December 21, 2026 we checked [Harvey Agents](https://www.harvey.ai/platform/a
 - Query both private histories on the server. Only return navigation identifiers, state, revision and timing. Bind reads to the actor, organization and Matter. Recheck inputs, evidence, role and deadline through the existing operation when opening or deciding. Keep private text out of the index.
 - Verify real uploads, the two-day excess over a 45-day ceiling, an independent memo generation, reopening after reload, and denial across Matters and accounts. Verify zero additional runs from navigation and one shared result after a decision.
 
+The directory uses existing workspace pagination and role checks. Selecting a Matter opens its existing Agents page. The directory fetches no report, run or approval data.
+
 ## Reviewer walkthrough
 
-1. Open **Matter → Agents → My Agents**. Select **Start Contract Review**. In Drafts, choose a saved draft with two indexed versions. Select your playbook, a notice rule and the two full sentences. Preview the calculation and confirm the governing amendment before delegating.
+1. Open **Agent Workspace** after Workflows on Home. Search for a Matter and select **My Agents**, or use **Matter → Agents → My Agents**. Select **Start Contract Review**. In Drafts, choose a saved draft with two indexed versions. Select your playbook, a notice rule and the two full sentences. Preview the calculation and confirm the governing amendment before delegating.
 2. Use **Open review in Agents** or reopen it through **Runs**. Check the exact versions, the operative term, the proposed wording and any missing evidence. Save the report to the Matter only when ready. This produces a draft that still needs Folio review.
 3. For the configured pilot reviewer, **Start Research Memo** opens the five-source Ontario exercise. Inspect the sources, draft and six decisions in the [memo walkthrough](NorthWrit-Phase-6B-Memo-Workspace.md#reviewer-walkthrough).
 4. Use **Approvals** to reach pending source checks, CiteCheck, revisions, final memo approval or report sharing. Expired items stay in Runs for recovery. An entry in the list confers no authority. The workflow rechecks scope on open and again on a decision. Skills shows the fixed input requirements and processing method of each available starter.
@@ -42,5 +44,11 @@ node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --agent-builder
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --evidence /tmp/my-agents.json
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --memo-browser --schema-baseline bdb76d5 --evidence /tmp/my-agents-browser.json
 ```
+
+### Local results on December 21, 2026
+
+The upgraded database from `bdb76d5` passed all ten connected checks. Chromium followed the new Home entry into the selected Matter, inspected Skills, reopened the report through Approvals, rejected a three-day threshold, accepted two days and stopped a new private run. The Ontario pilot generated a draft with local Qwen2.5 3B, recorded CiteCheck decisions, exported the approved DOCX and reopened an edited Folio copy with the original citations. The separate builder fixture passed three checks including request replay and withdrawn evidence. All data was synthetic apart from public statutory material.
+
+The focused suites passed 110 web tests and 107 API tests. These results cover a local development web server on Linux. Windows, production deployment and independent legal review were outside this run.
 
 The local model is used solely by the memo exercise. The Contract Review comparison and report assembly are deterministic. This implementation covers the two selected AG04 starters. It does not close the full Phase 6B catalog, independent legal review, multi-reviewer inbox or Windows acceptance.

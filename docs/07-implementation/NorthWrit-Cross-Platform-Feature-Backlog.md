@@ -49,7 +49,7 @@ Benchmark names identify the reviewed functional pattern, not feature parity or 
 
 ## Navigation placement
 
-Use [approved feature navigation](../05-design/NorthWrit-Feature-Navigation.md): Assistant, Matters, Library, Workflows and the proposed separate Agents tab. Contract Intelligence belongs under Workflows; reusable Playbooks stay in Library. A matter shows its own related reviews/deliverables; run history and action approvals retain one shared authorized record rather than being copied between tabs.
+Use [approved feature navigation](../05-design/NorthWrit-Feature-Navigation.md): Assistant, Matters, Library, Workflows and Agent Workspace. Contract Intelligence belongs under Workflows; reusable Playbooks stay in Library. A matter shows its own related reviews/deliverables; run history and action approvals retain one shared authorized record rather than being copied between tabs.
 
 Requests, Tasks, Facts & Timeline, Firm Knowledge and Insights are visible only when the selected functional slice works. Naming approval does not set capacity, commercial availability, source rights or legal accuracy guarantees.
 

@@ -24,7 +24,14 @@ test("start both agents, review a contract report and continue a live memo into 
     await agents.press("Enter");
     await expect(page.getByRole("region", { name: "Runs", exact: true })).toBeVisible({ timeout: 60000 });
     const catalog = page.getByRole("link", { name: "My Agents", exact: true });
-    await catalog.click();
+    const home = page.getByRole("button", { name: "Agent Workspace", exact: true });
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await home.click();
+    await expect(page).toHaveURL(url => url.pathname === "/agents", { timeout: 90000 });
+    const matterLink = page.locator(`a[href="/projects/${fixture.matterId}/agents?view=catalog"]`);
+    await expect(matterLink).toBeVisible({ timeout: 90000 });
+    await matterLink.click();
+    await expect(page.getByRole("region", { name: "My Agents", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Start Contract Review" })).toBeVisible();
     await page.getByRole("link", { name: "Skills", exact: true }).click();
     await expect(page.getByRole("link", { name: "Use in Contract Review" })).toBeVisible();

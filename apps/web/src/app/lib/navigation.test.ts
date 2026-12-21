@@ -4,6 +4,9 @@ import { primaryDestination, sectionIsActive } from "./navigation";
 describe("workspace navigation", () => {
     it.each([
         ["/assistant/chat/chat-1", "/assistant"],
+        ["/agents", "/agents"],
+        ["/projects/matter-1/agents", "/agents"],
+        ["/projects/matter-1/agents-archive", "/projects"],
         ["/history", "/assistant"],
         ["/projects/matter-1/assistant/chat/chat-1", "/projects"],
         ["/projects/matter-1/tabular-reviews/review-1", "/projects"],

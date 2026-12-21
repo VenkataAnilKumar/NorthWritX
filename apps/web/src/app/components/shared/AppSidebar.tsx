@@ -11,6 +11,7 @@ import {
     type UIEvent,
 } from "react";
 import {
+  Bot,
   PanelLeft,
   Check,
   ChevronsUpDown,
@@ -80,6 +81,7 @@ const NAV_ITEMS = [
     { href: "/projects", label: "Matters", icon: FolderSkeuoIcon },
     { href: "/library", label: "Library", icon: LibrarySkeuoIcon },
     { href: "/workflows", label: "Workflows", icon: WorkflowSkeuoIcon },
+    { href: "/agents", label: "Agent Workspace", icon: Bot },
 ];
 
 const RECENT_PROJECT_PAGE_SIZE = 10;
