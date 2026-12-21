@@ -1132,3 +1132,16 @@ export type MemoDraftIndex = { scenario: MemoScenario; runs: MemoDraftSummary[];
 export type MemoDraftDecision = { action: "cancel" | "retry" } | ({ checkpoint: string; revision: number } & (
     { action: "draft" | "approve" | "folio" } | { action: "assess"; checks: MemoClaimCheck[] } | { action: "revise"; analysis: string }
 ));
+
+export type MatterAgentRun = {
+    id: string;
+    created_at: string;
+    status: ResearchRunStatus;
+    revision: number;
+    review_until: string | null;
+    last_event: string;
+} & (
+    { agent: "contract"; product_id: string; version_id: string; phase: null }
+    | { agent: "memo"; product_id: null; version_id: null; phase: MemoDraftRun["input"]["phase"] }
+);
+export type MatterAgentPage = { items: MatterAgentRun[]; next: string | null };

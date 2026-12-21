@@ -3,7 +3,7 @@ const { randomUUID } = require("node:crypto");
 const JSZip = require("jszip");
 
 exports.verifyMemo = async function ({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, apiUrl,
-    startWorker, stopWorker, restartApi, evidence, browser }) {
+    startWorker, stopWorker, restartApi, evidence, prepareAgents, browser }) {
     const root = "/projects/" + matterA.id + "/research";
     const base = root + "/drafts";
     const read = run => call(a, base + "/" + run.id);
@@ -194,5 +194,6 @@ exports.verifyMemo = async function ({ a, b, orgA, matterA, otherMatter, call, r
         assert.equal((await read(approved)).status, "partial");
         assert.equal((await rest("/research_memos")).length, 1);
     });
-    if (browser) await check("Chromium completes an independent live memo and reopens its citations", browser);
+    await prepareAgents();
+    if (browser) await check("Chromium runs both Matter starters and reopens their results", browser);
 };

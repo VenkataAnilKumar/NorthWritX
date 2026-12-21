@@ -4853,6 +4853,13 @@ export function recordDraftClaimAssessment(projectId: string, id: string, versio
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
 }
+export function listMatterAgentRuns(projectId: string, view: "runs" | "approvals", before: string | null, signal: AbortSignal) {
+    const params = new URLSearchParams({ view });
+    if (before) params.set("before", before);
+    return apiRequest<import("@northwrit/contracts").MatterAgentPage>(
+        "work_products.read", `${workProductPath(projectId)}/agent-runs?${params}`, { signal });
+}
+
 export function noticeRunApi(projectId: string, id: string, versionId: string) {
     const base = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-runs`;
     const post = (path: string, input: NoticeRunStart | NoticeRunDecision) => apiRequest<NoticeRun>("work_products.save", path, {

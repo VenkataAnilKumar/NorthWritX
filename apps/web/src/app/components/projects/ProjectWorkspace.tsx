@@ -760,7 +760,7 @@ export function ProjectSectionToolbar({
     actions?: ReactNode;
     backAction?: (() => void) | null;
 }) {
-    const { activeSection, projectId, project, navigateTo } = useProjectWorkspace();
+    const { activeSection, projectId, project, navigateTo, canDo } = useProjectWorkspace();
 
     return (
         <TableToolbar
@@ -773,7 +773,7 @@ export function ProjectSectionToolbar({
                           { id: "documents", label: "Documents" },
                           { id: "assistant", label: "Conversations" },
                           { id: "reviews", label: "Reviews" },
-                          ...(project?.id === projectId && project.research_drafting_enabled
+                          ...(project?.id === projectId && canDo("content.edit")
                               ? [{ id: "agents", label: "Agents" }] : []),
                           { id: "drafts", label: "Drafts" },
                           ...(project?.research_fixture_enabled || project?.research_ontario_collection ? [{ id: "research", label: "Research" }] : []),

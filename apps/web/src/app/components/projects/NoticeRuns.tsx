@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
 import { PillButtonUI } from "@northwrit/ui";
@@ -24,9 +25,10 @@ type Props = {
     onSelect: (id: string | null) => void;
     disabled: boolean;
     onOpenReport: (id: string) => void;
+    workspace?: boolean;
 };
 
-export function NoticeRuns({ projectId, productId, versionId, selected, onSelect, disabled, onOpenReport }: Props) {
+export function NoticeRuns({ projectId, productId, versionId, selected, onSelect, disabled, onOpenReport, workspace }: Props) {
     const [recent, setRecent] = useState<NoticeRunSummary[]>([]);
     const [run, setRun] = useState<NoticeRun | null>(null);
     const [error, setError] = useState("");
@@ -103,6 +105,10 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
         {selected && !run && !error && <p role="status">Loading review…</p>}
         {run && <>
             <p role="status">{run.expired ? "Review expired" : labels[run.status]} · Attempt {run.revision} of 5</p>
+            {!workspace && <Link className="underline underline-offset-4" href={{
+                pathname: `/projects/${encodeURIComponent(projectId)}/agents`,
+                query: { notice: run.id, product: productId, version: versionId },
+            }}>Open review in Agents</Link>}
             {run.handoff && <details>
                 <summary className="cursor-pointer">Assistant handoff</summary>
                 <ol className="mt-2 space-y-1 [overflow-wrap:anywhere]">

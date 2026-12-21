@@ -10,7 +10,7 @@ import { memoAgentApi } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { PassageCard, PassageLink, researchPath } from "./ResearchPassageLink";
 
-const events: Record<string, string> = {
+export const memoEvents: Record<string, string> = {
     retrieved: "Retrieved five provisions", sources_approved: "Sources approved", checking: "Worker started",
     preparing: "Checking permissions", inference: "Local inference started", drafted: "First draft prepared",
     assessed: "CiteCheck recorded", changes_requested: "Changes requested", revised: "Revision submitted",
@@ -105,21 +105,7 @@ export function MemoAgent({ projectId, id, agents = false }: { projectId: string
             <p>As of {state.scenario.as_of}. Review the five sources before asking the model to draft.</p>
             {!state.enabled && <p role="status">Local drafting is paused. You can still inspect sources.</p>}
             <PillButtonUI tone="black" disabled={busy} onClick={() => void submit()}>Retrieve memo sources</PillButtonUI>
-            {agents ? <section aria-label="Runs" className="space-y-2 pt-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="font-medium">Runs</h3>
-                    <PillButtonUI tone="white" disabled={busy} onClick={() => setReload(n => n + 1)}>Refresh runs</PillButtonUI>
-                </div>
-                {!state.runs.length ? <p>No runs yet. Retrieve the sources to start your first review.</p> :
-                    <ul className="space-y-2">{state.runs.map(run => <li key={run.id}>
-                        <Link href={runPath + run.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-app-surface p-3 hover:bg-app-surface-hover focus-visible:ring-2 focus-visible:ring-ring">
-                            <span className="min-w-0"><span className="block font-medium">{events[run.last_event] ?? run.status}</span>
-                                <span className="text-muted-foreground">Revision {run.revision} · {new Date(run.updated_at).toLocaleString()}</span></span>
-                            <span className="underline">{run.status === "review" ? "Resume review" : "Open run"}</span>
-                        </Link>
-                    </li>)}</ul>}
-                {state.runs.length === 25 && <p>Showing your 25 most recently started runs.</p>}
-            </section> : !!state.runs.length && <details open>
+            {!agents && !!state.runs.length && <details open>
                 <summary className="cursor-pointer">Your memo runs</summary>
                 <ul>{state.runs.map(run => <li key={run.id} className="py-1">
                     <Link className="underline" href={runPath + run.id}>
@@ -162,7 +148,7 @@ function Review({ projectId, run, busy, submit }: {
         <p>{input.facts}</p>
         <p>As of {input.as_of} · Revision {revision}</p>
         <p role="status">{pending(run) ? "Preparing a private draft… You can leave and reopen this run."
-            : events[run.events.at(-1)?.event ?? ""] ?? status}</p>
+            : memoEvents[run.events.at(-1)?.event ?? ""] ?? status}</p>
         {status === "completed" && !run.folio_id && <p>Create a separate editable draft in Folio. The original approval applies only to this memo.</p>}
         {memo_id && <div className="flex flex-wrap items-center gap-3">
             {status === "completed" && checkpoint && (run.folio_id
@@ -231,7 +217,7 @@ function Review({ projectId, run, busy, submit }: {
         </div>
         <details><summary className="cursor-pointer">Memo run history</summary>
             <ol>{run.events.map((event, i) => <li key={i}>
-                {new Date(event.at).toLocaleString()} · Revision {event.revision} · {events[event.event] ?? event.event}
+                {new Date(event.at).toLocaleString()} · Revision {event.revision} · {memoEvents[event.event] ?? event.event}
                 {event.outputTokens != null && ` · ${event.inputTokens} input tokens · ${event.outputTokens} output tokens`}
             </li>)}</ol>
             {versions.map((version, i) => <details key={i}>

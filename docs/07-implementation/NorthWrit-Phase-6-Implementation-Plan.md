@@ -108,7 +108,7 @@ Record the result independently of contract review. Broader Canadian Research sp
 
 ### Agent Studio and workspace acceptance
 
-**Current scope.** The configured Matter reviewer can start and resume the [Research to Memo agent](NorthWrit-Phase-6B-Memo-Workspace.md) in Agents or Research. The multi-agent catalog, Assistant and Workflows entry points for this run, and a shared approval inbox remain open.
+**Current scope.** The [Matter agent workspace](NorthWrit-Phase-6B-My-Agents.md) offers Contract Review for editors and Research Memo for the designated pilot reviewer. Runs and Approvals show the signed-in editor’s work across both starters. Skills explains their fixed procedures. Assistant and Workflows entry points for AG01, the broader catalog, administrator-managed Skills and cross-reviewer approvals remain open.
 
 **Workspace design.** Open **Agents → Runs** on the shared history. Show the step list, selected work product and supporting passage together. On narrow screens, restore the selected finding and keyboard focus after source inspection. Provide accessible progress updates, empty states, actionable errors and recovery after reconnect. Expose My Agents, Skills and Approvals as their operations pass acceptance. Keep the workflow catalog in Workflows and authorized sources in Library → Knowledge.
 

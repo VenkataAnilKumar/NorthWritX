@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ProjectAgents } from "./ProjectAgents";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const workspace = vi.hoisted(() => ({
     projectId: "a", project: { id: "a", research_drafting_enabled: true }, projectLoading: false, canDo: vi.fn(),
 }));
@@ -27,4 +28,22 @@ it("keeps a run out of the workspace until the right Matter, reviewer and curren
     workspace.canDo.mockReturnValue(true);
     view.rerender(<ProjectAgents runId="memo" />);
     expect(screen.getByText("a / memo")).toBeVisible();
+});
+
+it("offers only permitted starters and their matching skills without starting a run", () => {
+    workspace.projectLoading = false;
+    workspace.canDo.mockReturnValue(true);
+    workspace.project = { id: "a", research_drafting_enabled: false };
+    const view = render(<ProjectAgents view="catalog" />);
+    expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice");
+    expect(screen.queryByText("Research Memo")).not.toBeInTheDocument();
+    view.rerender(<ProjectAgents starter="memo" />);
+    expect(screen.getByRole("status")).toHaveTextContent("No agents");
+    workspace.project.research_drafting_enabled = true;
+    view.rerender(<ProjectAgents view="skills" />);
+    expect(screen.getByText(/notice-report@1/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Use in Research Memo" })).toHaveAttribute("href", "/projects/a/agents?starter=memo");
+    workspace.canDo.mockReturnValue(false);
+    view.rerender(<ProjectAgents view="catalog" />);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });

@@ -344,13 +344,18 @@ alter role supabase_auth_admin set search_path=auth;`);
     if (memoLive) {
         await restartApi({ NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID: matterA.id, NORTHWRIT_MEMO_ORG_ID: orgA.id,
             NORTHWRIT_MEMO_REVIEWER_ID: a.id, DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
+        let contractStarter;
         const { verifyMemo } = require('./verify-live-memo.cjs');
         await verifyMemo({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, apiUrl,
-            startWorker, stopWorker, restartApi, evidence, browser: memoBrowser ? async () => {
+            startWorker, stopWorker, restartApi, evidence, prepareAgents: async () => {
+                contractStarter = await require('./verify-matter-agents.cjs').prepareAgents({
+                    a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until,
+                });
+            }, browser: memoBrowser ? async () => {
                 await call(a, '/user/onboarding', {});
                 const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
                 await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal: cancellation.signal,
-                    memo: true, production: productionWeb, fixture: {
+                    memo: true, production: productionWeb, fixture: { contractStarter,
                         matterId: matterA.id, owner: { email: a.email, password: a.password },
                     } });
             } : undefined });

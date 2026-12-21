@@ -1,5 +1,8 @@
 import { z } from "zod";
-import type { NoticeHandoff, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
+import { checkProjectAccess } from "../../lib/access";
+import { can } from "../../lib/permissions";
+import { memoPilot } from "../research/research.service";
+import type { MatterAgentPage, MatterAgentRun, NoticeHandoff, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
 import { dbJobsEnabled } from "../../lib/dbq/runner";
 import type { Db, DbJobHandler } from "../../lib/dbq/types";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
@@ -96,3 +99,26 @@ export const handleNoticeRun: DbJobHandler = async (db, job) => {
     const published = await db.rpc("prepare_notice_run", { ...claim, p_report: draft.data });
     if (published.error) throw new Error("Unable to checkpoint contract review");
 };
+
+const inboxQuery = z.object({
+    view: z.enum(["runs", "approvals"]).default("runs"),
+    before: uuid.optional(),
+}).strict();
+
+export async function listMatterAgentRuns(db: Db, actor: Pick<Context, "projectId" | "userId" | "userEmail">,
+    query: unknown): Promise<ServiceResult<MatterAgentPage>> {
+    const parsed = inboxQuery.safeParse(query);
+    if (!parsed.success) return failure("validation", "Choose a valid run list and cursor.");
+    const access = await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db);
+    if (!access.ok || !can(access.projectRole, "content.edit")) return failure("not_found", "Run history unavailable.");
+    const org = access.project.org_id ?? null;
+    const { data, error } = await db.rpc("matter_agent_runs", {
+        p_project: actor.projectId, p_actor: actor.userId,
+        p_memo_org: memoPilot(actor.projectId, org, actor.userId) ? org : null,
+        p_pending: parsed.data.view === "approvals", p_before: parsed.data.before ?? null,
+    });
+    if (error?.code === "P0002" || error?.code === "42501") return failure("not_found", "Run history unavailable.");
+    if (error) return internalFailure(error);
+    const rows = data as MatterAgentRun[];
+    return ok({ items: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+}

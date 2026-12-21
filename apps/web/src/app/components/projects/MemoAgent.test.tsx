@@ -62,12 +62,13 @@ it("recovers from a failed read without replaying a decision", async () => {
     expect(api.submit).not.toHaveBeenCalled();
 });
 
-it("uses the same private run for Agents history and Research", async () => {
+it("keeps the starter separate from the inbox and links the same private run to Research", async () => {
     api.list.mockResolvedValue({ scenario: { question: "Question" }, enabled: true, runs: [
         { id: "run", last_event: "drafted", revision: 1, updated_at: "2026-12-21", status: "review" },
     ] });
     const index = render(<MemoAgent projectId="matter" agents />);
-    expect(await screen.findByRole("link", { name: /Resume review/ })).toHaveAttribute("href", "/projects/matter/agents?run=run");
+    await screen.findByRole("button", { name: "Retrieve memo sources" });
+    expect(screen.queryByRole("region", { name: "Runs" })).not.toBeInTheDocument();
     index.unmount();
     api.read.mockResolvedValue(run);
     render(<MemoAgent projectId="matter" id="run" agents />);

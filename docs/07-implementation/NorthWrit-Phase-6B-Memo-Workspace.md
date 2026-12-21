@@ -15,7 +15,7 @@ A primary-source check on December 21, 2026 found [Harvey’s Agents page](https
 
 ## Reviewer walkthrough
 
-1. Open the configured Matter → **Agents** → **Retrieve memo sources**. Start a run or choose a previous entry in **Runs**. The list contains up to 25 recent starts. **Refresh runs** reloads current decisions.
+1. Open the configured Matter → **Agents** → **My Agents** → **Start Research Memo** → **Retrieve memo sources**. Start a run or choose a previous entry in **Runs**. The [combined list](NorthWrit-Phase-6B-My-Agents.md) shows 25 starts per page. **Refresh runs** reloads current decisions.
 2. Use **Open run in Research** or **Open run in Agents** to move between the two views of one run. Submit decisions and edits before leaving the page. Use **Inspect section 19** to check the application in place.
 3. After the source, CiteCheck and final approval steps, choose **Create Folio draft**. This is a separate sharing decision. Only the approved finding is copied into the draft body. The Matter can already read the referenced memo. The private run and earlier proposals stay with the reviewer.
 4. In **Drafts**, edit the working copy and **Save revision**. Follow **Review original memo and citations** to compare the first approved text with the current draft. **Open Folio draft** returns to the current version, including revisions saved by another authorized editor.
@@ -44,4 +44,4 @@ The feature uses the existing nonproduction pilot settings. Removing the reviewe
 
 ## Boundaries
 
-This covers one prebuilt agent on one synthetic Ontario exercise. Review decisions in automation are scripted. Human legal review, editing in Folio before approval, a cross-Matter agent catalog, the approval inbox, Assistant and Workflows entry points for AG01, Windows verification and rollout remain open.
+This covers one prebuilt agent on one synthetic Ontario exercise. Review decisions in automation are scripted. Human legal review, editing in Folio before approval, a cross-Matter agent catalog, cross-reviewer approvals, Assistant and Workflows entry points for AG01, Windows verification and rollout remain open.

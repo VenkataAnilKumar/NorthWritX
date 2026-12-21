@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
-test("review a live Ontario draft, request changes and open the approved memo", async ({ page }) => {
+test("start both agents, review a contract report and continue a live memo into Folio", async ({ page }) => {
     test.setTimeout(540_000);
     page.setDefaultNavigationTimeout(150_000);
     page.setDefaultTimeout(60000);
@@ -23,6 +23,38 @@ test("review a live Ontario draft, request changes and open the approved memo", 
     await agents.focus();
     await agents.press("Enter");
     await expect(page.getByRole("region", { name: "Runs", exact: true })).toBeVisible({ timeout: 60000 });
+    const catalog = page.getByRole("link", { name: "My Agents", exact: true });
+    await catalog.click();
+    await page.getByRole("link", { name: "Start Contract Review" }).click();
+    const contract = fixture.contractStarter;
+    await page.getByRole("button", { name: new RegExp(contract.title) }).first().click();
+    const review = page.getByRole("region", { name: "Contract Intelligence" });
+    await review.getByRole("button", { name: "Review contract notice" }).click();
+    await review.getByLabel("Playbook", { exact: true }).selectOption(contract.bookId);
+    await review.getByLabel("Notice rule", { exact: true }).selectOption("notice");
+    await review.getByLabel("Original agreement", { exact: true }).selectOption("0");
+    await review.getByLabel("Operative amendment", { exact: true }).selectOption("1");
+    await review.getByLabel("Original notice sentence").fill(contract.agreement);
+    await review.getByLabel("Operative notice sentence").fill(contract.amendment);
+    await review.getByRole("button", { name: "Preview notice finding" }).click();
+    await expect(review.getByText("Operative notice period exceeds the ceiling by 2 days")).toBeVisible();
+    await review.getByRole("button", { name: "Confirm and prepare privately" }).click();
+    await review.getByRole("link", { name: "Open review in Agents" }).click();
+    await expect(page).toHaveURL(url => url.pathname.endsWith("/agents") && url.searchParams.has("notice"));
+    const report = page.getByRole("region", { name: "Contract review runs" });
+    await expect(report.getByRole("button", { name: "Save report to Matter" })).toBeVisible({ timeout: 30000 });
+    const reportUrl = page.url();
+    const approvals = page.getByRole("link", { name: "Approvals", exact: true });
+    await approvals.click();
+    await page.getByRole("link", { name: /Contract Review.*Review sharing/ }).click();
+    await expect(page).toHaveURL(reportUrl);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await report.getByRole("button", { name: "Save report to Matter" }).click();
+    await expect(report.getByRole("button", { name: "Open saved report" })).toBeVisible({ timeout: 30000 });
+    await approvals.click();
+    await expect(page.getByText("No pending decisions.")).toBeVisible();
+    await catalog.click();
+    await page.getByRole("link", { name: "Start Research Memo" }).click();
     await pane.getByRole("button", { name: "Retrieve memo sources" }).click();
     await expect(pane.locator("blockquote")).toHaveCount(5, { timeout: 60000 });
     const runUrl = new URL(page.url());
@@ -72,6 +104,10 @@ test("review a live Ontario draft, request changes and open the approved memo", 
         await support.nth(i).selectOption("verified");
     }
     await pane.getByRole("button", { name: "Save CiteCheck" }).click();
+    await expect(pane.getByRole("button", { name: "Approve and save memo" })).toBeVisible();
+    await approvals.click();
+    await page.getByRole("link", { name: /Research Memo.*Review memo/ }).click();
+    await expect(page).toHaveURL(runUrl.href);
     await pane.getByRole("button", { name: "Approve and save memo" }).click();
     const download = page.waitForEvent("download");
     await pane.getByRole("link", { name: "Download approved DOCX" }).click();

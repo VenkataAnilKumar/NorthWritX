@@ -6,7 +6,7 @@ import { sendServiceFailure } from "../../lib/serviceResult";
 import { UUID_PATTERN } from "../../lib/uuid";
 import { buildContentDisposition } from "../../lib/storage";
 import { listRecoveries, readRecovery, writeRecovery, listWorkProducts, saveWorkProduct, readWorkProductVersion, listWorkProductVersions, exportWorkProductVersion, reviewWorkProductSources, reviewWorkProductClaims } from "./workProducts.service";
-import { startNoticeRun, listNoticeRuns, readNoticeRun, decideNoticeRun } from "./workProducts.service";
+import { listMatterAgentRuns, startNoticeRun, listNoticeRuns, readNoticeRun, decideNoticeRun } from "./workProducts.service";
 import { exportApprovedWorkProduct, manageWorkProductReviewer, reviewNoticePeriod, reviewWorkProductRevision } from "./workProducts.service";
 
 export const workProductsRouter = Router({ mergeParams: true });
@@ -21,6 +21,11 @@ for (const key of ["workProductId","versionId","recoveryId","runId"]) workProduc
     if (!UUID_PATTERN.test(value)) return void res.status(400).json({ detail: "Invalid work-product identifier." });
     next();
 });
+workProductsRouter.get("/agent-runs", asyncRoute(async (req, res) => {
+    const result = await listMatterAgentRuns(createServerSupabase(), actor(req, res), req.query);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
 workProductsRouter.get("/recoveries", asyncRoute(async(req,res)=>{
  const result=await listRecoveries(createServerSupabase(),actor(req,res));
  if(!result.ok)return void sendServiceFailure(res,result); res.json(result.data);
