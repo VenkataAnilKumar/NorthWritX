@@ -6,7 +6,9 @@ belong to — and one shared Markdown file for each project. Memory is optional,
 inspectable, and editable. It is reference context for later conversations; it is not a source
 of authorization, instructions, or citations.
 
-Memory has two separate paths:
+The [synthetic workflow suggestion pilot](../07-implementation/NorthWrit-Phase-6A-Agent-Memory.md) separately allows one explicit project line per run. It never updates the file. Changing that file invalidates suggestions made with the previous revision.
+
+Chat memory has two separate paths:
 
 - **Use during chat:** before generating an answer, NorthWrit loads the enabled
   memory files that are safe for that conversation and supplies them to the

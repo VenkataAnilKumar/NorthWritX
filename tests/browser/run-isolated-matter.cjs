@@ -86,7 +86,7 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
         server = spawnNext([...(production ? ['start', shadow] : ['dev', shadow, '--webpack']), '--port',String(webPort),'--hostname','127.0.0.1']);
         const aiRoutes = ai || shield ? [`/projects/${fixture.matterId}/assistant/chat/${fixture.chatId}`] : [];
         const routes = routing
-            ? ['/login', `/projects/${fixture.matterId}/assistant`, `/projects/${fixture.matterId}/drafts`, '/api/auth/session']
+            ? ['/login', '/onboarding/profile', '/assistant', `/projects/${fixture.matterId}/assistant`, `/projects/${fixture.matterId}/drafts`, '/api/auth/session']
             : research
             ? ['/login', `/projects/${fixture.matterId}/overview`, `/projects/${fixture.matterId}/research`, '/api/auth/session']
             : shield

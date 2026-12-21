@@ -45,6 +45,22 @@ it.each([{ task: " " }, { task: "\u0000" }, { task: "a".repeat(501) }, { model: 
     expect(rpc).not.toHaveBeenCalled();
 });
 
+const memory = { line: 1, revision: 2, hash: "b".repeat(64) };
+it.each([{ line: -1 }, { line: 0 }, { revision: 1.5 }, { hash: "bad" }, { text: "unsafe" },
+    { projectId }, { scope: "user" }])("rejects unsafe memory selection %o", async extra => {
+    expect(await workflowSuggestion(db, actor, "start", undefined, { ...input, memory: { ...memory, ...extra } }))
+        .toMatchObject({ kind: "validation" });
+    expect(rpc).not.toHaveBeenCalled();
+});
+
+it("binds the selection to the configured Matter and reports stale memory", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "P0003" } });
+    expect(await workflowSuggestion(db, actor, "start", undefined, { ...input, memory })).toMatchObject({ kind: "conflict" });
+    expect(rpc).toHaveBeenCalledWith("assistant_routing_run", expect.objectContaining({
+        p_memory: memory, p_org: orgId, p_actor: actor.userId, p_project: projectId,
+    }));
+});
+
 it("does not infer on a missing or stale lease", async () => {
     await expect(handleWorkflowSuggestion(db, { ...job, claimed_at: null })).rejects.toThrow(/lease/);
     rpc.mockResolvedValueOnce({ data: null });

@@ -849,7 +849,8 @@ export type NoticeReviewResult = {
   audit_excerpt: string | null;
   saved?: WorkProductSaveResponse;
 };
-export type WorkflowSuggestionInput = { request_id: string; task: string };
+export type WorkflowMemorySelection = { line: number; revision: number; hash: string };
+export type WorkflowSuggestionInput = { request_id: string; task: string; memory?: WorkflowMemorySelection };
 export type WorkflowSuggestion = {
   id: string;
   status: "queued" | "running" | "cancelled" | "failed" | "completed";
@@ -858,7 +859,9 @@ export type WorkflowSuggestion = {
   route: "notice" | "research" | "none" | null;
   events: {
     event: "queued" | "claimed" | "preparing" | "inference" | "suggested" | "cancelled" |
-      "denied" | "expired" | "invalid_output" | "unavailable" | "worker_failed";
+      "denied" | "expired" | "invalid_output" | "unavailable" | "worker_failed" | "memory_changed";
+    memoryRevision?: number;
+    memoryLine?: number;
     at: string;
     inputTokens?: number;
     outputTokens?: number;

@@ -4,7 +4,7 @@
 
 **Available in the bounded web pilot.** Open **Conversations → Contract Intake & Review** or select the same link in an empty Matter chat. Choose a saved draft in that Matter. After previewing the clauses and rule, select **Confirm and prepare privately**. Reopen the draft and expand **Assistant handoff** in the private review to see the assigned versions. This [guided route](../07-implementation/NorthWrit-Phase-6A-Contract-Review.md) covers a single notice ceiling. Automatic delegation and the Workflows entry remain planned.
 
-**Synthetic pilot only.** In the configured Matter, editors can use **Conversations → Find a workflow** to describe a sample task. **Suggest workflow** asks the local model to choose notice review, Matter Research or no match. Use **Stop suggestion** while waiting. Reopening Conversations retrieves your latest result and run details. [Choosing a suggestion](../07-implementation/NorthWrit-Phase-6A-Assistant-Routing.md) opens the destination without transferring the task or starting a review.
+**Synthetic pilot only.** In the configured Matter, editors can use **Conversations → Find a workflow** to describe a sample task. Optionally [select one line of Matter memory](../07-implementation/NorthWrit-Phase-6A-Agent-Memory.md) to clarify this task. **Use task only** removes the selection. **Suggest workflow** asks the local model to choose notice review, Matter Research or no match. Use **Stop suggestion** while waiting. Reopening Conversations retrieves your latest result and run details. [Choosing a suggestion](../07-implementation/NorthWrit-Phase-6A-Assistant-Routing.md) opens the destination without transferring the task or starting a review.
 
 ## One Master Agent and five specialist roles
 

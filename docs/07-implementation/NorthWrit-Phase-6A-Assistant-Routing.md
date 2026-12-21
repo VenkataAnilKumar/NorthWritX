@@ -8,7 +8,7 @@ On 2026-12-20 we reviewed [Harvey Agents](https://www.harvey.ai/platform/agents)
 
 ## Design and architecture
 
-- The editor chooses whether to send up to 500 characters to the local model. Only the typed goal and fixed routing instructions may reach inference. Neither chat history, document text, tools, stored memory nor account credentials belong in the request.
+- The editor chooses whether to send up to 500 characters to the local model. By default only the typed goal and fixed routing instructions reach inference. Editors can explicitly add [one line of Matter memory](NorthWrit-Phase-6A-Agent-Memory.md) to a single request. Chat history, document text, tools, personal memory and credentials stay outside the request.
 - Reuse the API-owned run table and PostgreSQL queue. Pin the actor, organization, Matter, routing policy and local model. Deduplicate the request, queue one attempt, transfer the goal only once and clear it on pickup or cancellation. Do not put goal text in job payloads, logs or returned history.
 - Permit only a fixed local Ollama transport and strict three-way result. Offer an internal link to guided notice review or Research, or explain that the request is outside scope. Never render model-authored prose or URLs. Require user selection and keep all downstream checks.
 - Check authority before sending and throughout inference. Cancellation must stop the transport and block publication. Test stale attempts, deadlines, role changes, distinct actors and hostile instructions. Require valid token counts before accepting an answer. A lost or interrupted attempt must require an explicit new request.
@@ -53,4 +53,4 @@ The first request included a cold model load. On the upgraded database with the 
 - Local Chromium through the Next.js development gateway signed in, started a suggestion, reloaded Conversations, displayed usage and opened the matching notice intake only on selection. The client now polls the specific pending run. Regression tests cover a lost start response, a lost stop response and an old poll returning after cancellation.
 - The API build, API test types, shared contract types, web and browser types, focused web lint, 233 API tests, 50 web tests and two worker tests passed.
 
-Scoped memory, live AG01 drafting, Windows, production readiness and legal acceptance remain separate. This pilot provides no general model routing, delivery authority or external integrations.
+The [selected memory line](NorthWrit-Phase-6A-Agent-Memory.md) is a subsequent increment. Live AG01 drafting, Windows, production readiness and legal acceptance remain separate. This pilot provides no general model routing, delivery authority or external integrations.

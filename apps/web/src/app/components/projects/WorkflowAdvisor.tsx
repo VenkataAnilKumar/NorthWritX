@@ -3,8 +3,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
-import type { WorkflowSuggestion } from "@northwrit/contracts";
-import { workflowSuggestions } from "@/app/lib/northwritApi";
+import type { WorkflowMemorySelection, WorkflowSuggestion } from "@northwrit/contracts";
+import { getProjectMemory, workflowSuggestions, type MemoryCurrent } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { ModalTextarea } from "@/app/components/modals/ModalTextarea";
 import { researchPath } from "./ResearchPassageLink";
@@ -13,7 +13,7 @@ const eventNames: Record<WorkflowSuggestion["events"][number]["event"], string> 
     queued: "Queued", claimed: "Worker started", preparing: "Preparing request",
     inference: "Local inference", suggested: "Choice recorded", cancelled: "Stopped",
     denied: "Access denied", expired: "Timed out", invalid_output: "Invalid response",
-    unavailable: "Model unavailable", worker_failed: "Worker failed",
+    memory_changed: "Matter memory changed", unavailable: "Model unavailable", worker_failed: "Worker failed",
 };
 
 function pending(run: WorkflowSuggestion | null) {
@@ -26,6 +26,7 @@ function resultText(run: WorkflowSuggestion) {
     if (run.status === "cancelled") return "Stopped. No suggestion was saved.";
     if (run.status === "failed") {
         switch (run.events.at(-1)?.event) {
+            case "memory_changed": return "Matter memory changed. Choose a current line to start again.";
             case "denied": return "The local model or Matter is no longer available.";
             case "expired": return "The request timed out. Try a new suggestion.";
             case "invalid_output": return "The model did not return a valid choice. Try a more specific task.";
@@ -37,8 +38,49 @@ function resultText(run: WorkflowSuggestion) {
     return "No matching workflow. Try a notice period comparison or an Ontario electronic acceptance question.";
 }
 
+function MemoryLines({ projectId, selected, onSelect, disabled }: {
+    projectId: string;
+    selected: WorkflowMemorySelection | null;
+    onSelect: (value: WorkflowMemorySelection) => void;
+    disabled: boolean;
+}) {
+    const group = useId();
+    const [file, setFile] = useState<MemoryCurrent | null>(null);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        const controller = new AbortController();
+        getProjectMemory(projectId, controller.signal).then(value => {
+            if (!controller.signal.aborted) setFile(value);
+        }).catch(() => {
+            if (!controller.signal.aborted) setFailed(true);
+        });
+        return () => controller.abort();
+    }, [projectId]);
+    if (failed) return <p role="alert">Could not load Matter memory. Close and reopen to retry.</p>;
+    if (!file) return <p role="status">Loading Matter memory…</p>;
+    if (!file.enabled) return <p>Memory is off. A Matter owner can enable it in the Memory menu.</p>;
+    const hash = file.hash;
+    const lines = file.content.split("\n").map((text, index) => ({ text, line: index + 1 }))
+        .filter(({ text }) => text.trim() && Array.from(text).length <= 240);
+    if (!hash || !lines.length) return <p>Use the Matter’s Memory menu to save a fact on one line of up to 240 characters.</p>;
+    return <fieldset disabled={disabled} className="min-w-0 space-y-2">
+        <legend>Choose one line · Revision {file.revision}</legend>
+        <p className="text-xs text-muted-foreground">Only nonblank lines up to 240 characters are shown. Edit them in the Matter’s Memory menu.</p>
+        <div className="max-h-40 overflow-auto">
+            {lines.map(({ text, line }) => <label key={line} className="flex cursor-pointer items-start gap-2 py-1">
+                <input type="radio" name={group} checked={selected?.line === line}
+                    className="mt-1 shrink-0 focus-visible:outline-2"
+                    onChange={() => onSelect({ revision: file.revision, hash, line })} />
+                <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{line}. {text}</span>
+            </label>)}
+        </div>
+    </fieldset>;
+}
+
 export function WorkflowAdvisor({ projectId }: { projectId: string }) {
     const id = useId();
+    const [choosing, setChoosing] = useState(false);
+    const [memory, setMemory] = useState<WorkflowMemorySelection | null>(null);
     const [task, setTask] = useState("");
     const [run, setRun] = useState<WorkflowSuggestion | null>(null);
     const [ready, setReady] = useState(false);
@@ -77,14 +119,14 @@ export function WorkflowAdvisor({ projectId }: { projectId: string }) {
     async function submit(event: FormEvent) {
         event.preventDefault();
         const stop = run && pending(run);
-        if (!ready || lock.current || error || (!stop && !task.trim())) return;
+        if (!ready || lock.current || error || (!stop && (!task.trim() || (choosing && !memory)))) return;
         lock.current = true;
         active.current?.abort();
         setBusy(true);
         try {
             const client = workflowSuggestions(projectId);
             const next = stop ? await client.cancel(run.id) : await client.start({
-                request_id: crypto.randomUUID(), task: task.trim(),
+                request_id: crypto.randomUUID(), task: task.trim(), ...(memory ? { memory } : {}),
             });
             setRun(next);
         } catch (cause) {
@@ -93,6 +135,8 @@ export function WorkflowAdvisor({ projectId }: { projectId: string }) {
         } finally {
             // A lost response can still mean the server accepted this task.
             setTask("");
+            setMemory(null);
+            setChoosing(false);
             setBusy(false);
             lock.current = false;
         }
@@ -100,7 +144,7 @@ export function WorkflowAdvisor({ projectId }: { projectId: string }) {
 
     return <GlassCardUI><section aria-label="Workflow suggestions" className="max-w-3xl space-y-3 p-4 text-sm">
         <h3 className="font-medium">Find a workflow</h3>
-        <p id={id} className="text-muted-foreground">Synthetic pilot · Only your task goes to local Qwen2.5 3B.
+        <p id={id} className="text-muted-foreground">Synthetic pilot · Local Qwen2.5 3B receives your task and any line you select for this run.
             Use sample facts. You choose whether to open the suggestion.</p>
         {error ? <div className="space-y-2">
             <p role="alert">{error}</p>
@@ -117,6 +161,7 @@ export function WorkflowAdvisor({ projectId }: { projectId: string }) {
                         <ol className="mt-1 space-y-1">
                             {run.events.map(entry => <li key={entry.event}>
                                 {new Date(entry.at).toLocaleTimeString()} · {eventNames[entry.event]}
+                                {entry.memoryLine != null && ` · Matter memory revision ${entry.memoryRevision}, line ${entry.memoryLine}`}
                                 {entry.elapsedMs != null && ` · ${(entry.elapsedMs / 1000).toFixed(1)} s`}
                                 {entry.inputTokens != null && entry.outputTokens != null &&
                                     ` · ${entry.inputTokens} input tokens · ${entry.outputTokens} output tokens`}
@@ -134,8 +179,15 @@ export function WorkflowAdvisor({ projectId }: { projectId: string }) {
                     placeholder="Compare the amended notice period with our playbook ceiling."
                     required maxLength={500} disabled={busy} value={task}
                     onChange={event => setTask(event.target.value)} />}
+                {!pending(run) && <div className="space-y-2">
+                    <PillButtonUI type="button" tone="white" aria-expanded={choosing}
+                        disabled={busy} onClick={() => { setMemory(null); setChoosing(!choosing); }}>
+                        {choosing ? "Use task only" : "Choose a Matter memory line"}
+                    </PillButtonUI>
+                    {choosing && <MemoryLines projectId={projectId} selected={memory} onSelect={setMemory} disabled={busy} />}
+                </div>}
                 <PillButtonUI type="submit" tone={pending(run) ? "white" : "black"}
-                    disabled={busy || (!pending(run) && !task.trim())}>
+                    disabled={busy || (!pending(run) && (!task.trim() || (choosing && !memory)))}>
                     {pending(run) ? "Stop suggestion" : "Suggest workflow"}
                 </PillButtonUI>
             </form>}

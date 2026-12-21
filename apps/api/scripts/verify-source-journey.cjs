@@ -338,9 +338,9 @@ alter role supabase_auth_admin set search_path=auth;`);
     };
     if (routingLive) {
         await restartApi({ NORTHWRIT_ROUTING_MATTER_ID: matterA.id, NORTHWRIT_ROUTING_ORG_ID: orgA.id,
-            NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '250' });
+            NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '250', RATE_LIMIT_GENERAL_MAX: '1200' });
         const { verifyRouting } = require('./verify-assistant-routing.cjs');
-        await verifyRouting({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, work,
+        await verifyRouting({ a, b, orgA, matterA, matterB, otherMatter, call, rest, check, until, sql, work,
             startWorker, stopWorker, evidence, browser: routingBrowser ? async () => {
                 await call(a, '/user/onboarding', {});
                 const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
