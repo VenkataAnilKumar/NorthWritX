@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 
-exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until }) {
+exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly }) {
     const drafts = "/projects/" + matterA.id + "/work-products";
     const inbox = drafts + "/agent-runs";
     const agreement = "The notice period is 30 days.";
@@ -9,7 +9,7 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
     const title = "Synthetic supply agreement";
     const bookName = "Supplier renewal policy";
     let origin, book;
-    await check("Agent list isolates private histories and rejects supplied identity", async () => {
+    if (!builderOnly) await check("Agent list isolates private histories and rejects supplied identity", async () => {
         await call(b, inbox, undefined, "GET", [404]);
         await call(a, inbox + "?actor=" + b.id, undefined, "GET", [400]);
         const history = await call(a, inbox);
@@ -55,6 +55,47 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
         const detail = path + "/notice-runs/" + run.id;
         assert.equal((await call(a, detail)).handoff.skill, "notice-report@1");
         await call(b, detail, undefined, "GET", [404]);
+        if (builderOnly) {
+            const first = await call(a, detail);
+            await call(a, detail + "/decisions", { action: "save", revision: first.revision, checkpoint: first.checkpoint });
+            await check("Private setup, failed and stale tests, activation, replay and evidence withdrawal", async () => {
+                const route = drafts + "/private-agents";
+                const send = (action, revision, fields = {}, code = 200) => call(a, route,
+                    { source_run: run.id, action, revision, ...fields }, "POST", [code]);
+                await call(b, route, undefined, "GET", [404]);
+                const config = { task: "Escalate supplier notice overages", minimum_days: 3 };
+                await send("save", 0, { ...config, tools: ["email"] }, 400);
+                assert.equal((await send("save", 0, config)).state, "draft");
+                assert.equal((await call(a, route))[0].task, config.task);
+                await send("enable", 1, {}, 409);
+                assert.equal((await send("test", 1)).state, "failed");
+                await send("enable", 1, {}, 409);
+                await send("save", 1, { ...config, minimum_days: 1 });
+                assert.equal((await send("test", 2)).sample.excess_days, 2);
+                await send("save", 2, { ...config, minimum_days: 2 });
+                await send("enable", 2, {}, 409);
+                await send("enable", 3, {}, 409);
+                assert.equal((await send("test", 3)).state, "tested");
+                assert.equal((await send("enable", 3)).state, "active");
+                const request = { request_id: randomUUID() };
+                const started = await send("run", 3, request);
+                assert.equal((await send("run", 3, request)).run_id, started.run_id);
+                const routeRun = path + "/notice-runs/" + started.run_id;
+                const result = await until("private report", async () => {
+                    const r = await call(a, routeRun);
+                    return r.status === "review" && r;
+                });
+                assert.equal(result.finding.excess_days, 2);
+                assert.equal(result.report_id, null);
+                await send("disable", 3);
+                await send("run", 3, { request_id: randomUUID() }, 409);
+                await send("test", 4);
+                await send("enable", 4);
+                await call(a, "/playbooks/" + book.id, { content: { name: bookName, rules: [] } }, "PUT");
+                await send("run", 4, { request_id: randomUUID() }, 409);
+            });
+            return;
+        }
         await call(a, detail + "/decisions", { action: "cancel", revision: pending.revision });
         assert.deepEqual((await call(a, inbox + "?view=approvals")).items, []);
         const history = (await call(a, inbox)).items;

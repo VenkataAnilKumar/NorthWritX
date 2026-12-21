@@ -8,7 +8,7 @@ function identifier(value: unknown): value is string {
 export default async function MatterAgentsPage({ searchParams }: {
     searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-    const { run, notice, product, version, view, starter } = await searchParams;
+    const { run, notice, product, version, view, starter, source } = await searchParams;
     if (notice !== undefined || product !== undefined || version !== undefined) {
         if (identifier(notice) && identifier(product) && identifier(version))
             return <ProjectAgents contract={{ id: notice, product, version }} />;
@@ -16,5 +16,7 @@ export default async function MatterAgentsPage({ searchParams }: {
     }
     if (run !== undefined) return identifier(run) ? <ProjectAgents runId={run} /> : <ProjectAgents starter="invalid" />;
     if (starter !== undefined) return <ProjectAgents starter={typeof starter === "string" ? starter : "invalid"} />;
+    if (view === "builder") return source === undefined || identifier(source)
+        ? <ProjectAgents view="builder" sourceId={source} /> : <ProjectAgents starter="invalid" />;
     return <ProjectAgents view={view === "catalog" || view === "skills" || view === "approvals" ? view : "runs"} />;
 }

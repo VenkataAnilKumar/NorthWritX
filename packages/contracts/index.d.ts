@@ -1145,3 +1145,16 @@ export type MatterAgentRun = {
     | { agent: "memo"; product_id: null; version_id: null; phase: MemoDraftRun["input"]["phase"] }
 );
 export type MatterAgentPage = { items: MatterAgentRun[]; next: string | null };
+
+export type NoticeAgentSource = {
+    source_run: string; product_id: string; version_id: string; created_at: string;
+    task: string | null; minimum_days: number | null; revision: number | null;
+    state: "draft" | "tested" | "failed" | "active" | null;
+};
+export type NoticeAgentDecision = { source_run: string; revision: number } & (
+    { action: "save"; task: string; minimum_days: number } |
+    { action: "test" | "enable" | "disable" } | { action: "run"; request_id: string }
+);
+export type NoticeAgentResult = Pick<NoticeAgentSource, "source_run" | "task" | "minimum_days" | "revision" | "state"> & {
+    sample?: NoticeReviewResult; run_id?: string;
+};

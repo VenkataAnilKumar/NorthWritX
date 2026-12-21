@@ -4853,6 +4853,17 @@ export function recordDraftClaimAssessment(projectId: string, id: string, versio
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
 }
+export function privateAgentApi(projectId: string) {
+    const path = workProductPath(projectId) + "/private-agents";
+    return {
+        list: (signal: AbortSignal) => apiRequest<import("@northwrit/contracts").NoticeAgentSource[]>("work_products.read", path, { signal }),
+        decide: (data: import("@northwrit/contracts").NoticeAgentDecision) =>
+            apiRequest<import("@northwrit/contracts").NoticeAgentResult>("work_products.save", path, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+            }),
+    };
+}
+
 export function listMatterAgentRuns(projectId: string, view: "runs" | "approvals", before: string | null, signal: AbortSignal) {
     const params = new URLSearchParams({ view });
     if (before) params.set("before", before);

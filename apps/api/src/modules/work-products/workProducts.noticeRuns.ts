@@ -2,7 +2,7 @@ import { z } from "zod";
 import { checkProjectAccess } from "../../lib/access";
 import { can } from "../../lib/permissions";
 import { memoPilot } from "../research/research.service";
-import type { MatterAgentPage, MatterAgentRun, NoticeHandoff, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
+import type { NoticeAgentDecision, NoticeAgentSource, NoticeAgentResult, MatterAgentPage, MatterAgentRun, NoticeHandoff, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
 import { dbJobsEnabled } from "../../lib/dbq/runner";
 import type { Db, DbJobHandler } from "../../lib/dbq/types";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
@@ -121,4 +121,26 @@ export async function listMatterAgentRuns(db: Db, actor: Pick<Context, "projectI
     if (error) return internalFailure(error);
     const rows = data as MatterAgentRun[];
     return ok({ items: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : null });
+}
+
+const versionedSetup = { source_run: uuid, revision: z.number().int().min(1).max(2147483646) };
+const setupAction = z.discriminatedUnion("action", [
+    z.object({ ...versionedSetup, revision: versionedSetup.revision.or(z.literal(0)), action: z.literal("save"),
+        task: z.string().trim().min(3).max(140).regex(/^[^\u0000-\u001f]+$/), minimum_days: z.number().int().min(0).max(999) }).strict(),
+    z.object({ ...versionedSetup, action: z.enum(["test", "enable", "disable"]) }).strict(),
+    z.object({ ...versionedSetup, action: z.literal("run"), request_id: uuid }).strict(),
+]) satisfies z.ZodType<NoticeAgentDecision>;
+
+export async function privateNoticeAgents(db: Db, actor: Pick<Context, "projectId" | "userId">, change?: { input: unknown }) {
+    const parsed = change && setupAction.safeParse(change.input);
+    if (parsed && !parsed.success) return failure("validation", "Check the private agent, revision and notice threshold.");
+    if (parsed?.data.action === "run" && !dbJobsEnabled()) return failure("unavailable", "Report preparation is paused.");
+    const { data, error } = await db.rpc("private_notice_agents", {
+        p_project: actor.projectId, p_actor: actor.userId, p_data: parsed?.data ?? { action: "list" },
+    });
+    if (error?.code === "P0002" || error?.code === "42501") return failure("not_found", "Private agent unavailable.");
+    if (["P0001", "55P03", "23505"].includes(error?.code ?? ""))
+        return failure("conflict", "Check the saved setup, original evidence and test result before continuing.");
+    if (error) return internalFailure(error);
+    return ok(data as NoticeAgentResult | NoticeAgentSource[]);
 }

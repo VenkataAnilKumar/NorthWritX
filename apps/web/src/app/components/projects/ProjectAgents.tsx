@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, FileCheck2 } from "lucide-react";
 import { GlassCardUI } from "@northwrit/ui";
+import { AgentBuilder } from "./AgentBuilder";
 import { AgentRuns } from "./AgentRuns";
 import { MemoAgent } from "./MemoAgent";
 import { NoticeRuns } from "./NoticeRuns";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 
-const views = { runs: "Runs", catalog: "My Agents", skills: "Skills", approvals: "Approvals" };
+const views = { runs: "Runs", catalog: "My Agents", skills: "Skills", approvals: "Approvals", builder: "Build Agent" };
 type View = keyof typeof views;
 export type AgentSelection = {
     view?: View;
+    sourceId?: string;
     runId?: string;
     starter?: string;
     contract?: { id: string; product: string; version: string };
@@ -56,7 +58,7 @@ function Starters({ path, research, skills }: { path: string; research: boolean;
     </section>;
 }
 
-export function ProjectAgents({ view = "runs", runId, starter, contract }: AgentSelection) {
+export function ProjectAgents({ view = "runs", runId, starter, contract, sourceId }: AgentSelection) {
     const { projectId, project, projectLoading, canDo } = useProjectWorkspace();
     const router = useRouter();
     const path = `/projects/${encodeURIComponent(projectId)}`;
@@ -88,7 +90,11 @@ export function ProjectAgents({ view = "runs", runId, starter, contract }: Agent
                                 onSelect={() => router.push(path + "/agents")} onOpenReport={id => router.push(path + "/drafts?product=" + encodeURIComponent(id))} />
                         </div></GlassCardUI> : runId || starter ? <MemoAgent key={JSON.stringify([projectId, runId])}
                             projectId={projectId} id={runId} agents /> : view === "catalog" || view === "skills"
-                            ? <Starters path={path} research={research} skills={view === "skills"} />
+                            ? <>
+                                <Starters path={path} research={research} skills={view === "skills"} />
+                                {view === "catalog" && <AgentBuilder key={projectId} projectId={projectId} catalog />}
+                            </> : view === "builder"
+                            ? <AgentBuilder key={JSON.stringify([projectId, sourceId])} projectId={projectId} sourceId={sourceId} />
                             : <AgentRuns key={JSON.stringify([projectId, view, research])} projectId={projectId} approvals={view === "approvals"} />}
                     </>}
             </div>

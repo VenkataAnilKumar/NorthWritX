@@ -7,6 +7,7 @@ const workspace = vi.hoisted(() => ({
     projectId: "a", project: { id: "a", research_drafting_enabled: true }, projectLoading: false, canDo: vi.fn(),
 }));
 vi.mock("./ProjectWorkspace", () => ({ ProjectSectionToolbar: () => null, useProjectWorkspace: () => workspace }));
+vi.mock("./AgentBuilder", () => ({ AgentBuilder: () => null }));
 vi.mock("./MemoAgent", () => ({
     MemoAgent: ({ projectId, id, agents }: { projectId: string; id: string; agents: boolean }) =>
         agents ? <p>{projectId} / {id}</p> : null,

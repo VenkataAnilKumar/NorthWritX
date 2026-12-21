@@ -22,12 +22,23 @@ On December 21, 2026 we checked [Harvey Agents](https://www.harvey.ai/platform/a
 
 The [run index](../../apps/api/migrations/20261221_04_matter_agent_runs.sql) returns 25 starts per page, newest first. A cursor must belong to the same actor and Matter under an accessible workflow. The index never returns report text, excerpts, prompts or approval checkpoints. Only explicit authenticated operations mutate the underlying workflow.
 
+## Build a private agent
+
+A Matter editor can reuse one completed Contract Review without retyping notice clauses. The [setup and launch records](../../apps/api/migrations/20261221_05_private_notice_agents.sql) point to that editor’s original review.
+
+1. Open **Build Agent**. Choose a saved review, inspect its sources and give the setup a display name. The setup picker shows up to 50 original reviews, prioritizing saved setups.
+2. Set the minimum number of days above the playbook ceiling. Use 0 for an unconditional comparison. With a 47-day amendment and a 45-day rule, 3 fails and 2 passes. Save the draft and test it. Inspect the evidence and the result. The comparison uses no model tokens.
+3. Enable the tested revision for yourself. Reopen it from **My Agents** and select **Run privately**. A job prepares a new private report. Review it before saving to the Matter. Disabling or editing invalidates activation. Existing runs retain their independent decision and expiry checks.
+
+The server checks actor, Matter, organization and revision. Test, enable and run revalidate the source versions and rule. The client cannot select another model, write destination or tool. General step editing, instructions, reusable inputs across different contracts and shared publishing remain outside this first AG05 increment.
+
 ## Verification
 
 Use the [isolated setup](NorthWrit-Phase-6B-Live-Research-Memo.md#reproduce-the-connected-checks) and the [combined fixture](../../apps/api/scripts/verify-matter-agents.cjs). The [browser test](../../tests/browser/e2e/matter-memo-acceptance.spec.ts) exercises both workflows on synthetic data.
 
 ```sh
 npm run build --workspace apps/api
+node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --agent-builder --evidence /tmp/private-builder.json
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --evidence /tmp/my-agents.json
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --memo-browser --schema-baseline bdb76d5 --evidence /tmp/my-agents-browser.json
 ```

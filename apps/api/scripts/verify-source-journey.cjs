@@ -21,6 +21,7 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
+const builderOnly = args.includes('--agent-builder');
 const memoLive = args.includes('--memo-live');
 const memoBrowser = args.includes('--memo-browser');
 const routingLive = args.includes('--routing-live');
@@ -128,6 +129,7 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
+    assert(!builderOnly || (!connectedBrowser && !memoLive && !routingLive && !workProducts && !shieldLive && !researchRuns && !filingChecks), 'Run --agent-builder separately');
     assert(!memoBrowser || memoLive, 'Use --memo-browser with --memo-live');
     assert(!memoLive || (!acceptance && !routingLive && !workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --memo-live separately');
     assert(!routingBrowser || routingLive, 'Use --routing-browser with --routing-live');
@@ -265,7 +267,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
-        WORKERS_MODE:memoLive || routingLive || workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
+        WORKERS_MODE:builderOnly || memoLive || routingLive || workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
     if (acceptance) {
         apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
@@ -341,6 +343,14 @@ alter role supabase_auth_admin set search_path=auth;`);
         Object.assign(apiEnv, settings);
         await startApi();
     };
+    if (builderOnly) {
+        await startWorker();
+        await require('./verify-matter-agents.cjs').prepareAgents({
+            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly,
+        });
+        evidence.status = 'passed';
+        return;
+    }
     if (memoLive) {
         await restartApi({ NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID: matterA.id, NORTHWRIT_MEMO_ORG_ID: orgA.id,
             NORTHWRIT_MEMO_REVIEWER_ID: a.id, DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
