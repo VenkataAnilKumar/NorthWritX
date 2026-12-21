@@ -4719,6 +4719,21 @@ export function readResearchPassage(
     return apiRequest("research.read", digest === undefined ? path : `${path}?${new URLSearchParams({ digest })}`, { signal });
 }
 
+export function memoAgentApi(projectId: string) {
+    const base = `/projects/${encodeURIComponent(projectId)}/research/drafts`;
+    const path = (id: string) => `${base}/${encodeURIComponent(id)}`;
+    return {
+        list: (signal: AbortSignal) => apiRequest<import("@northwrit/contracts").MemoDraftIndex>("research.read", base, { signal }),
+        read: (id: string, signal: AbortSignal) => apiRequest<import("@northwrit/contracts").MemoDraftRun>("research.read", path(id), { signal }),
+        submit: (id: string | undefined, data: import("@northwrit/contracts").MemoDraftDecision |
+            (import("@northwrit/contracts").MemoScenario & { id: string })) =>
+            apiRequest<import("@northwrit/contracts").MemoDraftRun>("research.save", id ? path(id) : base, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+            }),
+        file: (id: string, checkpoint: string) => `${API_BASE}${path(id)}/file/${encodeURIComponent(checkpoint)}`,
+    };
+}
+
 function researchRunsPath(projectId: string) {
     return `/projects/${encodeURIComponent(projectId)}/research/runs`;
 }

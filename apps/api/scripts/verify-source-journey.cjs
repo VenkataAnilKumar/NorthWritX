@@ -1,5 +1,6 @@
 // Isolated integration verification, model-free by default. Run from the repository root.
 // Uses existing local Docker images and a disposable database.
+// --memo-live uses loopback Ollama on 11434, optionally with --memo-browser.
 // --routing-live uses loopback Ollama on 11436, optionally with --routing-browser.
 // --shield-live adds the bounded Matter Chat check with local Ollama only.
 // Usage: node apps/api/scripts/verify-source-journey.cjs --work-root /dev/shm
@@ -20,6 +21,8 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
+const memoLive = args.includes('--memo-live');
+const memoBrowser = args.includes('--memo-browser');
 const routingLive = args.includes('--routing-live');
 const routingBrowser = args.includes('--routing-browser');
 const workProducts = acceptance || args.includes('--work-products');
@@ -29,7 +32,7 @@ const filingChecks = args.includes('--research-filings');
 const researchRuns = args.includes('--research-runs');
 const researchBrowser = args.includes('--research-browser');
 const researchOntario = args.includes('--research-ontario');
-const connectedBrowser = acceptance || shieldBrowser || researchBrowser || routingBrowser;
+const connectedBrowser = memoBrowser || acceptance || shieldBrowser || researchBrowser || routingBrowser;
 const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
@@ -125,6 +128,8 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
+    assert(!memoBrowser || memoLive, 'Use --memo-browser with --memo-live');
+    assert(!memoLive || (!acceptance && !routingLive && !workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --memo-live separately');
     assert(!routingBrowser || routingLive, 'Use --routing-browser with --routing-live');
     assert(!routingLive || (!workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --routing-live separately');
     assert(!filingChecks || (!connectedBrowser && !shieldLive && !researchRuns), "Run --research-filings separately");
@@ -260,7 +265,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
-        WORKERS_MODE:routingLive || workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
+        WORKERS_MODE:memoLive || routingLive || workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
     if (acceptance) {
         apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
@@ -336,6 +341,22 @@ alter role supabase_auth_admin set search_path=auth;`);
         Object.assign(apiEnv, settings);
         await startApi();
     };
+    if (memoLive) {
+        await restartApi({ NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID: matterA.id, NORTHWRIT_MEMO_ORG_ID: orgA.id,
+            NORTHWRIT_MEMO_REVIEWER_ID: a.id, DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
+        const { verifyMemo } = require('./verify-live-memo.cjs');
+        await verifyMemo({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, apiUrl,
+            startWorker, stopWorker, restartApi, evidence, browser: memoBrowser ? async () => {
+                await call(a, '/user/onboarding', {});
+                const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+                await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal: cancellation.signal,
+                    memo: true, production: productionWeb, fixture: {
+                        matterId: matterA.id, owner: { email: a.email, password: a.password },
+                    } });
+            } : undefined });
+        evidence.status = 'passed';
+        return;
+    }
     if (routingLive) {
         await restartApi({ NORTHWRIT_ROUTING_MATTER_ID: matterA.id, NORTHWRIT_ROUTING_ORG_ID: orgA.id,
             NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '250', RATE_LIMIT_GENERAL_MAX: '1200' });

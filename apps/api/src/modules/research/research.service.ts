@@ -1,3 +1,5 @@
+import { memoOperation, scenario, exportMemo } from "./research.drafting";
+export { handleMemoDraft, memoPilot } from "./research.drafting";
 import { z } from "zod";
 import type {
     ResearchAssessment, ResearchAssessmentInput, ResearchAssessmentPage, ResearchEvidenceRef,
@@ -216,4 +218,17 @@ export async function listResearchAssessments(
         ? { ...row, claim_context: row.claim_context ?? claimContext(memo.data.finding, row.claim) }
         : { id: row.id, reviewer_id: row.reviewer_id, created_at: row.created_at, state: "unavailable", historical_state: row.state });
     return ok({ items, next_cursor: rows.length > memoPageSize ? items[items.length - 1].id : null });
+}
+
+export async function liveMemo(db: Db, actor: Actor, action: "list" | "start" | "read" | "decide",
+    id?: string, body?: unknown) {
+    const sources = await listResearchPassages(db, actor, {
+        jurisdiction: scenario.jurisdiction, sourceId: scenario.source_id, asOf: scenario.as_of,
+    });
+    if (!sources.ok) return sources;
+    return memoOperation(db, actor, sources.data.passages, action, id, body);
+}
+
+export function approvedMemoFile(db: Db, actor: Actor, id: string, checkpoint: string) {
+    return exportMemo(() => liveMemo(db, actor, "read", id), checkpoint);
 }

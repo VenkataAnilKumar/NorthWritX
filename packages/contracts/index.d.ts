@@ -1105,3 +1105,26 @@ export type ResearchAssessment = {
     { state: "unavailable"; historical_state: ResearchAssessmentState });
 
 export type ResearchAssessmentPage = { items: ResearchAssessment[]; next_cursor: string | null };
+
+export type MemoScenario = { question: string; facts: string; as_of: string; jurisdiction: string; source_id: string };
+export type MemoClaimCheck = { state: "verified" | "unverified" | "contradicted"; rationale: string };
+export type MemoDraftVersion = {
+    fields?: { offer: string; acceptance: string; differentMethod: string; electronicForm: string };
+    claims: { heading: string; text: string; source: number }[];
+    finding: string;
+    checks?: MemoClaimCheck[];
+};
+export type MemoDraftSummary = { id: string; status: ResearchRunStatus; revision: number; created_at: string };
+export type MemoDraftRun = Omit<MemoDraftSummary, "created_at"> & {
+    input: MemoScenario & { phase: "sources" | "claims" | "changes" | "approval"; attempts: number; versions: MemoDraftVersion[] };
+    events: { event: string; at: string; revision: number; inputTokens?: number; outputTokens?: number; elapsedMs?: number }[];
+    model: string;
+    checkpoint: string | null;
+    review_until: string | null;
+    memo_id: string | null;
+    passages: ResearchPassage[];
+};
+export type MemoDraftIndex = { scenario: MemoScenario; runs: MemoDraftSummary[]; enabled: boolean };
+export type MemoDraftDecision = { action: "cancel" | "retry" } | ({ checkpoint: string; revision: number } & (
+    { action: "draft" | "approve" } | { action: "assess"; checks: MemoClaimCheck[] } | { action: "revise"; analysis: string }
+));

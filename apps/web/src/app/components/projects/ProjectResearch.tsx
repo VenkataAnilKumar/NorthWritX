@@ -11,12 +11,13 @@ import { listResearchMemos, listResearchPassages, NorthWritApiError, readResearc
 import { notifyError } from "@/app/lib/userFacingError";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 import { ResearchCiteCheck } from "./ResearchCiteCheck";
+import { MemoAgent } from "./MemoAgent";
 import { ResearchRunHistory, ResearchRunView } from "./ResearchRuns";
 import { PassageCard, PassageLink, researchPath } from "./ResearchPassageLink";
 
 type Citation = { version: string; section: string; digest?: string; returnMemo?: string };
 
-export function ProjectResearch({ citation, memoId, reviseId, runId }: { runId?: string; citation?: Citation; memoId?: string; reviseId?: string }) {
+export function ProjectResearch({ draftId, citation, memoId, reviseId, runId }: { draftId?: string; runId?: string; citation?: Citation; memoId?: string; reviseId?: string }) {
     const { project, projectId, projectLoading, canDo } = useProjectWorkspace();
     const collection = project?.id === projectId ? project.research_ontario_collection : undefined;
     const fixtureEnabled = project?.id === projectId && project.research_fixture_enabled;
@@ -33,8 +34,13 @@ export function ProjectResearch({ citation, memoId, reviseId, runId }: { runId?:
                         </p>}
                         {fixtureEnabled && <p className="mt-1 text-sm text-muted-foreground">Synthetic practice collection for Ontario. Fixture coverage runs from January 2024 through December 2025.</p>}
                     </header>
+                    {!projectLoading && collection && project?.research_drafting_enabled && canDo("content.edit") &&
+                        !memoId && !runId && !citation && !reviseId &&
+                        <MemoAgent key={JSON.stringify([projectId, draftId])} projectId={projectId} id={draftId} />}
                     {projectLoading ? <p role="status">Loading research…</p>
                         : !sourceId ? <p role="status">Research is unavailable for this Matter.</p>
+                        : draftId ? (project?.research_drafting_enabled && canDo("content.edit") ? null :
+                            <p role="status">Memo drafting is unavailable.</p>)
                         : runId ? canDo("content.edit")
                             ? <ResearchRunView key={`${projectId}:${runId}`} projectId={projectId} id={runId} />
                             : <p role="status">Opening a run requires Matter editor access.</p>
