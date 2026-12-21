@@ -16,7 +16,7 @@ Built for Canadian law firms and in-house teams. **Available as a development pr
 
 ## Five places to focus
 
-**Assistant** for document conversations · **Matters** for client work · **Library** for files, templates and playbooks · **Workflows** for reusable instructions and reviews · [**Agent Workspace**](docs/07-implementation/NorthWrit-Phase-6B-My-Agents.md) for private runs and approval decisions by Matter.
+**Assistant** for document conversations · **Matters** for client work · **Library** for files, templates and playbooks · **Workflows** for reusable instructions and reviews · [**Agents**](docs/07-implementation/NorthWrit-Phase-6B-My-Agents.md) for private runs and approval decisions by Matter.
 
 ![NorthWrit Assistant with Matters, Library and Workflows in the sidebar](docs/assets/demo/07-assistant.png)
 

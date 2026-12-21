@@ -8,7 +8,7 @@ Venkata signed off on Phase 4 for the verified web workflow and bounded AI evalu
 
 Application baseline: subsequent GitHub changes through `7c08dba` include [PR #5](https://github.com/VenkataAnilKumar/NorthWritX/pull/5) (configuration/documentation alignment) and [PR #6](https://github.com/VenkataAnilKumar/NorthWritX/pull/6) (reference archive retirement). [ADR 0004](../decisions/0004-retire-source-reference-archive.md) and the [source provenance record](../06-technical/NorthWrit-Source-Provenance.md) govern the retained source history. Earlier verification statements refer to their own revisions.
 
-The earlier UI baseline introduced the four-destination navigation, NorthWrit visual identity, floating workspace and refreshed demo. All seven PR checks passed on `38da785`. Phase 5 subsequently verified the bounded Contract Intelligence workflow. Phase 6B adds [Agent Workspace](NorthWrit-Phase-6B-My-Agents.md) as the fifth tab. [PR #11](https://github.com/VenkataAnilKumar/NorthWritX/pull/11)
+The earlier UI baseline introduced the four-destination navigation, NorthWrit visual identity, floating workspace and refreshed demo. All seven PR checks passed on `38da785`. Phase 5 subsequently verified the bounded Contract Intelligence workflow. Phase 6B adds [Agents](NorthWrit-Phase-6B-My-Agents.md) as the fifth tab. [PR #11](https://github.com/VenkataAnilKumar/NorthWritX/pull/11)
 
 Latest merged planning baseline: [PR #12](https://github.com/VenkataAnilKumar/NorthWritX/pull/12), merge `8a6ae5c8262bf95bd8ce58a3773acd81d9fd1445`, records the Harvey implementation map and approved feature navigation; all four docs-triggered CI checks passed. It adds no application capability.
 
@@ -26,7 +26,7 @@ Delivered the approved floating workspace surfaces through the shared web shell,
 
 ## Approved feature navigation
 
-The [feature navigation design](../05-design/NorthWrit-Feature-Navigation.md) defines **Assistant · Matters · Library · Workflows · Agent Workspace**. The fifth tab opens a searchable directory of Matters with links to private runs, starters and approvals. **Contract Intelligence** is the approved name for the proposed contract-focused section under Workflows. Naming approval does not establish delivery or expand phase acceptance.
+The [feature navigation design](../05-design/NorthWrit-Feature-Navigation.md) defines **Assistant · Matters · Library · Workflows · Agents**. The fifth tab opens a searchable directory of Matters with links to private runs, starters and approvals. **Contract Intelligence** is the approved name for the proposed contract-focused section under Workflows. Naming approval does not establish delivery or expand phase acceptance.
 
 ## Objective and scope
 
@@ -125,7 +125,7 @@ Start with the [Phase 2A pilot scope proposal](NorthWrit-Phase-2A-Pilot-Scope.md
 | --- | --- | --- |
 | Product scope and pilot journeys | Product catalogue, feature specification, 105-feature matrix and cross-platform backlog | Confirm selected pilot P1/P2 scope, exclusions and success measures |
 | Feature mapping | Source audit and Harvey/Filevine/Clio comparisons | Keep demonstrated behavior separate from proposed extensions and unverified vendor claims |
-| Navigation | Five destinations in the shared web sidebar | Agent Workspace follows Workflows. Check access separately for each Matter and workflow. |
+| Navigation | Five destinations in the shared web sidebar | The Agents tab follows Workflows. Check access separately for each Matter and workflow. |
 | Architecture and repository ownership | Existing app/package layout, ADRs and ownership map | Preserve current boundaries; record new decisions only where a selected feature requires them |
 | Matter and access concepts | Project/access implementation and Phase 4 extension map | Define high-level firm/user/matter/document/work-product relationships; detailed schema/API design remains Phase 4A |
 | Design system | NorthWrit identity, floating workspace, responsive and accessibility rules | Carry design/accessibility acceptance into actual feature increments |
@@ -180,7 +180,7 @@ Work:
 
 1. Extend the existing project-backed Matters with selected legal metadata and workflows while preserving records, identifiers and links. The visual Projects-to-Matters naming change is already delivered; use migrations only for actual schema changes.
 2. Enforce firm and matter membership, roles, document ownership and matter-scoped retrieval. Apply the same scope to documents, search, Assistant context, background jobs, signed downloads, review results, drafts and exports. Reuse existing access helpers and domain services.
-3. Keep Matter context visible across Assistant, Matters, Library, Workflows and Agent Workspace. Research and Contract Intelligence remain Phase 5 work; Documents, Reviews and Drafts are contextual sections rather than extra primary tabs. Keep reusable resources and execution/review records under their documented owners, and retain role-aware settings.
+3. Keep Matter context visible across Assistant, Matters, Library, Workflows and Agents. Research and Contract Intelligence remain Phase 5 work; Documents, Reviews and Drafts are contextual sections rather than extra primary tabs. Keep reusable resources and execution/review records under their documented owners, and retain role-aware settings.
 4. Connect matter creation, document upload, extraction, question answering, review, drafting, revision, and export into one traceable journey. Intake/Requests routing is selected Phase 6 work, not an implicit Phase 4 deliverable. Preserve the source document and version behind each evidence link. Add evidence navigation, processing/error states, version tracking, and clear empty states.
 5. Verify the journey with synthetic contracts, two users and two matters. Test authorized access and denied UI, direct API and download requests. Run relevant builds, type checks and regressions without restarting the standalone cloud baseline test.
 

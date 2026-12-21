@@ -17,7 +17,7 @@ The directory uses existing workspace pagination and role checks. Selecting a Ma
 
 ## Reviewer walkthrough
 
-1. Open **Agent Workspace** after Workflows on Home. Search for a Matter and select **My Agents**, or use **Matter → Agents → My Agents**. Select **Start Contract Review**. In Drafts, choose a saved draft with two indexed versions. Select your playbook, a notice rule and the two full sentences. Preview the calculation and confirm the governing amendment before delegating.
+1. Open **Agents** after Workflows on Home. Search for a Matter and select **My Agents**, or use **Matter → Agents → My Agents**. Select **Start Contract Review**. In Drafts, choose a saved draft with two indexed versions. Select your playbook, a notice rule and the two full sentences. Preview the calculation and confirm the governing amendment before delegating.
 2. Use **Open review in Agents** or reopen it through **Runs**. Check the exact versions, the operative term, the proposed wording and any missing evidence. Save the report to the Matter only when ready. This produces a draft that still needs Folio review.
 3. For the configured pilot reviewer, **Start Research Memo** opens the five-source Ontario exercise. Inspect the sources, draft and six decisions in the [memo walkthrough](NorthWrit-Phase-6B-Memo-Workspace.md#reviewer-walkthrough).
 4. Use **Approvals** to reach pending source checks, CiteCheck, revisions, final memo approval or report sharing. Expired items stay in Runs for recovery. An entry in the list confers no authority. The workflow rechecks scope on open and again on a decision. Skills shows the fixed input requirements and processing method of each available starter.

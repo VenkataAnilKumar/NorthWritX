@@ -2,11 +2,11 @@
 
 Updated: December 21, 2026
 
-The shared Home sidebar includes five destinations. The proposed sections below also cover future work. See the [Agent Workspace walkthrough](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) for the supported subset.
+The shared Home sidebar includes five destinations. The proposed sections below also cover future work. See the [Agents walkthrough](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) for the supported subset.
 
 ## Primary navigation
 
-**Assistant · Matters · Library · Workflows · Agent Workspace**
+**Assistant · Matters · Library · Workflows · Agents**
 
 | Destination | Purpose | Availability |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ The shared Home sidebar includes five destinations. The proposed sections below 
 | Matters | Context and deliverables for a specific legal engagement | Existing project-backed workspace; fuller matter model is Phase 4 |
 | Library | Reusable files, templates, playbooks and firm knowledge | Existing files/templates/playbooks; governed firm knowledge remains planned |
 | Workflows | Repeatable review and drafting processes | Existing saved workflows and reviews; expanded capabilities remain planned |
-| Agent Workspace | Find a Matter, choose an agent and resume private work | Search, My Agents, Runs, Skills, Approvals and a limited Build Agent flow |
+| Agents | Find a Matter, choose an agent and resume private work | Search, My Agents, Runs, Skills, Approvals and a limited Build Agent flow |
 
 Settings, role-restricted Administration and Account remain at the bottom. In the target design, workflows may invoke agents, and runs can be linked to the relevant matter. These interactions require implementation and acceptance. A workflow defines a repeatable process; an agent is an execution capability with its own access, lifecycle and review controls.
 
@@ -63,7 +63,7 @@ These are not all delivered today. Existing playbook, tabular review, document-v
 
 Assistant is the proposed entry point for the Master Agent. Agents owns the Skills library, specialist configuration and run history. [Agent and workflow design](NorthWrit-Agent-Workflows.md)
 
-Agent Workspace opens at `/agents` after Workflows. Selecting a Matter opens the existing Matter-scoped Agents routes. Connected Agents and Schedules remain planned.
+The Agents tab follows Workflows and opens at `/agents`. Selecting a Matter opens the existing Matter-scoped Agents routes. Connected Agents and Schedules remain planned.
 
 - **My Agents:** owned and shared definitions the user is authorized to use, with instructions, permitted tools and access.
 - **Build Agent:** guided setup for purpose, inputs, knowledge, tools, output format and approvals, with a sample-data test before activation.

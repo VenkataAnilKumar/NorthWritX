@@ -4,7 +4,7 @@ Date: November 16, 2026
 
 ## Subsequent navigation direction
 
-This milestone records the four destinations delivered before Phase 4. The [current navigation](../05-design/NorthWrit-Feature-Navigation.md) includes [Agent Workspace](NorthWrit-Phase-6B-My-Agents.md) after Workflows in Phase 6B.
+This milestone records the four destinations delivered before Phase 4. The [current navigation](../05-design/NorthWrit-Feature-Navigation.md) includes [Agents](NorthWrit-Phase-6B-My-Agents.md) after Workflows in Phase 6B.
 
 ## Scope
 

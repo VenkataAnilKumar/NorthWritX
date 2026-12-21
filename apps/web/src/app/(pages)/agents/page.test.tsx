@@ -15,6 +15,7 @@ beforeEach(() => {
 
 it("opens only the chosen Matter and withholds agent actions from viewers", () => {
     render(<AgentWorkspacePage />);
+    expect(screen.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
     const editor = within(screen.getByRole("region", { name: "Purchase" }));
     const viewer = within(screen.getByRole("region", { name: "Dispute" }));
     for (const [name, query] of [["My Agents", "?view=catalog"], ["Runs", ""], ["Skills", "?view=skills"],

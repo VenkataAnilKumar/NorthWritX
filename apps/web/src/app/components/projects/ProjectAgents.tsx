@@ -77,7 +77,7 @@ export function ProjectAgents({ view = "runs", runId, starter, contract, sourceI
                 </header>
                 {projectLoading ? <p role="status">Loading agents…</p> : unavailable
                     ? <p role="status">No agents are available for this selection.</p> : <>
-                        <nav aria-label="Agent workspace" className="flex flex-wrap gap-2">
+                        <nav aria-label="Agents" className="flex flex-wrap gap-2">
                             {(Object.keys(views) as View[]).map(key => <Link key={key}
                                 className="rounded-full px-4 py-2 text-sm hover:bg-app-surface-hover focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-app-surface-active aria-[current=page]:font-medium"
                                 aria-current={selected === key ? "page" : undefined}

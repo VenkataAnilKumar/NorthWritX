@@ -16,7 +16,7 @@ import { can, roleFrom } from "@/app/lib/permissions";
 export default function AgentWorkspacePage() {
     const workspace = useWorkspaceParam();
     return <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-        <PageHeader><h1 className={PAGE_HEADER_TITLE_CLASS}>Agent Workspace</h1></PageHeader>
+        <PageHeader><h1 className={PAGE_HEADER_TITLE_CLASS}>Agents</h1></PageHeader>
         {workspace ? <MatterDirectory key={workspace} /> : <p role="status" className="p-6">Loading workspace…</p>}
     </div>;
 }
@@ -27,7 +27,7 @@ function MatterDirectory() {
     const { projects, loading, error, retry, hasMore, loadMore, loadingMore, loadMoreError } =
         usePaginatedProjects({ search: query, scope: "all" });
     const pending = loading || query !== search.trim();
-    return <main className="min-h-0 flex-1 overflow-auto p-4 sm:p-8">
+    return <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-8">
         <div className="mx-auto max-w-4xl space-y-5 text-sm">
             <header className="space-y-2">
                 <h2 className="text-xl font-medium">Choose a Matter</h2>
@@ -72,5 +72,5 @@ function MatterDirectory() {
                     </PillButtonUI>}
                 </>}
         </div>
-    </main>;
+    </div>;
 }

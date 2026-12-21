@@ -19,15 +19,16 @@ test("start both agents, review a contract report and continue a live memo into 
     await page.waitForURL(url => url.pathname === "/assistant", { waitUntil: "domcontentloaded" });
     await page.goto(`/projects/${fixture.matterId}/research`, { waitUntil: "domcontentloaded" });
     const pane = page.getByRole("region", { name: "Research to Memo" });
-    const agents = page.getByRole("button", { name: "Agents", exact: true });
+    const agents = page.getByRole("main").getByRole("button", { name: "Agents", exact: true });
     await agents.focus();
     await agents.press("Enter");
     await expect(page.getByRole("region", { name: "Runs", exact: true })).toBeVisible({ timeout: 60000 });
     const catalog = page.getByRole("link", { name: "My Agents", exact: true });
-    const home = page.getByRole("button", { name: "Agent Workspace", exact: true });
+    const home = page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Agents", exact: true });
     await expect(home).toHaveAttribute("aria-current", "page");
     await home.click();
     await expect(page).toHaveURL(url => url.pathname === "/agents", { timeout: 90000 });
+    await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
     const matterLink = page.locator(`a[href="/projects/${fixture.matterId}/agents?view=catalog"]`);
     await expect(matterLink).toBeVisible({ timeout: 90000 });
     await matterLink.click();

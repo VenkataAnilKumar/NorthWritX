@@ -4,11 +4,11 @@ Navigation updated December 21, 2026. The original capability baseline was revie
 
 ## Navigation
 
-The main destinations are **Assistant**, **Matters**, **Library**, **Workflows** and **Agent Workspace**. Library groups Files, Templates and Playbooks. Workflows groups saved workflows and Reviews. Settings and Account are at the bottom, with Administration for owners and admins of the active organization. Open IDE through Settings → Advanced.
+The main destinations are **Assistant**, **Matters**, **Library**, **Workflows** and **Agents**. Library groups Files, Templates and Playbooks. Workflows groups saved workflows and Reviews. Settings and Account are at the bottom, with Administration for owners and admins of the active organization. Open IDE through Settings → Advanced.
 
-### Open Agent Workspace
+### Open Agents
 
-Select **Agent Workspace** below **Workflows**. Search for a Matter in the current workspace and select **My Agents** to start a Contract Review. The configured Ontario pilot reviewer can also start a Research Memo. **Skills** explains the evidence and processing for each starter. **Runs** resumes your work and **Approvals** lists your pending decisions. You can also open **Agents** inside a Matter.
+Select **Agents** below **Workflows**. Search for a Matter in the current workspace and select **My Agents** to start a Contract Review. The configured Ontario pilot reviewer can also start a Research Memo. **Skills** explains the evidence and processing for each starter. **Runs** resumes your work and **Approvals** lists your pending decisions. You can also open **Agents** inside a Matter.
 
 Owners and editors can use agents. Viewers can open the Matter and need editor access to run an agent. **Build Agent** reuses the sources and rule of one saved notice report. [Test the threshold](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#build-a-private-agent) before enabling it for yourself.
 

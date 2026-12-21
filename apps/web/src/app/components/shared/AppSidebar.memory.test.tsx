@@ -91,7 +91,7 @@ describe("AppSidebar account dropdown", () => {
     expect(screen.getByRole("button", { name: "Library" })).toBeVisible();
     const workflows = screen.getByRole("button", { name: "Workflows" });
     expect(workflows.parentElement?.nextElementSibling).toContainElement(
-      screen.getByRole("button", { name: "Agent Workspace" }),
+      screen.getByRole("button", { name: "Agents" }),
     );
     expect(screen.queryByRole("button", { name: "IDE" })).toBeNull();
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
