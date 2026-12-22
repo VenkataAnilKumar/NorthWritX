@@ -1,14 +1,22 @@
 # NorthWrit user guide
 
-Navigation updated December 21, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
+Navigation updated December 22, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
 
 ## Navigation
 
-The main destinations are **Assistant**, **Matters**, **Library**, **Workflows** and **Agents**. Library groups Files, Templates and Playbooks. Workflows groups saved workflows and Reviews. Settings and Account are at the bottom, with Administration for owners and admins of the active organization. Open IDE through Settings → Advanced.
+The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**, **Agents** and **LexHub**. Library groups Files, Templates and Playbooks. Workflows groups saved workflows and Reviews. Settings and Account are at the bottom, with Administration for owners and admins of the active organization. Open IDE through Settings → Advanced.
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. Search for a Matter in the current workspace and select **My Agents** to start a Contract Review. The configured Ontario pilot reviewer can also start a Research Memo. **Skills** explains the evidence and processing for each starter. **Runs** resumes your work and **Approvals** lists your pending decisions. You can also open **Agents** inside a Matter.
+Select **Agents** below **Workflows**. **Overview** shows your installations, pending decisions and a searchable Matter directory. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+
+### Install and reuse a starter
+
+1. Open **LexHub → Discover**. Search for **Contract Review** and expand **Inputs, access and result**. The Ontario Research Memo is available only to the configured pilot reviewer.
+2. Select **Install Contract Review** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
+3. Choose **Configure preset**. Name the preset, set a minimum excess and select **Test example**. For an amendment of 47 days and a ceiling of 45, a minimum of 2 qualifies and 3 falls below the threshold. Select **Save private version**.
+4. Choose a completed Contract Review without an existing setup and select **Copy to Matter draft**. If none is available, complete and save a review first. Test the copy against the Matter evidence before selecting **Enable for me**. Select **Run privately** and decide whether to share the resulting report.
+5. To undo an edit, open **Agents → Agent Builder** and restore an earlier version as a new one. **LexHub → Installed → Remove** hides the starter and its preset history until reinstallation. Existing Matter copies stay separate.
 
 Owners and editors can use agents. Viewers can open the Matter and need editor access to run an agent. **Build Agent** reuses the sources and rule of one saved notice report. [Test the threshold](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#build-a-private-agent) before enabling it for yourself.
 

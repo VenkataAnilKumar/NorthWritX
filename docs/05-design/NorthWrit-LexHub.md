@@ -1,14 +1,16 @@
 # NorthWrit LexHub
 
-**Phase 6 proposal · December 22, 2026.** LexHub is the planned sixth Home destination after Agents. A lawyer should be able to find a firm-approved capability, understand which data it needs and add it to their work without granting it access to every Matter.
+**Phase 6B · December 22, 2026.** LexHub is the sixth Home destination after Agents. It lets a lawyer inspect a starter and save it for personal use in the selected workspace. The wider catalog below remains a design target.
 
 ## What exists today
 
-The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) ends with **Agents**. The [Agents directory](../../apps/web/src/app/%28pages%29/agents/page.tsx) opens a selected Matter. The current **Build Agent** flow reuses one saved notice report. Its sources stay with that Matter.
+The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) opens [LexHub](../../apps/web/src/app/%28pages%29/lexhub/page.tsx) with **Discover**, **Agents** and **Installed**. Search the available NorthWrit Official starters by name, skill or purpose. Contract Review is rule-based. Research Memo is restricted to its configured pilot. Installation pins a version for one person and workspace. It grants no new permissions.
 
-[Settings → Connectors](../../apps/web/src/app/%28pages%29/settings/connectors/page.tsx) already offers discovery, account setup and tool controls for services such as Google Drive, Gmail, Google Calendar, CourtListener and custom MCP servers. Availability depends on configuration. [Connections are private](../engineering/connectors.md#workspace-availability) to the person and workspace. Existing write approval settings vary by connector. LexHub, Settings → Plugins and agent-specific tool assignment are planned.
+[Agents](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows installed starters, private activity and the Matter directory. Agent Builder saves a versioned notice preset. Copying the settings into a completed review creates a private draft that requires fresh testing. Removal hides the preset history until reinstall and leaves existing copies alone.
 
-## Where to go
+[Settings → Connectors](../../apps/web/src/app/%28pages%29/settings/connectors/page.tsx) already offers discovery, account setup and tool controls for services such as Google Drive, Gmail, Google Calendar, CourtListener and custom MCP servers. Availability depends on configuration. [Connections are private](../engineering/connectors.md#workspace-availability) to the person and workspace. Existing write approval settings vary by connector. LexHub integration listings, Settings → Plugins and agent-specific tool assignment remain planned.
+
+## Target catalog
 
 | User goal | Destination | Result |
 | --- | --- | --- |

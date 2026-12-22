@@ -108,7 +108,7 @@ Record the result independently of contract review. Broader Canadian Research sp
 
 ### Agent Studio and workspace acceptance
 
-**Current scope.** Home → Agents opens a searchable Matter directory. The [Matter agent workspace](NorthWrit-Phase-6B-My-Agents.md) offers Contract Review for editors and Research Memo for the designated pilot reviewer. Runs and Approvals show the signed-in editor’s work across both starters. Skills explains their fixed procedures. Build Agent supports a private notice threshold on a completed Contract Review. General step editing, model and tool selection, and shared publishing remain open under AG05. Assistant and Workflows entry points for AG01, the broader catalog, administrator-managed Skills and cross-reviewer approvals remain open.
+**Current scope.** [Agents](NorthWrit-Phase-6B-My-Agents.md) shows the editor’s private runs and pending decisions across accessible Matters and retains the Matter directory. LexHub supports personal installation of Contract Review and the eligible Ontario Research Memo. Agent Builder tests synthetic terms, versions one notice preset and copies settings into a private Matter draft. Teams starts a fixed guided handoff. Resources explains each available skill. General step editing, model and tool selection, configurable teams, administrator-managed Skills, firm publishing, cross-reviewer approvals and Assistant and Workflows entry points remain open.
 
 **Workspace design.** Open **Agents → Runs** on the shared history. Show the step list, selected work product and supporting passage together. On narrow screens, restore the selected finding and keyboard focus after source inspection. Provide accessible progress updates, empty states, actionable errors and recovery after reconnect. Preserve current Skills links when moving reusable skills into Resources. Use LexHub for discovery, Workflows for installed workflow definitions and Library → Knowledge for authorized sources.
 
@@ -127,7 +127,7 @@ Require a run record, reviewer and outcome for each row. The fixed contract demo
 
 ### LexHub delivery checks
 
-[LexHub](../05-design/NorthWrit-LexHub.md) is the planned sixth Home tab after Agents. Keep the existing Matter directory and deep links usable during the transition. Start with NorthWrit Official and Firm Private resources. Reuse the current 23 allocations and the pilot register. Each selected integration needs its own evidence.
+[LexHub](../05-design/NorthWrit-LexHub.md) follows Agents in Home. Discover, Agents and Installed support the first NorthWrit Official starters. Preserve direct Matter links and add Firm Private resources only with tested audience restrictions. Reuse the current 23 allocations and the pilot register. Each selected integration needs its own evidence.
 
 | Order and owner | Deliverable | Acceptance evidence |
 | --- | --- | --- |

@@ -13,7 +13,23 @@ On December 21, 2026 we checked [Harvey Agents](https://www.harvey.ai/platform/a
 - Query both private histories on the server. Only return navigation identifiers, state, revision and timing. Bind reads to the actor, organization and Matter. Recheck inputs, evidence, role and deadline through the existing operation when opening or deciding. Keep private text out of the index.
 - Verify real uploads, the two-day excess over a 45-day ceiling, an independent memo generation, reopening after reload, and denial across Matters and accounts. Verify zero additional runs from navigation and one shared result after a decision.
 
-The directory uses existing workspace pagination and role checks. Selecting a Matter opens its existing Agents page. The directory fetches no report, run or approval data.
+The directory uses existing workspace pagination and role checks. Selecting a Matter opens its existing Agents page. The directory fetches no report content. A separate request supplies the signed-in editor’s activity.
+
+## Workspace installation and reuse · December 22, 2026
+
+**Requirement.** An editor who applies the same notice threshold to multiple clients needs to reuse the rule without carrying one Matter’s sources into another. The outcome is one personal installation after duplicate requests, a versioned preset and a separate, untested draft for each selected review. On December 22 we revisited [Harvey Agents](https://www.harvey.ai/platform/agents) and [Legora Skills](https://legora.com/product/skills). Task-led discovery and repeatable procedures inform the design. Clio and Filevine returned HTTP 403. The implementation uses NorthWrit components and permissions.
+
+**Design.** [LexHub](../05-design/NorthWrit-LexHub.md) offers Discover, Agents and Installed. The same [starter descriptions](../../apps/web/src/app/components/agents/starters.ts) appear inside a Matter and in the catalog. Installation pins a personal shortcut. Starting from a Matter remains possible without installation. The [user guide](../guides/user-guide.md#install-and-reuse-a-starter) covers the full journey.
+
+| Scope | Delivered behavior | Boundary |
+| --- | --- | --- |
+| AG02–04 · Overview, My Agents, Runs and Approvals | Search Matters, return to the ten latest runs or the next ten decisions by deadline. Count all pending decisions. | Current actor and workspace only. Use the Matter for older history. |
+| AG05 · Agent Builder | Test sample periods of 1–999 days against a minimum excess of 0–999. Save one personal preset, inspect the latest 20 revisions and restore an earlier version as a new revision. | A synthetic result cannot enable a run. Copy only name and threshold to one of the latest 25 eligible original reviews. Each private draft needs a fresh Matter test. |
+| Skills and Teams | Resources explains the fixed procedures. Teams opens the guided Contract Review through the Matter picker. Evidence Review, Contract Review and Work Product Drafting have fixed assignments. | The worker compares reported days, excess and proposed wording to the selected excerpts and ceiling before preparing a guided report. This checks consistency only. Configurable teams, independent legal critique and skill authoring remain open. |
+
+**Architecture and recovery.** The [API](../../apps/api/src/modules/agent-library/agentLibrary.service.ts) limits commands and resolves pilot eligibility. The [database function](../../apps/api/migrations/20261222_01_agent_library.sql) checks membership, filters exact run definitions and rechecks Matter access. Separate personal, organization and user scopes prevent cross-workspace reuse. One installation row serializes edits. A stale revision requires refresh. A copy references the original preset and uses the existing private setup operation at revision zero to prevent overwrites. Removal hides the preset until reinstallation and leaves previous copies independent. No document, account grant, model or job travels with an installation.
+
+The registry currently supports two pinned official starters. It does not support firm publishing, administrator assignments or installing arbitrary code. Connector and plugin discovery remains in 6C. The existing Settings → Connectors page continues to manage accounts.
 
 ## Reviewer walkthrough
 
@@ -41,9 +57,19 @@ Use the [isolated setup](NorthWrit-Phase-6B-Live-Research-Memo.md#reproduce-the-
 ```sh
 npm run build --workspace apps/api
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --agent-builder --evidence /tmp/private-builder.json
+node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --agent-library-browser --schema-baseline 93dff9f --evidence /tmp/agent-library.json
+node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --agent-library-browser --production-web --evidence /tmp/agent-library-production.json
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --evidence /tmp/my-agents.json
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --memo-browser --schema-baseline bdb76d5 --evidence /tmp/my-agents-browser.json
 ```
+
+### Workspace verification on December 22, 2026
+
+- The [connected library test](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed on Linux Chromium with the schema upgraded from `93dff9f`. The same workflow passed against a separate local production build on a fresh database. A synthetic reviewer navigated to LexHub by keyboard, searched, installed Contract Review, tested both sides of the threshold, saved and reloaded a preset, copied it at a 390-pixel viewport, tested and enabled the Matter draft, ran it privately, returned through Approvals, stopped the run and removed the starter.
+- A separate clean database run used real authentication, isolated organizations, DOCX indexing and a queue worker. Duplicate installs converged. Cross-organization access, unapproved pilot installation, stale edits and duplicate copies failed. Restoring an earlier preset created a new revision. A copied draft required a fresh test before activation.
+- The focused suites passed 88 web tests and 86 API tests, including the migration ledger and dependency checks. Four worker cases deliberately changed the calculation, wording, amendment or rule. Each stopped before a report could be checkpointed. The review found and fixed a circular type import and aligned sample periods with the 1–999 day parser. The migration ledger exceeded its time limit during concurrent builds and passed on rerun with its original limit.
+- API and web production builds, affected TypeScript checks and scoped web lint passed. The default web build reported a CSS optimizer warning on the existing `::highlight(response-excerpt)` selector. The isolated Webpack build warned about top-level await in the DOCX editor dependency. The test covered the approval journey in Chromium, leaving editor compatibility on other browsers unverified.
+- These exercises used synthetic data and deterministic processing. They provide no new inference, Windows, independent legal review or deployment evidence.
 
 ### Local results on December 21, 2026
 

@@ -26,7 +26,7 @@ Delivered the approved floating workspace surfaces through the shared web shell,
 
 ## Approved feature navigation
 
-The [feature navigation design](../05-design/NorthWrit-Feature-Navigation.md) defines **Assistant · Matters · Library · Workflows · Agents**. The fifth tab opens a searchable directory of Matters with links to private runs, starters and approvals. [LexHub](../05-design/NorthWrit-LexHub.md) is the planned sixth tab for approved resources. **Contract Intelligence** is the approved name for the proposed contract-focused section under Workflows. Naming approval does not establish delivery or expand phase acceptance.
+The [feature navigation design](../05-design/NorthWrit-Feature-Navigation.md) defines **Assistant · Matters · Library · Workflows · Agents · LexHub**. Agents shows private activity, a searchable Matter directory and a versioned notice preset. [LexHub](../05-design/NorthWrit-LexHub.md) supports personal installation of eligible starters. **Contract Intelligence** is the approved name for the proposed contract-focused section under Workflows. Naming approval does not establish delivery or expand phase acceptance.
 
 ## Objective and scope
 
@@ -125,7 +125,7 @@ Start with the [Phase 2A pilot scope proposal](NorthWrit-Phase-2A-Pilot-Scope.md
 | --- | --- | --- |
 | Product scope and pilot journeys | Product catalogue, feature specification, 105-feature matrix and cross-platform backlog | Confirm selected pilot P1/P2 scope, exclusions and success measures |
 | Feature mapping | Source audit and Harvey/Filevine/Clio comparisons | Keep demonstrated behavior separate from proposed extensions and unverified vendor claims |
-| Navigation | Five destinations in the shared web sidebar | The Agents tab follows Workflows. Check access separately for each Matter and workflow. |
+| Navigation | Six destinations in the shared web sidebar | Agents and LexHub follow Workflows. Check access separately for each Matter and workflow. |
 | Architecture and repository ownership | Existing app/package layout, ADRs and ownership map | Preserve current boundaries; record new decisions only where a selected feature requires them |
 | Matter and access concepts | Project/access implementation and Phase 4 extension map | Define high-level firm/user/matter/document/work-product relationships; detailed schema/API design remains Phase 4A |
 | Design system | NorthWrit identity, floating workspace, responsive and accessibility rules | Carry design/accessibility acceptance into actual feature increments |
@@ -240,7 +240,7 @@ Deliver one durable run across the lawyer's workspace. Demonstrate Contract Inta
 | Separate Agents tab, governed runs, run trail and checkpoints | Harvey Agents; Filevine LOIS | P0 AG01–AG03; available definitions and Runs first; show accepted sections only |
 | My Agents and Agent Builder | Harvey Agent Builder and LOIS Skills | Demonstrate named specialists, two starter agents, guided setup and sample testing, version rollback, cloning and a bounded draft/critique sequence in 6B. AS05, AG04–AG05 and AG09–AG10 retain their original priorities. |
 | Connected Agents | Governed delegation to approved external services | Start with one approved integration. Scope it to authorized tasks and audit requests and results. Apply execution-time permission checks and approval for external writes or sends. |
-| LexHub discovery and installation | LobeHub catalog and install flow | Establish a shared resource registry in 6B. Add selected connector and plugin listings in 6C and private Firm Packs in 6D. Keep public distribution under CN08 after the pilot. |
+| LexHub discovery and installation | LobeHub catalog and install flow | Extend the 6B starter registry to approved firm resources. Add selected connector and plugin listings in 6C and private Firm Packs in 6D. Keep public distribution under CN08 after the pilot. |
 | Connectors and Plugins | Harvey Connector Library, Filevine and Clio integrations | Give each its own LexHub tab and Settings section. Users connect private accounts. Administrators restrict allowed operations. Agents and Workflows reference approved versions. |
 | Schedules, triggers and recurring tasks | Harvey scheduled agents; Filevine Routines | Selected AG06/AG12; scope, time zones, revocation and duplicate prevention |
 | Requests, intake, triage and business self-service | Harvey Intake; Filevine/Clio intake | Selected AG08/AG13; richer guest/channel portal requires explicit extension scope |

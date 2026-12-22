@@ -97,9 +97,13 @@ The Electron desktop shell wraps the web application and adds local window, link
 
 Evidence: [Word guide](../../apps/word-addin/README.md), [desktop guide](../../apps/desktop/README.md), [current architecture](../06-technical/NorthWrit-Current-Implementation.md).
 
+## Agents and LexHub
+
+The [Agents dashboard](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows personal runs, upcoming decisions and accessible Matters. [LexHub](../05-design/NorthWrit-LexHub.md) supports private installation of Contract Review and the restricted Ontario Research Memo. An editor can test a notice threshold against sample terms, save a version and copy it to a completed Matter review for testing. The guided contract team follows a fixed procedure.
+
 ## Planned legal capabilities
 
-The proposed [LexHub catalog](../05-design/NorthWrit-LexHub.md) adds a sixth destination after Agents. Lawyers discover external systems under Connectors and processing tools under Plugins. Settings → Connectors already manages private accounts. Plugin management and assignment from Agents remain planned. Existing workflow add-ons do not establish LexHub availability.
+Future LexHub sections will separate external systems under Connectors from processing tools under Plugins. Settings → Connectors already manages private accounts. Plugin management and assignment from Agents remain planned.
 
 The proposed agent catalog includes seven workflow candidates. The first uses specialist review and drafting to take a matter agreement through a cited exception report to approved export, with external filing available for pilot selection. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
 
