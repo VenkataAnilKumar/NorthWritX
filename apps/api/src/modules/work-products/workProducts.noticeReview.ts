@@ -145,6 +145,22 @@ function noticeSources(agreementSource: WorkProductSource, amendmentSource: Work
     }));
 }
 
+// Recompute numeric claims from the pinned excerpts at the worker boundary.
+// This is a consistency check, not an independent interpretation of the contract.
+export function supportedNoticeFinding(finding: NoticeReviewResult): boolean {
+    const { original, amendment, rule } = finding;
+    const initial = Number(PERIOD.exec(original.excerpt)?.[1]);
+    const operative = Number((REPLACEMENT.exec(amendment.excerpt) ?? PERIOD.exec(amendment.excerpt))?.[1]);
+    const ceiling = Number(CEILING.exec(rule.criteria)?.[1]);
+    if (initial !== original.days || operative !== amendment.days || ceiling !== rule.ceiling_days) return false;
+
+    const excess = Math.max(0, operative - ceiling);
+    if (excess !== finding.excess_days) return false;
+    if (!excess) return finding.proposed_wording === null;
+    const replacement = ceiling === 1 ? "1 day" : `${ceiling} days`;
+    return finding.proposed_wording === amendment.excerpt.replace(/\d+ days?/i, replacement);
+}
+
 export function buildNoticeReport(productId: string, versionId: string, requestId: string, finding: NoticeReviewResult): WorkProductDraftInput {
     const { rule: selectedRule, excess_days: excess, proposed_wording: proposed, missing_schedule: missing, audit_excerpt: audit } = finding;
     const { playbook_id, id: rule_id } = selectedRule;

@@ -72,3 +72,24 @@ it("rejects a substituted Matter before loading the selected evidence", async ()
     expect(response).toMatchObject({ kind: "conflict" });
     expect(rpc).not.toHaveBeenCalled();
 });
+
+it.each([
+    { excess_days: 12 },
+    { proposed_wording: "The notice period is 60 days." },
+    { amendment: { days: 47, excerpt: "The notice period is 49 days." } },
+    { rule: { ceiling_days: 45, criteria: "The notice period must not exceed 40 days." } },
+])("withholds a guided report when a claim conflicts with the evidence", async change => {
+    rpc.mockResolvedValueOnce({ data: {
+        goal: "check_notice_ceiling",
+        handoff: { coordinator: "master@1", evidence: "evidence-review@1", review: "contract-review@1",
+            drafting: "work-product-drafting@1", skill: "notice-report@1" },
+        finding: {
+            original: { days: 30, excerpt: "The notice period is 30 days." },
+            amendment: { days: 47, excerpt: "The notice period is 47 days." },
+            rule: { ceiling_days: 45, criteria: "The notice period must not exceed 45 days." },
+            excess_days: 2, proposed_wording: "The notice period is 45 days.", ...change,
+        },
+    } });
+    await expect(handleNoticeRun(db, job)).rejects.toThrow("finding conflicts with the selected evidence");
+    expect(rpc).toHaveBeenCalledTimes(1);
+});

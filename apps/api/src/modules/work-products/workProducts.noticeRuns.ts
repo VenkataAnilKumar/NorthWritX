@@ -7,7 +7,7 @@ import { dbJobsEnabled } from "../../lib/dbq/runner";
 import type { Db, DbJobHandler } from "../../lib/dbq/types";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { draftInput } from "./workProducts.drafts";
-import { buildNoticeReport, evaluateNotice, noticeInput } from "./workProducts.noticeReview";
+import { buildNoticeReport, evaluateNotice, noticeInput, supportedNoticeFinding } from "./workProducts.noticeReview";
 
 type Context = { projectId: string; userId: string; userEmail?: string; productId: string; versionId: string };
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -94,6 +94,8 @@ export const handleNoticeRun: DbJobHandler = async (db, job) => {
     if ((data.goal != null || data.handoff != null) &&
         (data.goal !== "check_notice_ceiling" || !handoffSchema.safeParse(data.handoff).success))
         throw new Error("Unsupported contract review handoff");
+    if (data.handoff && !supportedNoticeFinding(data.finding))
+        throw new Error("Contract review finding conflicts with the selected evidence");
     const draft = draftInput.safeParse(buildNoticeReport(data.product_id, data.version_id, data.id, data.finding));
     if (!draft.success) throw new Error("Invalid notice report");
     const published = await db.rpc("prepare_notice_run", { ...claim, p_report: draft.data });
