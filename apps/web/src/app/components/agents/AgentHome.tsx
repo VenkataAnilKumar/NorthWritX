@@ -20,12 +20,6 @@ const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builde
 const lexhub = { discover: "Discover", agents: "Agents", installed: "Installed" };
 const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 
-export type LibraryProps = {
-    data: AgentLibrary;
-    busy: boolean;
-    change: (action: AgentLibraryAction) => Promise<void>;
-};
-
 export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     const workspace = useWorkspaceParam();
     const title = catalog ? "LexHub" : "Agents";

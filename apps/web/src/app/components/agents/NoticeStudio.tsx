@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
-import type { LibraryProps } from "./AgentHome";
+import type { LibraryProps } from "./starters";
 
 const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 

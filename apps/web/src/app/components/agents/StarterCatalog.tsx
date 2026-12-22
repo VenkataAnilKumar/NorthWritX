@@ -5,8 +5,7 @@ import { useState } from "react";
 import { ArrowUpRight, Search } from "lucide-react";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { FormTextInput } from "@/app/components/ui/form-field";
-import type { LibraryProps } from "./AgentHome";
-import { agentStarters } from "./starters";
+import { agentStarters, type LibraryProps } from "./starters";
 
 const link = "inline-flex items-center gap-1 font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 

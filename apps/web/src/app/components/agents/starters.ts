@@ -1,4 +1,11 @@
+import type { AgentLibrary, AgentLibraryAction } from "@northwrit/contracts";
 import { BookOpen, FileCheck2 } from "lucide-react";
+
+export type LibraryProps = {
+    data: AgentLibrary;
+    busy: boolean;
+    change: (action: AgentLibraryAction) => Promise<void>;
+};
 
 export function agentStarters(path: string, research: boolean) {
     const starters = [{
