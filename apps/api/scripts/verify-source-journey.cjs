@@ -21,7 +21,8 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
-const builderOnly = args.includes('--agent-builder');
+const libraryBrowser = args.includes('--agent-library-browser');
+const builderOnly = libraryBrowser || args.includes('--agent-builder');
 const memoLive = args.includes('--memo-live');
 const memoBrowser = args.includes('--memo-browser');
 const routingLive = args.includes('--routing-live');
@@ -33,7 +34,7 @@ const filingChecks = args.includes('--research-filings');
 const researchRuns = args.includes('--research-runs');
 const researchBrowser = args.includes('--research-browser');
 const researchOntario = args.includes('--research-ontario');
-const connectedBrowser = memoBrowser || acceptance || shieldBrowser || researchBrowser || routingBrowser;
+const connectedBrowser = libraryBrowser || memoBrowser || acceptance || shieldBrowser || researchBrowser || routingBrowser;
 const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
@@ -129,7 +130,7 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
-    assert(!builderOnly || (!connectedBrowser && !memoLive && !routingLive && !workProducts && !shieldLive && !researchRuns && !filingChecks), 'Run --agent-builder separately');
+    assert(!builderOnly || (!acceptance && !memoBrowser && !routingBrowser && !researchBrowser && !shieldBrowser && !memoLive && !routingLive && !workProducts && !shieldLive && !researchRuns && !filingChecks), 'Run --agent-builder separately');
     assert(!memoBrowser || memoLive, 'Use --memo-browser with --memo-live');
     assert(!memoLive || (!acceptance && !routingLive && !workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --memo-live separately');
     assert(!routingBrowser || routingLive, 'Use --routing-browser with --routing-live');
@@ -346,7 +347,17 @@ alter role supabase_auth_admin set search_path=auth;`);
     if (builderOnly) {
         await startWorker();
         await require('./verify-matter-agents.cjs').prepareAgents({
-            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly,
+            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser,
+        });
+        if (libraryBrowser) await check('LexHub installation, versioned setup and private Matter handoff in Chromium', async () => {
+            await call(a, '/user/onboarding', {});
+            const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+            await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal:cancellation.signal,
+                library:true, production:productionWeb, fixture: {
+                    matterId:matterA.id, owner:{email:a.email,password:a.password},
+                } });
+            evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
+            evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
         });
         evidence.status = 'passed';
         return;

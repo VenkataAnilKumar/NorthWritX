@@ -5,6 +5,7 @@ describe("workspace navigation", () => {
     it.each([
         ["/assistant/chat/chat-1", "/assistant"],
         ["/agents", "/agents"],
+        ["/lexhub", "/lexhub"],
         ["/projects/matter-1/agents", "/agents"],
         ["/projects/matter-1/agents-archive", "/projects"],
         ["/history", "/assistant"],

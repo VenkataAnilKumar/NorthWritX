@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { agentViews as views } from "@/app/lib/navigation";
 import { useRouter } from "next/navigation";
-import { BookOpen, FileCheck2 } from "lucide-react";
+import { agentStarters } from "../agents/starters";
 import { GlassCardUI } from "@northwrit/ui";
 import { AgentBuilder } from "./AgentBuilder";
 import { AgentRuns } from "./AgentRuns";
@@ -21,24 +21,7 @@ export type AgentSelection = {
 };
 
 function Starters({ path, research, skills }: { path: string; research: boolean; skills: boolean }) {
-    const starters = [{
-        name: "Contract Review", icon: FileCheck2, skill: "Notice period comparison",
-        purpose: "Compare an amended notice period with the ceiling in your playbook.",
-        inputs: "A saved draft with the agreement and amendment, both notice clauses and a rule you own.",
-        method: "Evidence Review checks both pinned excerpts. Contract Review calculates the difference. Work Product Drafting prepares the report.",
-        scope: "notice-report@1 · Rule-based · No model call",
-        output: "A private report. You decide whether to share a draft with the Matter.",
-        href: path + "/drafts?intake=notice",
-    }];
-    if (research) starters.push({
-        name: "Research Memo", icon: BookOpen, skill: "Ontario email formation",
-        purpose: "Assess how two businesses may express an offer and acceptance by email.",
-        inputs: "A synthetic Ontario scenario and five statutory provisions as of November 27, 2026.",
-        method: "The model applies section 19 to the facts. NorthWrit inserts the statutory passages. You assess six claims in CiteCheck.",
-        scope: "research@2 · Local Ollama Qwen2.5 3B",
-        output: "A private memo. Approval shares it with the Matter and enables the Folio handoff.",
-        href: path + "/agents?starter=memo",
-    });
+    const starters = agentStarters(path, research);
     return <section aria-label={skills ? "Skills" : "My Agents"} className="grid min-w-0 gap-4 md:grid-cols-2">
         {starters.map(({ name, icon: Icon, skill, purpose, inputs, method, scope, output, href }) =>
             <GlassCardUI key={name}><article className="flex h-full min-w-0 flex-col gap-4 p-5 text-sm [overflow-wrap:anywhere]">

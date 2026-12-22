@@ -1,20 +1,29 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import LexHubPage from "../lexhub/page";
 import AgentWorkspacePage from "./page";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), workspace: vi.fn(), retry: vi.fn(), more: vi.fn() }));
+const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), retry: vi.fn(), more: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), useSearchParams: () => mocks.params }));
+vi.mock("@/app/lib/northwritApi", () => ({ loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write }));
+vi.mock("@/app/lib/userFacingError", () => ({ userFacingApiError: () => "Workspace unavailable" }));
 vi.mock("@/app/hooks/usePaginatedProjects", () => ({ usePaginatedProjects: mocks.list }));
 vi.mock("@/app/contexts/WorkspaceContext", () => ({ useWorkspaceParam: mocks.workspace }));
 vi.mock("@/app/components/shared/PageHeader", () => ({ PageHeader: ({ children }: { children: React.ReactNode }) => children }));
 const projects = [{ id: "a", name: "Purchase", access_role: "editor" }, { id: "b", name: "Dispute", access_role: "viewer" }];
+const empty = { recent: [], pending: [], pending_count: 0, sources: [], installed: [], versions: [], memo_project: null };
+const installed = { ...empty, installed: ["contract-notice@1"] };
 beforeEach(() => {
     vi.resetAllMocks();
+    mocks.params = new URLSearchParams();
+    mocks.read.mockResolvedValue(empty);
     mocks.workspace.mockReturnValue("firm");
     mocks.list.mockReturnValue({ projects, hasMore: true, loadMore: mocks.more });
 });
 
-it("opens only the chosen Matter and withholds agent actions from viewers", () => {
+it("opens only the chosen Matter and withholds agent actions from viewers", async () => {
     render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("region", { name: "Workspace overview" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
     const editor = within(screen.getByRole("region", { name: "Purchase" }));
     const viewer = within(screen.getByRole("region", { name: "Dispute" }));
@@ -42,4 +51,74 @@ it("clears previous results on search and workspace changes and offers recovery"
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(mocks.retry).toHaveBeenCalledOnce();
     expect(screen.queryByText("Purchase")).not.toBeInTheDocument();
+});
+
+it("installs an eligible starter without running it and never lists a restricted memo", async () => {
+    mocks.write.mockResolvedValue(installed);
+    render(<LexHubPage />);
+    const add = await screen.findByRole("button", { name: "Install Contract Review" });
+    expect(screen.queryByText("Research Memo")).toBeNull();
+    fireEvent.click(add);
+    expect(await screen.findByRole("link", { name: "Open My Agents" })).toHaveAttribute("href", "/agents?view=mine");
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith("firm", { action: "install", resource: "contract-notice@1" });
+    expect(mocks.push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(mocks.write).toHaveBeenCalledOnce();
+});
+
+it("uses the permitted memo Matter and opens only the relevant run", async () => {
+    mocks.params.set("view", "mine");
+    mocks.read.mockResolvedValue({ ...empty, memo_project: "pilot", installed: ["research-ai@1"],
+        pending: [{ id: "m", agent: "memo", project_id: "pilot", matter: "Example", pending: true }] });
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Open Research Memo")).toHaveAttribute("href", "/projects/pilot/agents?starter=memo");
+    mocks.params.set("view", "approvals");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("link", { name: /Review decision/ })).toHaveAttribute("href", "/projects/pilot/agents?run=m");
+});
+
+it("keeps the directory usable on library failure and retries without stale data", async () => {
+    mocks.read.mockRejectedValueOnce(new Error("offline"));
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Purchase" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText("Your workspace")).toBeVisible();
+});
+
+it("retests changed terms, saves only private settings and never copies automatically", async () => {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue(installed);
+    mocks.write.mockResolvedValue({ ...installed, versions: [{ id: "v", revision: 1, name: "Supplier", minimum_days: 3 }] });
+    render(<AgentWorkspacePage />);
+    fireEvent.change(await screen.findByLabelText("Preset name"), { target: { value: "Supplier" } });
+    const testButton = screen.getByRole("button", { name: "Test example" });
+    const save = screen.getByRole("button", { name: "Save private version" });
+    fireEvent.change(screen.getByLabelText("Amended notice days"), { target: { value: "0" } });
+    expect(testButton).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("1–999");
+    fireEvent.change(screen.getByLabelText("Amended notice days"), { target: { value: "47" } });
+    fireEvent.click(testButton);
+    expect(screen.getByText(/would prepare a report/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Minimum days above the ceiling"), { target: { value: "3" } });
+    expect(save).toBeDisabled();
+    fireEvent.click(testButton);
+    expect(screen.getByText(/No report would be prepared/)).toBeVisible();
+    fireEvent.click(save);
+    expect(await screen.findByText(/Supplier · Version 1/)).toBeVisible();
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith("firm", { action: "save", revision: 0, name: "Supplier", minimum_days: 3 });
+    expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("removes stale resources immediately when the workspace changes", async () => {
+    mocks.params.set("view", "mine");
+    mocks.read.mockResolvedValueOnce(installed);
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Contract Review")).toBeVisible();
+    mocks.workspace.mockReturnValue("personal");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.queryByText("Contract Review")).toBeNull();
+    expect(await screen.findByText(/No installed agents/)).toBeVisible();
+    expect(mocks.read).toHaveBeenLastCalledWith("personal", expect.any(AbortSignal));
 });

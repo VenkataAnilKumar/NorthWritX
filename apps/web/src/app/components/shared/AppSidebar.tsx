@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   Bot,
+  Blocks,
   PanelLeft,
   Check,
   ChevronsUpDown,
@@ -82,6 +83,7 @@ const NAV_ITEMS = [
     { href: "/library", label: "Library", icon: LibrarySkeuoIcon },
     { href: "/workflows", label: "Workflows", icon: WorkflowSkeuoIcon },
     { href: "/agents", label: "Agents", icon: Bot },
+    { href: "/lexhub", label: "LexHub", icon: Blocks },
 ];
 
 const RECENT_PROJECT_PAGE_SIZE = 10;

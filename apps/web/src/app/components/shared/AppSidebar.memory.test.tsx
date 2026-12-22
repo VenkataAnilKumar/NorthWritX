@@ -83,7 +83,7 @@ describe("AppSidebar account dropdown", () => {
     expect(screen.queryByRole("menuitem", { name: "Memory" })).toBeNull();
   });
 
-  it("keeps the five primary destinations and moves IDE discovery to Settings", () => {
+  it("keeps the six primary destinations and moves IDE discovery to Settings", () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
     const assistant = screen.getByRole("button", { name: "Assistant" });
     const matters = screen.getByRole("button", { name: "Matters" });
@@ -92,6 +92,9 @@ describe("AppSidebar account dropdown", () => {
     const workflows = screen.getByRole("button", { name: "Workflows" });
     expect(workflows.parentElement?.nextElementSibling).toContainElement(
       screen.getByRole("button", { name: "Agents" }),
+    );
+    expect(screen.getByRole("button", { name: "Agents" }).parentElement?.nextElementSibling).toContainElement(
+      screen.getByRole("button", { name: "LexHub" }),
     );
     expect(screen.queryByRole("button", { name: "IDE" })).toBeNull();
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");

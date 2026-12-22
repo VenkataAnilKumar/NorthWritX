@@ -4931,3 +4931,15 @@ export function saveDraftRecovery(projectId: string,id: string,input: import("@n
 export function discardDraftRecovery(projectId: string,id: string,userId: string): Promise<void> {
     return apiRequest("work_products.recovery", `${workProductPath(projectId)}/recoveries/${encodeURIComponent(id)}`, {method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_user_id:userId}),signal:AbortSignal.timeout(15000)});
 }
+
+export function loadAgentLibrary(workspace: string, signal: AbortSignal) {
+    return apiRequest<import("@northwrit/contracts").AgentLibrary>("work_products.read",
+        "/agent-library?" + new URLSearchParams({ workspace }), { signal });
+}
+
+export function changeAgentLibrary(workspace: string, action: import("@northwrit/contracts").AgentLibraryAction) {
+    return apiRequest<import("@northwrit/contracts").AgentLibrary>("work_products.save",
+        "/agent-library?" + new URLSearchParams({ workspace }), {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
+        });
+}

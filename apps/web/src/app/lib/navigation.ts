@@ -2,6 +2,7 @@
 export function primaryDestination(pathname: string): string | null {
     const root = pathname.split("/")[1];
     if (root === "assistant" || root === "history") return "/assistant";
+    if (root === "lexhub") return "/lexhub";
     if (root === "agents" || /^\/projects\/[^/]+\/agents(?:\/|$)/.test(pathname)) return "/agents";
     if (root === "projects") return "/projects";
     if (root === "library" || root === "playbooks") return "/library";
