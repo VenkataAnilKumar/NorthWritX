@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 
-exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly }) {
+exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser }) {
     const drafts = "/projects/" + matterA.id + "/work-products";
     const inbox = drafts + "/agent-runs";
     const agreement = "The notice period is 30 days.";
@@ -56,8 +56,14 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
         assert.equal((await call(a, detail)).handoff.skill, "notice-report@1");
         await call(b, detail, undefined, "GET", [404]);
         if (builderOnly) {
+            const library = "/agent-library?workspace=" + orgA.id;
+            const queue = await call(a, library);
+            assert.equal(queue.pending_count, 1);
+            assert.equal(queue.pending[0].id, run.id);
+            assert(!("input" in queue.pending[0] || "checkpoint" in queue.pending[0]));
             const first = await call(a, detail);
             await call(a, detail + "/decisions", { action: "save", revision: first.revision, checkpoint: first.checkpoint });
+            if (libraryBrowser) return;
             await check("Private setup, failed and stale tests, activation, replay and evidence withdrawal", async () => {
                 const route = drafts + "/private-agents";
                 const send = (action, revision, fields = {}, code = 200) => call(a, route,
@@ -65,7 +71,39 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 await call(b, route, undefined, "GET", [404]);
                 const config = { task: "Escalate supplier notice overages", minimum_days: 3 };
                 await send("save", 0, { ...config, tools: ["email"] }, 400);
-                assert.equal((await send("save", 0, config)).state, "draft");
+                await check("Workspace registry, audience, duplicate installs, immutable revisions and safe copying", async () => {
+                    const change = (data, code = 200) => call(a, library, data, "POST", [code]);
+                    const installation = { action: "install", resource: "contract-notice@1" };
+                    await call(b, library, undefined, "GET", [404]);
+                    await call(a, "/agent-library", undefined, "GET", [400]);
+                    await change({ ...installation, actor: b.id }, 400);
+                    await change({ ...installation, resource: "research-ai@1" }, 404);
+                    await change({ ...installation, resource: "contract-notice@2" }, 400);
+                    const both = await Promise.all([change(installation), change(installation)]);
+                    for (const result of both) {
+                        assert.deepEqual(result.installed, [installation.resource]);
+                        assert.equal(result.pending_count, 0);
+                        assert.equal(result.sources[0].id, run.id);
+                    }
+                    const personal = await call(a, "/agent-library?workspace=personal");
+                    assert.deepEqual(personal.installed, []);
+                    assert.deepEqual(personal.recent, []);
+                    const save = { action: "save", revision: 0, name: config.task, minimum_days: 3 };
+                    const initial = (await change(save)).versions[0];
+                    await change(save, 409);
+                    await change({ ...save, revision: 1, minimum_days: 1 });
+                    const latest = (await change({ action: "restore", revision: 2, preset_id: initial.id })).versions[0];
+                    assert.equal(latest.minimum_days, 3);
+                    const copy = { action: "copy", revision: 3, preset_id: latest.id, source_run: run.id };
+                    await change({ ...copy, preset_id: initial.id }, 409);
+                    await change({ ...copy, source_run: randomUUID() }, 404);
+                    await change({ ...installation, action: "remove" });
+                    await change(copy, 404);
+                    await change(installation);
+                    assert.equal((await change(copy)).copied_to, matterA.id);
+                    await change(copy, 409);
+                    assert.equal((await call(a, route))[0].state, "draft");
+                });
                 assert.equal((await call(a, route))[0].task, config.task);
                 await send("enable", 1, {}, 409);
                 assert.equal((await send("test", 1)).state, "failed");

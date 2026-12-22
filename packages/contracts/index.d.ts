@@ -1158,3 +1158,20 @@ export type NoticeAgentDecision = { source_run: string; revision: number } & (
 export type NoticeAgentResult = Pick<NoticeAgentSource, "source_run" | "task" | "minimum_days" | "revision" | "state"> & {
     sample?: NoticeReviewResult; run_id?: string;
 };
+
+export type AgentResource = "contract-notice@1" | "research-ai@1";
+export type LibraryRun = {
+    id: string; project_id: string; matter: string; created_at: string; status: string;
+    pending: boolean; review_until: string | null; agent: "contract" | "memo";
+    product_id: string | null; version_id: string | null;
+};
+export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number };
+export type AgentLibrary = {
+    recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
+    memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; copied_to: string | null;
+};
+export type AgentLibraryAction =
+    | { action: "install" | "remove"; resource: AgentResource }
+    | { action: "save"; revision: number; name: string; minimum_days: number }
+    | { action: "restore"; revision: number; preset_id: string }
+    | { action: "copy"; revision: number; preset_id: string; source_run: string };
