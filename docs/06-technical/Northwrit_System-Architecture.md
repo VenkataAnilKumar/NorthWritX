@@ -104,7 +104,8 @@ flowchart TB
 | **Workflow orchestrator** | Runs bounded workflows as persisted steps. Handles cancellation, resumable failures, checkpoints and idempotency keys. | AG01, AG02, AG03 |
 | **Shield** | Processing Policy evaluation, Smart Routing, redaction and restore, outbound boundary checks, Shield Log. See [Hybrid AI Architecture](Northwrit_Hybrid-AI-Architecture.md). | SH01 to SH07 |
 | **Model Gateway** | One internal interface over cloud models and local runtimes. Applies Shield decisions, records usage. | SH02, CN01, AS02 |
-| **Tool Gateway** | Same control for web search, legal-source retrieval, connectors, MCP and Pack tools. These are data-exit paths. | CN01 to CN06 |
+| **LexHub resource registry** | Planned API records for [listings, versions, installations and assignments](../05-design/NorthWrit-LexHub.md#shared-records-and-controls). Reference existing definitions. Keep private credentials in the connector store. | CN02 to CN06, AG05, AG09 |
+| **Tool Gateway** | Enforce current actor, workspace, Matter, source and operation permissions for search, legal retrieval, connectors, MCP, plugins and Pack tools. Recheck grants on resume and before disclosure. | CN01 to CN06 |
 | **Ingestion workers** | Virus scan, type check, text extraction, OCR (P1), chunking into passages, embeddings (via gateway), per-document status. | RV01, RV02, RV04 |
 | **Search and retrieval** | Hybrid keyword and semantic search with permission filters applied in the query, not after. | SO01, RS03 |
 | **Research service** | Bearings, source filters, retrieval from permitted sources, synthesis labelled by source type. | RS01 to RS04 |

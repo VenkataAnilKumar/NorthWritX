@@ -1,6 +1,6 @@
 # NorthWrit implementation plan
 
-Updated December 19, 2026
+Updated December 22, 2026
 
 **Status as of December 7, 2026.** Phases 1 and 3 are complete. Phase 2 has documented foundation work, with pilot scope, ownership, and reviewer sign-off open. The repository organization, expanded layout, and root npm workspace are merged. The application baseline passed all seven PR checks and was verified on remote `main` at merge commit `d7e899526a389cbbe684b18618b32df98ccea237`. [PR #4](https://github.com/VenkataAnilKumar/NorthWritX/pull/4) · [Configuration verification](NorthWrit-Configuration-Verification.md)
 
@@ -26,7 +26,7 @@ Delivered the approved floating workspace surfaces through the shared web shell,
 
 ## Approved feature navigation
 
-The [feature navigation design](../05-design/NorthWrit-Feature-Navigation.md) defines **Assistant · Matters · Library · Workflows · Agents**. The fifth tab opens a searchable directory of Matters with links to private runs, starters and approvals. **Contract Intelligence** is the approved name for the proposed contract-focused section under Workflows. Naming approval does not establish delivery or expand phase acceptance.
+The [feature navigation design](../05-design/NorthWrit-Feature-Navigation.md) defines **Assistant · Matters · Library · Workflows · Agents**. The fifth tab opens a searchable directory of Matters with links to private runs, starters and approvals. [LexHub](../05-design/NorthWrit-LexHub.md) is the planned sixth tab for approved resources. **Contract Intelligence** is the approved name for the proposed contract-focused section under Workflows. Naming approval does not establish delivery or expand phase acceptance.
 
 ## Objective and scope
 
@@ -238,9 +238,10 @@ Deliver one durable run across the lawyer's workspace. Demonstrate Contract Inta
 | NorthWrit feature | Benchmark pattern | Scope |
 | --- | --- | --- |
 | Separate Agents tab, governed runs, run trail and checkpoints | Harvey Agents; Filevine LOIS | P0 AG01–AG03; available definitions and Runs first; show accepted sections only |
-| My Agents and Build Agent | Harvey Agent Builder and LOIS Skills | Demonstrate named specialists, two starter agents, guided setup and sample testing, version rollback, cloning and a bounded draft/critique sequence in 6B. AS05, AG04–AG05 and AG09–AG10 retain their original priorities. |
+| My Agents and Agent Builder | Harvey Agent Builder and LOIS Skills | Demonstrate named specialists, two starter agents, guided setup and sample testing, version rollback, cloning and a bounded draft/critique sequence in 6B. AS05, AG04–AG05 and AG09–AG10 retain their original priorities. |
 | Connected Agents | Governed delegation to approved external services | Start with one approved integration. Scope it to authorized tasks and audit requests and results. Apply execution-time permission checks and approval for external writes or sends. |
-| Plugins and integrations | Harvey Connector Library; Filevine/Clio integrations | Admins authorize, scope and revoke plugins from Settings → Integrations. Enabled capabilities surface where relevant in Assistant, Workflows or Agents. |
+| LexHub discovery and installation | LobeHub catalog and install flow | Establish a shared resource registry in 6B. Add selected connector and plugin listings in 6C and private Firm Packs in 6D. Keep public distribution under CN08 after the pilot. |
+| Connectors and Plugins | Harvey Connector Library, Filevine and Clio integrations | Give each its own LexHub tab and Settings section. Users connect private accounts. Administrators restrict allowed operations. Agents and Workflows reference approved versions. |
 | Schedules, triggers and recurring tasks | Harvey scheduled agents; Filevine Routines | Selected AG06/AG12; scope, time zones, revocation and duplicate prevention |
 | Requests, intake, triage and business self-service | Harvey Intake; Filevine/Clio intake | Selected AG08/AG13; richer guest/channel portal requires explicit extension scope |
 | Deadline Watch, digests and confirmed obligations | Filevine/Clio deadlines; Harvey contract obligations | Selected AG07; full contract obligation lifecycle is an extension |
@@ -255,7 +256,7 @@ Full matter task boards, cross-organization guest collaboration and broader orch
 Work:
 
 - Use the Phase 1 inventory to distinguish existing NorthWrit functionality from new implementation.
-- Use **Agents** as a separate primary destination when its governed experience is ready. Deliver My Agents, Build Agent, Connected Agents, Runs, Schedules and Approvals as their respective workflows pass acceptance. Keep matter-scoped runs matter-linked, define explicit scope for any supported non-matter run, and apply access, revocation and action-approval requirements.
+- Preserve the current **Agents** directory and Matter links while adding workspace-wide authoring and resource assignment. Select a Matter before using client evidence. Expose the [target sections](../05-design/NorthWrit-Feature-Navigation.md#agents) only after their workflows pass acceptance.
 - Define agents as governed task runners, connectors as external data access/synchronization, plugins as packaged capabilities, and MCP as a tool/resource protocol. Define configuration, permissions, and lifecycle for each.
 - Add only the integrations needed for the pilot; select initial systems based on firm requirements and verified API access.
 - Implement credential storage, scopes, synchronization status, retries, revocation, and deletion propagation for connectors.

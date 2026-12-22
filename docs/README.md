@@ -6,6 +6,7 @@ NorthWrit is a legal AI workspace being developed for Canadian law firms and in-
 
 | Need | Read |
 |---|---|
+| Plan LexHub discovery, installation and permissions | [LexHub design](05-design/NorthWrit-LexHub.md) |
 | Plan governed agents, the workspace and integrations | [Phase 6 implementation plan](07-implementation/NorthWrit-Phase-6-Implementation-Plan.md) |
 | Compare the PostgreSQL runner and LangGraph.js | [Phase 6.0 runtime evaluation](07-implementation/NorthWrit-Phase-6-Runtime-Evaluation.md) |
 | Install and run | [Root README](../README.md), [developer guide](guides/developer.md), [local development](engineering/local-development.md) |
