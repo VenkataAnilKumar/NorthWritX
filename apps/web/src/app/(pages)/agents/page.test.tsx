@@ -122,3 +122,35 @@ it("removes stale resources immediately when the workspace changes", async () =>
     expect(await screen.findByText(/No installed agents/)).toBeVisible();
     expect(mocks.read).toHaveBeenLastCalledWith("personal", expect.any(AbortSignal));
 });
+
+it("routes skills and the fixed review team through an editor-only Matter choice", async () => {
+    mocks.params.set("view", "resources");
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Notice period comparison")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Choose a Matter" })).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    expect(screen.queryByText("Ontario email formation")).not.toBeInTheDocument();
+    mocks.params.set("view", "teams");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByText("3. Work Product Drafting")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Start a team review" })).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    mocks.params = new URLSearchParams("view=overview&start=contract");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice");
+    expect(within(screen.getByRole("region", { name: "Dispute" })).queryByText("Start Contract Review")).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("restores an earlier preset against the current revision without activating a copy", async () => {
+    mocks.params.set("view", "builder");
+    const previous = { id: "first", revision: 1, name: "First preset", minimum_days: 2 };
+    const current = { id: "second", revision: 2, name: "Second preset", minimum_days: 3 };
+    mocks.read.mockResolvedValue({ ...installed, versions: [current, previous] });
+    mocks.write.mockResolvedValue({ ...installed, versions: [{ ...previous, id: "third", revision: 3 }, current, previous] });
+    render(<AgentWorkspacePage />);
+    fireEvent.change(await screen.findByLabelText("Previous versions"), { target: { value: "first" } });
+    fireEvent.click(screen.getByRole("button", { name: "Restore as new version" }));
+    expect(await screen.findByText("First preset · Version 3")).toBeVisible();
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("2");
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith("firm", { action: "restore", revision: 2, preset_id: "first" });
+    expect(mocks.push).not.toHaveBeenCalled();
+});
