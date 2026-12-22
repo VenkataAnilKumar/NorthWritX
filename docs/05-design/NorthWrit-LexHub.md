@@ -4,11 +4,19 @@
 
 ## What exists today
 
-The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) opens [LexHub](../../apps/web/src/app/%28pages%29/lexhub/page.tsx) with **Discover**, **Agents** and **Installed**. Search the available NorthWrit Official starters by name, skill or purpose. Contract Review is rule-based. Research Memo is restricted to its configured pilot. Installation pins a version for one person and workspace. It grants no new permissions.
+The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) opens [LexHub](../../apps/web/src/app/%28pages%29/lexhub/page.tsx) with **Discover**, **Agents** and **Installed**. Search available starters by name, skill, purpose, publisher or version identifier such as `contract-notice@1`. Contract Review is rule-based. Research Memo is restricted to its configured pilot. Installation pins a version for one person and workspace. It grants no new permissions.
 
 [Agents](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows installed starters, private activity and the Matter directory. Agent Builder saves a versioned notice preset. Copying the settings into a completed review creates a private draft that requires fresh testing. Removal hides the preset history until reinstall and leaves existing copies alone.
 
 [Settings → Connectors](../../apps/web/src/app/%28pages%29/settings/connectors/page.tsx) already offers discovery, account setup and tool controls for services such as Google Drive, Gmail, Google Calendar, CourtListener and custom MCP servers. Availability depends on configuration. [Connections are private](../engineering/connectors.md#workspace-availability) to the person and workspace. Existing write approval settings vary by connector. LexHub integration listings, Settings → Plugins and agent-specific tool assignment remain planned.
+
+## Product and publisher identity
+
+**Agents** and **LexHub** keep their short sidebar names. Both page headers use the NorthWrit mark. Their [browser titles](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) identify the destination and NorthWrit without exposing client or Matter names.
+
+A reviewer can match a starter found in LexHub to its entry in My Agents or Matter Skills by checking **NorthWrit Official** and the version identifier. Both views read the [same starter definitions](../../apps/web/src/app/components/agents/starters.ts). The publisher describes who supplied the starter. It does not imply a firm has approved its use or reviewed its results.
+
+The [connected browser check](../../tests/browser/e2e/matter-library-acceptance.spec.ts) verified all three browser titles, both desktop headers, the publisher and version, and the Agents header at 390 pixels on December 22, 2026. It completed installation, testing, private execution, approval navigation and removal with a synthetic account in Linux Chromium.
 
 ## Target catalog
 
@@ -65,6 +73,6 @@ Show dependency and scope changes before updating. Require fresh consent for wid
 ## Evidence and scope
 
 - [Harvey Connector Library](https://www.harvey.ai/platform/connector-library) groups systems by category. Its [engineering account](https://www.harvey.ai/blog/how-we-built-harvey-connector-library) describes permission checks across providers. Use searchable listings and enforce scope for each operation.
-- LobeHub's [catalog](https://github.com/lobehub/lobehub/blob/7fe5e4ac83e42010ce5de657ac4c28c0aaeb7762/src/features/Marketplace/Catalog/AgentCatalog.tsx) and [installation flow](https://github.com/lobehub/lobehub/blob/7fe5e4ac83e42010ce5de657ac4c28c0aaeb7762/src/services/installMarketplaceAgents.ts) separate discovery, duplicate detection and dependency setup. NorthWrit should block activation when a required dependency fails. Use the interaction pattern and original implementation under the [reuse review](../07-implementation/NorthWrit-Phase-6-Implementation-Plan.md#60--research-and-choose-the-runtime).
+- LobeHub's [catalog](https://github.com/lobehub/lobehub/blob/7fe5e4ac83e42010ce5de657ac4c28c0aaeb7762/src/features/Marketplace/Catalog/AgentCatalog.tsx) and [installation flow](https://github.com/lobehub/lobehub/blob/7fe5e4ac83e42010ce5de657ac4c28c0aaeb7762/src/services/installMarketplaceAgents.ts) separate discovery, duplicate detection and dependency setup. NorthWrit should block activation when a required dependency fails. The catalog and installer are design references. NorthWrit uses its own components and installation service under the [reuse review](../07-implementation/NorthWrit-Phase-6-Implementation-Plan.md#60--research-and-choose-the-runtime).
 - The [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) describes scope selection and insufficient-scope handling for HTTP transports. Request the minimum scopes for the selected operation. Clio and Filevine directory requests returned HTTP 403 during this review.
 - The [Phase 6 delivery checks](../07-implementation/NorthWrit-Phase-6-Implementation-Plan.md#lexhub-delivery-checks) define when to expose each capability. Confirm name availability before public launch.

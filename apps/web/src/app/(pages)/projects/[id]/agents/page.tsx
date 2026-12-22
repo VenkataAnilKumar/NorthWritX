@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { ProjectAgents } from "@/app/components/projects/ProjectAgents";
+
+export const metadata: Metadata = { title: "Matter Agents | NorthWrit" };
 
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 function identifier(value: unknown): value is string {

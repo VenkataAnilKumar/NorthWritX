@@ -7,9 +7,11 @@ export type LibraryProps = {
     change: (action: AgentLibraryAction) => Promise<void>;
 };
 
+const publisher = "NorthWrit Official";
+
 export function agentStarters(path: string, research: boolean) {
     const starters = [{
-        id: "contract-notice@1" as const,
+        id: "contract-notice@1" as const, publisher,
         name: "Contract Review", icon: FileCheck2, skill: "Notice period comparison",
         purpose: "Compare an amended notice period with the ceiling in your playbook.",
         inputs: "A saved draft with the agreement and amendment, both notice clauses and a rule you own.",
@@ -19,7 +21,7 @@ export function agentStarters(path: string, research: boolean) {
         href: path + "/drafts?intake=notice",
     }];
     const memo = {
-        id: "research-ai@1" as const,
+        id: "research-ai@1" as const, publisher,
         name: "Research Memo", icon: BookOpen, skill: "Ontario email formation",
         purpose: "Assess how two businesses may express an offer and acceptance by email.",
         inputs: "A synthetic Ontario scenario and five statutory provisions as of November 27, 2026.",

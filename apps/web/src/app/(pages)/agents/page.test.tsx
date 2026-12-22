@@ -24,6 +24,7 @@ beforeEach(() => {
 it("opens only the chosen Matter and withholds agent actions from viewers", async () => {
     render(<AgentWorkspacePage />);
     expect(await screen.findByRole("region", { name: "Workspace overview" })).toBeVisible();
+    expect(screen.getByText("NorthWrit")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible();
     const editor = within(screen.getByRole("region", { name: "Purchase" }));
     const viewer = within(screen.getByRole("region", { name: "Dispute" }));
@@ -153,4 +154,18 @@ it("restores an earlier preset against the current revision without activating a
     expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("2");
     expect(mocks.write).toHaveBeenCalledExactlyOnceWith("firm", { action: "restore", revision: 2, preset_id: "first" });
     expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("identifies the publisher on LexHub and finds a starter by publisher or version", async () => {
+    render(<LexHubPage />);
+    expect(screen.getByRole("heading", { name: "LexHub", level: 1 })).toBeVisible();
+    expect(screen.getByText("NorthWrit")).toBeVisible();
+    const search = await screen.findByRole("searchbox", { name: "Search agents and skills" });
+    for (const value of ["northwrit official", "CONTRACT-NOTICE@1"]) {
+        fireEvent.change(search, { target: { value } });
+        expect(screen.getByText("NorthWrit Official · contract-notice@1")).toBeVisible();
+    }
+    fireEvent.change(search, { target: { value: "research-ai@1" } });
+    expect(screen.getByText(/No matching agents/)).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
 });

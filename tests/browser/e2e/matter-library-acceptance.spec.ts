@@ -19,6 +19,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     await page.waitForURL(url => url.pathname === "/assistant", { waitUntil: "domcontentloaded" });
     await page.goto(`/projects/${fixture.matterId}/agents`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("region", { name: "Runs", exact: true })).toBeVisible({ timeout: 60000 });
+    await expect(page).toHaveTitle("Matter Agents | NorthWrit");
     const primary = page.getByRole("navigation", { name: "Primary" });
     const main = page.getByRole("main");
     const link = (name: string) => main.getByRole("link", { name, exact: true });
@@ -26,11 +27,16 @@ test("install, configure and run a private notice preset through LexHub", async 
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
     await expect(main.getByRole("region", { name: "Workspace overview" })).toBeVisible({ timeout: 60000 });
     await expect(main.locator(`a[href="/projects/${fixture.matterId}/agents?view=catalog"]`)).toBeVisible({ timeout: 60000 });
+    await expect(page).toHaveTitle("Agents | NorthWrit");
+    await expect(main.getByText("NorthWrit", { exact: true })).toBeVisible();
     const hub = primary.getByRole("button", { name: "LexHub" });
     await hub.focus();
     await hub.press("Enter");
     await expect(button("Install Contract Review")).toBeVisible({ timeout: 60000 });
     await expect(hub).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveTitle("LexHub | NorthWrit");
+    await expect(main.getByText("NorthWrit", { exact: true })).toBeVisible();
+    await expect(main.getByText("NorthWrit Official · contract-notice@1")).toBeVisible();
     const search = main.getByRole("searchbox");
     await search.fill("unavailable");
     await button("Clear search").click();
@@ -50,6 +56,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(main.getByText("Supplier notice · Version 1")).toBeVisible({ timeout: 60000 });
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(main.getByText("NorthWrit", { exact: true })).toBeInViewport();
     expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await main.getByLabel("Completed review without a setup").selectOption({ index: 1 });
     await button("Copy to Matter draft").click();

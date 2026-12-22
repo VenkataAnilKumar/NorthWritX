@@ -36,12 +36,14 @@ it("offers only permitted starters and their matching skills without starting a 
     workspace.canDo.mockReturnValue(true);
     workspace.project = { id: "a", research_drafting_enabled: false };
     const view = render(<ProjectAgents view="catalog" />);
+    expect(screen.getByText("NorthWrit Official · contract-notice@1")).toBeVisible();
     expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice");
     expect(screen.queryByText("Research Memo")).not.toBeInTheDocument();
     view.rerender(<ProjectAgents starter="memo" />);
     expect(screen.getByRole("status")).toHaveTextContent("No agents");
     workspace.project.research_drafting_enabled = true;
     view.rerender(<ProjectAgents view="skills" />);
+    expect(screen.getByText("NorthWrit Official · research-ai@1")).toBeVisible();
     expect(screen.getByText(/notice-report@1/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Use in Research Memo" })).toHaveAttribute("href", "/projects/a/agents?starter=memo");
     workspace.canDo.mockReturnValue(false);

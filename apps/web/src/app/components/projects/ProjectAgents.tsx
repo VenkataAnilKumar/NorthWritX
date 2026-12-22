@@ -23,11 +23,14 @@ export type AgentSelection = {
 function Starters({ path, research, skills }: { path: string; research: boolean; skills: boolean }) {
     const starters = agentStarters(path, research);
     return <section aria-label={skills ? "Skills" : "My Agents"} className="grid min-w-0 gap-4 md:grid-cols-2">
-        {starters.map(({ name, icon: Icon, skill, purpose, inputs, method, scope, output, href }) =>
-            <GlassCardUI key={name}><article className="flex h-full min-w-0 flex-col gap-4 p-5 text-sm [overflow-wrap:anywhere]">
+        {starters.map(({ id, publisher, name, icon: Icon, skill, purpose, inputs, method, scope, output, href }) =>
+            <GlassCardUI key={id}><article className="flex h-full min-w-0 flex-col gap-4 p-5 text-sm [overflow-wrap:anywhere]">
                 <div className="flex items-center gap-3">
                     <Icon aria-hidden="true" className="size-5 shrink-0" />
-                    <h2 className="text-lg font-medium">{skills ? skill : name}</h2>
+                    <div>
+                        <h2 className="text-lg font-medium">{skills ? skill : name}</h2>
+                        <p className="text-xs text-muted-foreground">{publisher} · {id}</p>
+                    </div>
                 </div>
                 <p>{skills ? method : purpose}</p>
                 <dl className="space-y-3">

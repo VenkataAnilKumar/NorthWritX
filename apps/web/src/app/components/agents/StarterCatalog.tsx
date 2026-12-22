@@ -19,7 +19,7 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
         Boolean(data.memo_project));
     const query = search.trim().toLowerCase();
     const items = starters.filter(item => (!installedView || data.installed.includes(item.id)) &&
-        [item.name, item.skill, item.purpose, item.scope, "NorthWrit Official"].join(" ").toLowerCase().includes(query));
+        [item.name, item.skill, item.purpose, item.scope, item.publisher, item.id].join(" ").toLowerCase().includes(query));
     return <section className="space-y-5">
         <header className="space-y-2">
             <h2 className="font-serif text-2xl">{resources ? "Starter skills" : mine ? "My Agents" :
@@ -46,7 +46,7 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                         <div className="flex items-center gap-3">
                             <span className="rounded-xl bg-app-surface-active p-3"><Icon size={21} aria-hidden /></span>
                             <div><h3 className="text-lg font-medium">{resources ? item.skill : item.name}</h3>
-                                <p className="text-xs text-muted-foreground">NorthWrit Official · {item.id}</p></div>
+                                <p className="text-xs text-muted-foreground">{item.publisher} · {item.id}</p></div>
                         </div>
                         <p>{resources ? item.method : item.purpose}</p>
                         <p className="text-muted-foreground">{item.scope}</p>

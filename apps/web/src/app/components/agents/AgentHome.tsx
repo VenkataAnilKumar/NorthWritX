@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Blocks, Clock3, ListChecks, UsersRound } from "lucide-react";
-import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
+import { GlassCardUI, NorthWritIcon, PillButtonUI } from "@northwrit/ui";
 import type { AgentLibrary, AgentLibraryAction, LibraryRun } from "@northwrit/contracts";
 import { PageHeader } from "@/app/components/shared/PageHeader";
 import { PAGE_HEADER_TITLE_CLASS } from "@/app/components/shared/pageHeaderStyles";
@@ -24,7 +24,15 @@ export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     const workspace = useWorkspaceParam();
     const title = catalog ? "LexHub" : "Agents";
     return <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-        <PageHeader><h1 className={PAGE_HEADER_TITLE_CLASS}>{title}</h1></PageHeader>
+        <PageHeader>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1.5 font-serif text-xl font-medium">
+                    <span aria-hidden="true"><NorthWritIcon size={24} /></span>
+                    NorthWrit
+                </span>
+                <h1 className={PAGE_HEADER_TITLE_CLASS + " border-l border-border pl-3"}>{title}</h1>
+            </div>
+        </PageHeader>
         <Suspense fallback={<Loading />}>
             {workspace ? <Workspace key={workspace} workspace={workspace} catalog={catalog} /> : <Loading />}
         </Suspense>
