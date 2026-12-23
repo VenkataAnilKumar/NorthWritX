@@ -12,11 +12,12 @@ const props = {
     projectId: "project", productId: "draft", versionId: "v1", selected: "run",
     onSelect: vi.fn(), disabled: false, onOpenReport: vi.fn(),
 };
-const evidence = (id: string) => ({ source: { filename: id, document_id: id, version_id: id + "-v1" } });
+const evidence = (id: string) => ({ excerpt: id + " excerpt", source: { filename: id, document_id: id, version_id: id + "-v1" } });
 const ready = {
     id: "run", status: "review", revision: 1, checkpoint: "digest", report: "Private report text", events: [],
     review_until: new Date(Date.now() + 600000).toISOString(), current_scope: true,
-    finding: { original: evidence("agreement"), amendment: evidence("amendment") },
+    finding: { original: evidence("agreement"), amendment: evidence("amendment"),
+        rule: { playbook_name: "Policy", name: "Notice", criteria: "No more than 45 days." } },
 };
 
 beforeEach(() => { vi.resetAllMocks(); });
@@ -74,4 +75,20 @@ it("shows the persisted handoff on a reopened run, including after a save", asyn
     expect(screen.getByText(/Assigned notice-report@1/)).toBeVisible();
     expect(screen.queryByText(ready.report)).toBeNull();
     expect(client.decide).not.toHaveBeenCalled();
+});
+
+it("shows selected evidence in place only for a current review without making a decision", async () => {
+    client.read.mockResolvedValueOnce(ready).mockResolvedValueOnce({ ...ready, current_scope: false });
+    const view = render(<NoticeRuns {...props} />);
+    const inspect = await screen.findByText("Inspect clauses and playbook rule");
+    fireEvent.click(inspect);
+    expect(screen.getByText("agreement excerpt")).toBeVisible();
+    expect(screen.getByText("amendment excerpt")).toBeVisible();
+    expect(screen.getByText("No more than 45 days.")).toBeVisible();
+    expect(client.decide).not.toHaveBeenCalled();
+    view.unmount();
+    render(<NoticeRuns {...props} />);
+    expect(await screen.findByText(/evidence or access changed/)).toBeVisible();
+    expect(screen.queryByText("amendment excerpt")).toBeNull();
+    expect(screen.queryByText("No more than 45 days.")).toBeNull();
 });

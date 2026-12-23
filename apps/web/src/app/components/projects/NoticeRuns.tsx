@@ -127,6 +127,23 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                             {source.filename} · v{source.version_number ?? "?"}
                         </a>)}
                 </div>
+                <details key={run.id} className="rounded-xl bg-app-surface p-3 [overflow-wrap:anywhere]">
+                    <summary className="cursor-pointer font-medium focus-visible:ring-2 focus-visible:ring-ring">
+                        Inspect clauses and playbook rule
+                    </summary>
+                    <dl className="mt-3 space-y-3">
+                        {[run.finding.original, run.finding.amendment].map(({ source, excerpt }, index) =>
+                            <div key={source.version_id}>
+                                <dt className="font-medium">{index === 0 ? "Agreement" : "Amendment"} · {source.filename}
+                                    {source.version_number != null && ` · v${source.version_number}`}</dt>
+                                <dd className="mt-1 whitespace-pre-wrap">{excerpt}</dd>
+                            </div>)}
+                        <div>
+                            <dt className="font-medium">{run.finding.rule.playbook_name} · {run.finding.rule.name}</dt>
+                            <dd className="mt-1 whitespace-pre-wrap">{run.finding.rule.criteria}</dd>
+                        </div>
+                    </dl>
+                </details>
                 <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{run.report}</div>
                 <p>Review by {new Date(run.review_until!).toLocaleString()}. Saving shares this draft with Matter readers. Submit it separately for Folio approval.</p>
                 <PillButtonUI tone="black" disabled={blocked} onClick={() => void decide({

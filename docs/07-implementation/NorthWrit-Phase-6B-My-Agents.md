@@ -31,6 +31,16 @@ The directory uses existing workspace pagination and role checks. Selecting a Ma
 
 The registry currently supports two pinned official starters. It does not support firm publishing, administrator assignments or installing arbitrary code. Connector and plugin discovery remains in 6C. The existing Settings → Connectors page continues to manage accounts.
 
+## Return to a review from Assistant or Workflows
+
+**AG02–AG03 · December 23, 2026.** A reviewer should be able to reopen the same private run from Assistant, Workflows, Agents or its Matter. One stop decision must remove it from every approval list. The review must stay private while the lawyer compares the agreement, amendment and rule.
+
+[Clio](https://www.clio.com/features/legal-ai-software/) emphasizes bringing Matter context into everyday work. [Harvey](https://www.harvey.ai/platform/agents), [Filevine](https://www.filevine.com/) and [Legora](https://legora.com/product/workflows) describe legal workflow automation. NorthWrit keeps a single place for the actual decision so returning from another screen cannot start a second job or create a competing approval.
+
+The [activity dialog](../../apps/web/src/app/components/agents/AgentActivity.tsx) uses the same run links and list as Agents. The Assistant start screen and Workflows list request private activity only when the reviewer opens the dialog. A change of account or workspace closes it. The [shared loader](../../apps/web/src/app/components/agents/useAgentLibrary.ts) aborts superseded reads, clears stale rows before retry and refreshes active lists on reconnect or tab return. Agent Builder keeps unsaved edits during those events.
+
+Only the selected Matter review loads the report. [Contract Review](../../apps/web/src/app/components/projects/NoticeRuns.tsx) shows the pinned excerpts and rule when the review is current and awaiting a decision. An inline disclosure keeps keyboard focus in the review. Sharing and stopping use the existing server-side decision checks. This change adds no model calls, tool access or new approval authority.
+
 ## Reviewer walkthrough
 
 1. Open **Agents** after Workflows on Home. Search for a Matter and select **My Agents**, or use **Matter → Agents → My Agents**. Select **Start Contract Review**. In Drafts, choose a saved draft with two indexed versions. Select your playbook, a notice rule and the two full sentences. Preview the calculation and confirm the governing amendment before delegating.
@@ -62,6 +72,12 @@ node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --agent-library
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --evidence /tmp/my-agents.json
 node apps/api/scripts/verify-source-journey.cjs --work-root /tmp --memo-live --memo-browser --schema-baseline bdb76d5 --evidence /tmp/my-agents-browser.json
 ```
+
+### Agent activity verification on December 23, 2026
+
+The [connected Chromium check](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed on a fresh isolated database with the development web server. The synthetic reviewer reopened one private run from Matter Approvals, Assistant, Workflows and Agents. Taking Chromium offline during a Workflows refresh removed the stale link. Reconnecting restored it automatically. At 390 pixels the reviewer opened the clauses and rule by keyboard and retained focus after closing them. Stopping the run cleared all four approval lists. Assistant and Workflows retained the cancelled run in history. The reviewer then removed the starter.
+
+The initial browser checks exposed a race between identical triggers on consecutive pages and a route assertion that timed out before navigation finished. The test now waits for the destination route and active navigation item. The web suites passed 180 distinct tests including the additional tab-return check. The 12 dependency checks, scoped lint and web and browser type checks passed. Tests cover a single reviewer and synthetic contract terms on Linux Chromium. Multi-reviewer routing, live memo inference, Windows and production acceptance were outside this check.
 
 ### Workspace verification on December 22, 2026
 

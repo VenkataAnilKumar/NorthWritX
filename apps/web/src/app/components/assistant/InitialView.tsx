@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { AgentActivityButton } from "@/app/components/agents/AgentActivity";
 import { SvgAssetIcon } from "@/app/components/ui/svg-asset-icon";
 import quickActionsIcon from "../../../../public/icons/features/quick-actions.svg";
 import { MoreHorizontal } from "lucide-react";
@@ -11,6 +12,7 @@ import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import type { Document, Message, QuickAction } from "../shared/types";
 
 interface InitialViewProps {
+    showAgentActivity: boolean;
     onSubmit: (message: Message) => void;
     inputRef?: RefObject<ChatInputHandle | null>;
     onDocumentClick?: (document: Document) => void;
@@ -21,6 +23,7 @@ interface InitialViewProps {
 const ICON_SIZE = 30;
 const GAP = 12; // gap-4 = 1rem = 16px
 export function InitialView({
+    showAgentActivity,
     onSubmit,
     onDocumentClick,
     inputRef,
@@ -121,11 +124,12 @@ export function InitialView({
                 />
             </div>
 
-            <div className="min-h-0 w-full max-w-4xl justify-self-center px-0 pt-1 xl:px-8">
-                <div className="text-center">
-                    <p className="text-xs py-2 mb-12 text-gray-500">
+            <div className="min-h-0 w-full max-w-4xl justify-self-center overflow-y-auto px-0 pt-1 pb-3 xl:px-8">
+                <div className="mb-6 flex flex-col items-center gap-2 text-center">
+                    <p className="py-2 text-xs text-gray-500">
                         AI can make mistakes. Answers are not legal advice.
                     </p>
+                    {showAgentActivity && <AgentActivityButton />}
                 </div>
 
                 {profile?.quickActionsVisible !== false && (

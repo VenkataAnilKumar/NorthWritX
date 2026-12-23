@@ -70,13 +70,78 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(button("Save report to Matter")).toBeVisible({ timeout: 60000 });
     await page.setViewportSize({ width: 1440, height: 950 });
     const run = page.url();
+    const matterNav = main.getByRole("navigation", { name: "Agents", exact: true });
+    await matterNav.getByRole("link", { name: "Approvals" }).click();
+    await main.getByRole("link", { name: /Review sharing/ }).click();
+    await expect(page).toHaveURL(run, { timeout: 30000 });
+
+    const dialog = page.getByRole("dialog", { name: "Agent activity" });
+    async function openActivity(destination: "Assistant" | "Workflows") {
+        // Both pages have the same trigger. Wait for the new route before
+        // trying to open it, or Enter can reach the outgoing page instead.
+        const destinationButton = primary.getByRole("button", { name: destination, exact: true });
+        await destinationButton.click();
+        await page.waitForURL(url => url.pathname === "/" + destination.toLowerCase(), { waitUntil: "domcontentloaded" });
+        await expect(destinationButton).toHaveAttribute("aria-current", "page");
+        const trigger = button("Agent activity");
+        await trigger.focus();
+        await trigger.press("Enter");
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole("button", { name: "Approvals" }).click();
+    }
+    for (const destination of ["Assistant", "Workflows"] as const) {
+        await openActivity(destination);
+        const decision = dialog.getByRole("link", { name: /Review decision/ });
+        await expect(decision).toBeVisible();
+        if (destination === "Workflows") {
+            await page.context().setOffline(true);
+            try {
+                await dialog.getByRole("button", { name: "Refresh activity" }).click();
+                await expect(dialog.getByRole("alert")).toBeVisible({ timeout: 15000 });
+                await expect(decision).toHaveCount(0);
+            } finally {
+                await page.context().setOffline(false);
+            }
+            // The online event must reload the list without a manual retry.
+            await expect(decision).toBeVisible({ timeout: 15000 });
+        }
+        await decision.click();
+        await expect(page).toHaveURL(run, { timeout: 30000 });
+        await expect(button("Save report to Matter")).toBeVisible({ timeout: 30000 });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const inspect = main.getByText("Inspect clauses and playbook rule", { exact: true });
+    await inspect.focus();
+    await inspect.press("Enter");
+    await expect(main.getByText("The notice period is 30 days.", { exact: true })).toBeVisible();
+    await expect(main.getByText("Executed amendment: replace the original notice clause with 47 days.", { exact: true })).toBeVisible();
+    await expect(main.getByText("The notice period must not exceed 45 days.", { exact: true })).toBeVisible();
+    await inspect.press("Enter");
+    await expect(inspect).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 950 });
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
     const nav = page.getByRole("navigation", { name: "Agents sections" });
     await nav.getByRole("link", { name: "Approvals", exact: true }).click();
     await main.getByRole("link", { name: /Review decision/ }).click();
     await expect(page).toHaveURL(run, { timeout: 30000 });
     await button("Stop run").click();
+    await expect(main.getByText(/Stopped · Attempt/)).toBeVisible();
     await expect(button("Stop run")).toHaveCount(0);
+    await matterNav.getByRole("link", { name: "Approvals" }).click();
+    await expect(main.getByText("No pending decisions.")).toBeVisible();
+    for (const destination of ["Assistant", "Workflows"] as const) {
+        await openActivity(destination);
+        await expect(dialog.getByText("No decisions waiting for you.")).toBeVisible();
+        await dialog.getByRole("button", { name: "Runs", exact: true }).click();
+        const stopped = dialog.getByRole("link", { name: /Open run · cancelled/ });
+        await expect(stopped).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(button("Agent activity")).toBeFocused();
+    }
+    await primary.getByRole("button", { name: "Agents", exact: true }).click();
+    await nav.getByRole("link", { name: "Approvals", exact: true }).click();
+    await expect(main.getByText("No decisions waiting for you.")).toBeVisible();
     await hub.click();
     await link("Installed").click();
     await button("Remove").click();

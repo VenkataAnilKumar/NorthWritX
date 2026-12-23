@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Blocks, Clock3, ListChecks, UsersRound } from "lucide-react";
 import { GlassCardUI, NorthWritIcon, PillButtonUI } from "@northwrit/ui";
-import type { AgentLibrary, AgentLibraryAction, LibraryRun } from "@northwrit/contracts";
+import type { AgentLibrary, AgentLibraryAction } from "@northwrit/contracts";
 import { PageHeader } from "@/app/components/shared/PageHeader";
 import { PAGE_HEADER_TITLE_CLASS } from "@/app/components/shared/pageHeaderStyles";
-import { useWorkspaceParam } from "@/app/contexts/WorkspaceContext";
-import { changeAgentLibrary, loadAgentLibrary } from "@/app/lib/northwritApi";
+import { useWorkspace } from "@/app/contexts/WorkspaceContext";
+import { changeAgentLibrary } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
+import { Activity } from "./AgentActivity";
+import { useAgentLibrary } from "./useAgentLibrary";
 import { MatterDirectory } from "./MatterDirectory";
 import { StarterCatalog } from "./StarterCatalog";
 import { NoticeStudio } from "./NoticeStudio";
@@ -21,7 +23,7 @@ const lexhub = { discover: "Discover", agents: "Agents", installed: "Installed" 
 const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 
 export function AgentHome({ catalog = false }: { catalog?: boolean }) {
-    const workspace = useWorkspaceParam();
+    const { accountId, workspaceId: workspace } = useWorkspace();
     const title = catalog ? "LexHub" : "Agents";
     return <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <PageHeader>
@@ -34,7 +36,7 @@ export function AgentHome({ catalog = false }: { catalog?: boolean }) {
             </div>
         </PageHeader>
         <Suspense fallback={<Loading />}>
-            {workspace ? <Workspace key={workspace} workspace={workspace} catalog={catalog} /> : <Loading />}
+            {workspace ? <Workspace key={JSON.stringify([accountId, workspace])} workspace={workspace} catalog={catalog} /> : <Loading />}
         </Suspense>
     </div>;
 }
@@ -53,31 +55,22 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const requested = params.get("view") ?? "";
     const view = Object.hasOwn(sections, requested) ? requested : catalog ? "discover" : "overview";
     const path = catalog ? "/lexhub" : "/agents";
-    const [data, setData] = useState<AgentLibrary>();
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
+    const { data, setData, error, setError, refresh: reload } =
+        useAgentLibrary(workspace, !busy && (view === "runs" || view === "approvals"));
     const [message, setMessage] = useState("");
-    const [reload, setReload] = useState(0);
     const active = useRef(false);
     const lock = useRef(false);
 
     useEffect(() => {
         active.current = true;
-        const controller = new AbortController();
-        loadAgentLibrary(workspace, controller.signal).then(result => {
-            if (!controller.signal.aborted) setData(result);
-        }).catch(cause => {
-            if (!controller.signal.aborted) setError(userFacingApiError(cause, "Could not open this workspace."));
-        });
-        return () => { active.current = false; controller.abort(); };
-    }, [workspace, reload]);
+        return () => { active.current = false; };
+    }, []);
 
     function refresh() {
         if (lock.current) return;
-        setError("");
         setMessage("");
-        setData(undefined);
-        setReload(n => n + 1);
+        reload();
     }
 
     async function change(action: AgentLibraryAction) {
@@ -149,36 +142,5 @@ function Overview({ data }: { data: AgentLibrary }) {
                 </Link>
             </GlassCardUI>)}
         </div>
-    </section>;
-}
-
-export function runPath(run: LibraryRun) {
-    const params = run.agent === "contract" ? new URLSearchParams({
-        notice: run.id, product: run.product_id!, version: run.version_id!,
-    }) : new URLSearchParams({ run: run.id });
-    return "/projects/" + encodeURIComponent(run.project_id) + "/agents?" + params;
-}
-
-function Activity({ data, pending, refresh }: { data: AgentLibrary; pending: boolean; refresh: () => void }) {
-    const rows = pending ? data.pending : data.recent;
-    return <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-medium">{pending ? "Pending decisions" : "Recent runs"}</h2>
-            <PillButtonUI tone="white" onClick={refresh}>Refresh activity</PillButtonUI>
-        </div>
-        <p className="text-muted-foreground">{pending ? "Up to ten decisions, earliest deadline first." : "Your ten latest starts across Matters."}{" "}
-            <Link className={link} href="/agents">Browse full history by Matter</Link>
-        </p>
-        {!rows.length && <p role="status">{pending ? "No decisions waiting for you." : "No runs in this workspace yet."}</p>}
-        {rows.map(row => <GlassCardUI key={row.id}>
-            <Link href={runPath(row)} prefetch={false} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 hover:bg-app-surface-hover focus-visible:ring-2 focus-visible:ring-ring">
-                <span className="min-w-0"><strong>{row.agent === "contract" ? "Contract Review" : "Research Memo"}</strong> · {row.matter}
-                    <span className="mt-1 block text-muted-foreground">{row.pending && row.review_until
-                        ? "Review by " + new Date(row.review_until).toLocaleString()
-                        : "Started " + new Date(row.created_at).toLocaleString()}</span>
-                </span>
-                <span className={link}>{row.pending ? "Review decision" : "Open run · " + row.status}</span>
-            </Link>
-        </GlassCardUI>)}
     </section>;
 }

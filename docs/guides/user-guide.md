@@ -1,6 +1,6 @@
 # NorthWrit user guide
 
-Navigation updated December 22, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
+Navigation updated December 23, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
 
 ## Navigation
 
@@ -9,6 +9,14 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 ### Open Agents
 
 Select **Agents** below **Workflows**. **Overview** shows your installations, pending decisions and a searchable Matter directory. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+
+### Resume a private review
+
+On the Assistant start screen or the Workflows list, select **Agent activity**. Choose **Runs** for recent work or **Approvals** for decisions awaiting your review. Select a row to open that run in its Matter. You can also open it from **Agents** or **Matter → Agents**. Opening the list never starts a job or shares a report.
+
+For a pending Contract Review, expand **Inspect clauses and playbook rule** to compare the selected agreement and amendment excerpts against the rule. The file links open the pinned document versions. Select **Save report to Matter** to share the draft with Matter readers or **Stop run** to stop the review. Stopped runs remain in history and leave Approvals.
+
+Choose **Refresh activity** to check for changes. The list also refreshes when you reconnect or return to the browser tab. Press Escape to close the dialog without navigating away.
 
 ### Install and reuse a starter
 
