@@ -26,7 +26,7 @@ export function NoticeIntakePlan({ matter, selected, dirty, historical, failed }
         <h3 className="text-base font-medium">Contract Intake &amp; Review</h3>
         <p>{matter}{selected && !failed && <> · {selected.version.title} · Revision {selected.version.revision}</>}</p>
         <p>Check one notice period against a playbook ceiling. Evidence Review matches both clauses.
-            Contract Review compares the terms. Work Product Drafting prepares a private report after you confirm.</p>
+            Contract Review compares the terms. Choose the drafting and review specialists when you confirm the preview.</p>
         <p className="font-medium" role="status">{guidance}</p>
     </section></GlassCardUI>;
 }

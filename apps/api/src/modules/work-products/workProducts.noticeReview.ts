@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { NoticeReviewEvidence, NoticeReviewResult, WorkProductSource, WorkProductDraftInput } from "@northwrit/contracts";
+import type { NoticeTeam, NoticeReviewEvidence, NoticeReviewResult, WorkProductSource, WorkProductDraftInput } from "@northwrit/contracts";
 import { checkProjectAccess } from "../../lib/access";
 import { can } from "../../lib/permissions";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
@@ -161,7 +161,38 @@ export function supportedNoticeFinding(finding: NoticeReviewResult): boolean {
     return finding.proposed_wording === amendment.excerpt.replace(/\d+ days?/i, replacement);
 }
 
-export function buildNoticeReport(productId: string, versionId: string, requestId: string, finding: NoticeReviewResult): WorkProductDraftInput {
+// Independent, closed set of permissible claims for this deterministic skill.
+// Reject added prose as well as changed numbers, substituted citations and extra sources.
+export function critiqueNoticeDraft(team: NoticeTeam, finding: NoticeReviewResult, draft: WorkProductDraftInput) {
+    const { original, amendment, rule, missing_schedule, audit_excerpt } = finding;
+    if (!supportedNoticeFinding(finding)) return "unsupported_claim";
+    if (team.critic === "completeness-critic@1" && missing_schedule) return "missing_schedule";
+    const evidence = [original, amendment];
+    if (draft.sources.length !== 2 || original.source.version_id === amendment.source.version_id ||
+        evidence.some(({ source }, index) => {
+            const selected = draft.sources[index];
+            return selected.document_id !== source.document_id || selected.version_id !== source.version_id ||
+                selected.content_sha256 !== source.content_sha256 || (selected.locator ?? "") !== (source.locator ?? "");
+        })) return "unsupported_claim";
+
+    const difference = amendment.days - rule.ceiling_days;
+    const allowed = [
+        difference > 0 ? `Operative notice period exceeds the selected ceiling by ${difference} ${difference === 1 ? "day" : "days"}.`
+            : "Operative notice period is within the selected ceiling.",
+        describeEvidence("Original agreement clause", original),
+        describeEvidence("Reviewer-designated operative amendment", amendment),
+        `Playbook rule · ${rule.playbook_name} · ${rule.name}\n“${rule.criteria}”\nPlaybook ${rule.playbook_id} · rule ${rule.id} · snapshot SHA-256 ${rule.snapshot_sha256}`,
+    ];
+    if (team.drafting === "findings-drafting@1") allowed.push("Findings only. Proposed wording omitted.");
+    else if (difference > 0) allowed.push(`Proposed wording for counsel review\n“${finding.proposed_wording}”`);
+    else allowed.push("No wording change proposed for this rule.");
+    if (missing_schedule) allowed.push(`Unavailable evidence (reported by reviewer) · ${missing_schedule}`);
+    if (audit_excerpt) allowed.push(`Counsel follow-up · audit rights outside this notice review\n“${audit_excerpt}”`);
+    return draft.body === allowed.join("\n\n") ? "passed" : "unsupported_claim";
+}
+
+export function buildNoticeReport(productId: string, versionId: string, requestId: string, finding: NoticeReviewResult,
+    drafting: NoticeTeam["drafting"] = "work-product-drafting@1"): WorkProductDraftInput {
     const { rule: selectedRule, excess_days: excess, proposed_wording: proposed, missing_schedule: missing, audit_excerpt: audit } = finding;
     const { playbook_id, id: rule_id } = selectedRule;
     const sources = noticeSources(finding.original.source, finding.amendment.source);
@@ -170,14 +201,16 @@ export function buildNoticeReport(productId: string, versionId: string, requestI
         expected_version_id: null,
         title: "Contract notice review",
         scope: `Notice review from Matter Draft ${productId}, revision ${versionId}.`,
-        assumptions: "The reviewer designated the operative amendment and selected the applicable rule. The comparison covers a single unconditional notice ceiling. Proposed wording requires counsel review.",
+        assumptions: "The reviewer designated the operative amendment and selected the applicable rule. The comparison covers a single unconditional notice ceiling." +
+            (drafting === "work-product-drafting@1" ? " Proposed wording requires counsel review." : ""),
         sources,
         body: [
             excess ? `Operative notice period exceeds the selected ceiling by ${excess} ${excess === 1 ? "day" : "days"}.` : "Operative notice period is within the selected ceiling.",
             describeEvidence("Original agreement clause", finding.original),
             describeEvidence("Reviewer-designated operative amendment", finding.amendment),
             `Playbook rule · ${selectedRule.playbook_name} · ${selectedRule.name}\n“${selectedRule.criteria}”\nPlaybook ${playbook_id} · rule ${rule_id} · snapshot SHA-256 ${selectedRule.snapshot_sha256}`,
-            proposed ? `Proposed wording for counsel review\n“${proposed}”` : "No wording change proposed for this rule.",
+            drafting === "findings-drafting@1" ? "Findings only. Proposed wording omitted." :
+                proposed ? `Proposed wording for counsel review\n“${proposed}”` : "No wording change proposed for this rule.",
             missing ? `Unavailable evidence (reported by reviewer) · ${missing}` : "",
             audit ? `Counsel follow-up · audit rights outside this notice review\n“${audit}”` : "",
         ].filter(Boolean).join("\n\n"),

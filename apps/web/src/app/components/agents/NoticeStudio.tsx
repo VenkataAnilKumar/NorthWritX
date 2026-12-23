@@ -8,7 +8,7 @@ import type { LibraryProps } from "./starters";
 
 const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 
-export function NoticeStudio({ team, data, busy, change }: LibraryProps & { team: boolean }) {
+export function NoticeStudio({ data, busy, change }: LibraryProps) {
     const latest = data.versions[0];
     const [name, setName] = useState(latest?.name ?? "");
     const [days, setDays] = useState(String(latest?.minimum_days ?? 1));
@@ -26,25 +26,6 @@ export function NoticeStudio({ team, data, busy, change }: LibraryProps & { team
         { label: "Amended notice days", value: amended, set: setAmended },
         { label: "Playbook ceiling", value: ceiling, set: setCeiling },
     ];
-    if (team) return <section className="space-y-4">
-        <h2 className="font-serif text-2xl">Contract Review team</h2>
-        <p>A fixed, rule-based handoff for notice periods. Each role uses the same two document versions and playbook rule.</p>
-        <ol className="grid gap-3 md:grid-cols-3">
-            {[
-                ["Evidence Review", "Confirm the selected notice excerpts against the indexed agreement and amendment."],
-                ["Contract Review", "Compare the operative notice period with your playbook ceiling."],
-                ["Work Product Drafting", "Prepare a private exception report for your sharing decision."],
-            ].map(([title, text], index) => <li key={title}><GlassCardUI><div className="space-y-3 p-5">
-                <h3 className="font-medium">{index + 1}. {title}</h3><p className="text-muted-foreground">{text}</p>
-            </div></GlassCardUI></li>)}
-        </ol>
-        <p>The handoff runs after you confirm the preview in a Matter. No model or external service is used.</p>
-        <div className="flex flex-wrap gap-4">
-            <Link className={link} href="/agents?view=overview&start=contract">Start a team review</Link>
-            <Link className={link} href="/agents?view=builder">Test a threshold</Link>
-        </div>
-    </section>;
-
     return <section className="space-y-5">
         <header className="space-y-2">
             <h2 className="font-serif text-2xl">Notice review preset</h2>

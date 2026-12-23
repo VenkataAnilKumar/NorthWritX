@@ -14320,7 +14320,22 @@ begin
   elsif p_report is null then
     return jsonb_build_object('id',r.id,'product_id',r.input->'product_id','version_id',r.input->'version_id',
       'finding',r.input->'finding','handoff',r.input->'handoff','goal',r.input->'goal');
+  elsif r.input#>>'{handoff,critic}' is not null and p_report->>'verdict' in ('unsupported_claim','missing_schedule') then
+    if p_report->>'request_id' is distinct from r.id::text then raise exception 'invalid_report'; end if;
+    r.status := 'failed';
+    outcome := p_report->>'verdict';
   else
+    if r.input#>>'{handoff,critic}' is not null then
+      if p_report->>'verdict' is distinct from 'passed'
+          or p_report->>'critic' is distinct from r.input#>>'{handoff,critic}'
+          or (p_report->>'critic'='completeness-critic@1' and r.input#>>'{finding,missing_schedule}' is not null)
+          or j.attempts<>1 or r.revision>(r.input#>>'{handoff,max_passes}')::integer then
+        raise exception 'invalid_critique';
+      end if;
+      p_report := p_report->'draft';
+      r.events := r.events || jsonb_build_array(jsonb_build_object('event','critique_passed',
+        'attempt',p_attempt,'revision',r.revision,'at',clock_timestamp()));
+    end if;
     if p_report->>'request_id' is distinct from r.id::text then raise exception 'invalid_report'; end if;
     r.prepared_report := p_report;
     r.review_until := clock_timestamp()+interval '30 minutes';
@@ -14329,7 +14344,7 @@ begin
     outcome := 'prepared';
   end if;
   update public.agent_runs set status=r.status,prepared_report=r.prepared_report,
-    review_until=r.review_until,checkpoint=r.checkpoint,events=events || jsonb_build_array(
+    review_until=r.review_until,checkpoint=r.checkpoint,events=r.events || jsonb_build_array(
       jsonb_build_object('event',outcome,'attempt',p_attempt,'revision',r.revision,'at',clock_timestamp()))
     where id=r.id;
   return null;
@@ -14347,6 +14362,7 @@ declare
   actor_email text;
   scope jsonb;
   handoff jsonb;
+  team jsonb := p_data->'team';
   fingerprint text;
   event_name text;
   current_scope boolean;
@@ -14381,6 +14397,18 @@ begin
       if p_data->>'goal' is distinct from 'check_notice_ceiling' then raise exception 'unsupported_goal'; end if;
       handoff := jsonb_build_object('coordinator','master@1','evidence','evidence-review@1',
         'review',definition_v1->'agent','drafting','work-product-drafting@1','skill',definition_v1->'skill');
+      -- These assignments become part of the request fingerprint and approval checkpoint.
+      if team is not null then
+        if jsonb_typeof(team) is distinct from 'object'
+            or team->>'drafting' is null or team->>'drafting' not in ('work-product-drafting@1','findings-drafting@1')
+            or team->>'critic' is null or team->>'critic' not in ('terms-critic@1','completeness-critic@1')
+            or jsonb_typeof(team->'max_passes') is distinct from 'number'
+            or team->>'max_passes' !~ '^[1-5]$'
+            or team - array['drafting','critic','max_passes'] <> '{}'::jsonb then
+          raise exception 'invalid_team';
+        end if;
+        handoff := handoff || team;
+      end if;
       scope := scope || jsonb_build_object('goal',p_data->'goal','output','private_report','handoff',handoff);
     end if;
     fingerprint := encode(sha256(convert_to(scope::text,'UTF8')),'hex');
@@ -14424,7 +14452,9 @@ begin
         event_name := 'saved';
       end if;
     end if;
-  elsif p_action='retry' and current_scope and r.revision<5 and
+  elsif p_action='retry' and current_scope and
+    r.revision<coalesce((r.input#>>'{handoff,max_passes}')::integer,5) and
+    (r.events -> -1 ->> 'event') not in ('unsupported_claim','missing_schedule') and
     (r.status in ('failed','partial') or (r.status='review' and r.review_until<=clock_timestamp())) then
     r.revision := r.revision+1;
     r.job_id := gen_random_uuid();
@@ -14442,7 +14472,9 @@ begin
         'at',clock_timestamp(),'actor',p_actor,'checkpoint',p_data->>'checkpoint'))
       where id=r.id returning * into r;
     if r.status='queued' then
-      insert into public.db_jobs(id,kind,max_attempts) values(r.job_id,'contract.notice',3);
+      -- A configured pass consumes one job claim. Only the reviewer may spend another pass.
+      insert into public.db_jobs(id,kind,max_attempts) values(r.job_id,'contract.notice',
+        case when r.input#>>'{handoff,critic}' is not null then 1 else 3 end);
     end if;
   end if;
   expired := coalesce(r.status='review' and r.review_until<=clock_timestamp(),false);
@@ -15069,7 +15101,11 @@ begin
           and l.source_run=source and l.revision=expected)) then raise exception 'request_conflict'; end if;
     result := public.contract_notice_run(p_project,p_actor,(original.input->>'product_id')::uuid,
       (original.input->>'version_id')::uuid,null,'delegate',jsonb_build_object(
-        'request_id',p_data->>'request_id','goal','check_notice_ceiling','finding',finding,'snapshot',original.input->'snapshot'));
+        'request_id',p_data->>'request_id','goal','check_notice_ceiling','finding',finding,'snapshot',original.input->'snapshot')
+        || case when original.input#>>'{handoff,critic}' is null then '{}'::jsonb
+           else jsonb_build_object('team',jsonb_build_object(
+             'drafting',original.input#>'{handoff,drafting}','critic',original.input#>'{handoff,critic}',
+             'max_passes',original.input#>'{handoff,max_passes}')) end);
     started := (result->>'id')::uuid;
     if not exists(select 1 from public.notice_agent_launches l where l.run_id=started
       and l.source_run=source and l.revision=expected) then
@@ -15452,5 +15488,6 @@ insert into public.schema_migrations (filename) values
   ('20261221_03_research_memo_folio.sql'),
   ('20261221_04_matter_agent_runs.sql'),
   ('20261221_05_private_notice_agents.sql'),
-  ('20261222_01_agent_library.sql')
+  ('20261222_01_agent_library.sql'),
+  ('20261223_01_notice_review_teams.sql')
 on conflict (filename) do nothing;

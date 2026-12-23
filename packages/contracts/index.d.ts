@@ -872,7 +872,13 @@ export type WorkflowSuggestion = {
   }[];
 };
 
+export type NoticeTeam = {
+  drafting: "work-product-drafting@1" | "findings-drafting@1";
+  critic: "terms-critic@1" | "completeness-critic@1";
+  max_passes: number;
+};
 export type NoticeIntake = {
+  team?: NoticeTeam;
   goal: "check_notice_ceiling";
   output: "private_report";
   project_id: string;
@@ -886,9 +892,8 @@ export type NoticeHandoff = {
   coordinator: "master@1";
   evidence: "evidence-review@1";
   review: "contract-review@1";
-  drafting: "work-product-drafting@1";
   skill: "notice-report@1";
-};
+} & (NoticeTeam | { drafting: "work-product-drafting@1"; critic?: never; max_passes?: never });
 export type NoticeRunStart = {
   intake?: NoticeIntake;
   request_id: string;
@@ -915,7 +920,7 @@ export type NoticeRun = NoticeRunSummary & {
   report_id: string | null;
   events: {
     at: string; revision: number; attempt?: number;
-    event: "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
+    event: "critique_passed" | "unsupported_claim" | "missing_schedule" | "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
       "prepared" | "expired" | "cancelled" | "retried" | "saved";
   }[];
 };

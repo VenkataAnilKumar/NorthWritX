@@ -10,7 +10,7 @@ import { usePaginatedProjects } from "@/app/hooks/usePaginatedProjects";
 import { agentViews } from "@/app/lib/navigation";
 import { can, roleFrom } from "@/app/lib/permissions";
 
-export function MatterDirectory({ contract = false }: { contract?: boolean }) {
+export function MatterDirectory({ contract = false, team }: { contract?: boolean; team?: string }) {
     const [search, setSearch] = useState("");
     const query = useDebouncedValue(search.trim(), 250);
     const { projects, loading, error, retry, hasMore, loadMore, loadingMore, loadMoreError } =
@@ -45,7 +45,7 @@ export function MatterDirectory({ contract = false }: { contract?: boolean }) {
                                 {can(roleFrom(project), "content.edit")
                                     ? <div className="flex flex-wrap gap-2">
                                         {contract ? <Link className="font-medium underline focus-visible:ring-2 focus-visible:ring-ring"
-                                            href={path + "/drafts?intake=notice"}>Start Contract Review</Link> : (["catalog", "runs", "skills", "approvals", "builder"] as const).map(key =>
+                                            href={path + "/drafts?intake=notice" + (team ? "&team=" + encodeURIComponent(team) : "")}>Start Contract Review</Link> : (["catalog", "runs", "skills", "approvals", "builder"] as const).map(key =>
                                             <Link key={key} prefetch={false}
                                                 href={path + "/agents" + (key === "runs" ? "" : "?view=" + key)}
                                                 className="rounded-full bg-app-surface px-4 py-2 font-medium first:bg-app-surface-active hover:underline focus-visible:ring-2 focus-visible:ring-ring">

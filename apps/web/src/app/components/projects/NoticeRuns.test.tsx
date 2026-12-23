@@ -92,3 +92,23 @@ it("shows selected evidence in place only for a current review without making a 
     expect(screen.queryByText("amendment excerpt")).toBeNull();
     expect(screen.queryByText("No more than 45 days.")).toBeNull();
 });
+
+const failed = { ...ready, status: "failed", report: null, checkpoint: null, handoff: {
+    coordinator: "master@1", evidence: "evidence-review@1", review: "contract-review@1", skill: "notice-report@1",
+    drafting: "findings-drafting@1", critic: "completeness-critic@1", max_passes: 2,
+} };
+
+it.each(["missing_schedule", "unsupported_claim"])("requires a new review after %s", async event => {
+    client.read.mockResolvedValue({ ...failed, events: [{ event, revision: 1, at: "2026-12-21" }] });
+    render(<NoticeRuns {...props} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Report withheld.*start a new review/);
+    expect(screen.queryByRole("button", { name: "Retry preparation" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save report to Matter" })).toBeNull();
+});
+
+it.each([1, 2])("limits retries for interrupted preparation on attempt %i", async revision => {
+    client.read.mockResolvedValue({ ...failed, revision, events: [{ event: "worker_failed", revision, at: "2026-12-21" }] });
+    render(<NoticeRuns {...props} />);
+    await screen.findByText(`Attempt ${revision} of 2`, { exact: false });
+    expect(Boolean(screen.queryByRole("button", { name: "Retry preparation" }))).toBe(revision < 2);
+});

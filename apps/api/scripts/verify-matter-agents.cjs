@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 
-exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser }) {
+exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser, sql }) {
     const drafts = "/projects/" + matterA.id + "/work-products";
     const inbox = drafts + "/agent-runs";
     const agreement = "The notice period is 30 days.";
@@ -22,7 +22,7 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
     });
     await check("Index two contract sources and exercise a pinned specialist from the shared queue", async () => {
         const sources = [];
-        for (const [name, text] of [["Agreement", agreement], ["Amendment", amendment]]) {
+        for (const [name, text] of [["Agreement", agreement + " See Schedule A."], ["Amendment", amendment]]) {
             const result = await upload(a, name + ".docx", await docx(text), { scope: "project", project_id: matterA.id });
             const file = await call(a, "/single-documents/" + result.file.result.id);
             await until("indexed " + name, async () => (await rest("/rpc/read_document_text", {
@@ -42,13 +42,19 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
             amendment: { source_index: 1, excerpt: amendment } };
         const preview = await call(a, path + "/notice-review", scope);
         assert.equal(preview.excess_days, 2);
-        const run = await call(a, path + "/notice-runs", { scope, preview_sha256: preview.preview_sha256,
-            request_id: randomUUID(), intake: { goal: "check_notice_ceiling", output: "private_report",
-                project_id: matterA.id, product_id: origin.work_product.id, version_id: origin.version.id,
-                rule_sha256: preview.rule.snapshot_sha256, original_version_id: sources[0].version_id,
-                amendment_version_id: sources[1].version_id } });
-        const pending = await until("approval in Agents", async () =>
-            (await call(a, inbox + "?view=approvals")).items.find(item => item.id === run.id), 30000);
+        const team = { drafting: "findings-drafting@1", critic: "completeness-critic@1", max_passes: 2 };
+        const request = { scope, preview_sha256: preview.preview_sha256, request_id: randomUUID(), intake: {
+            goal: "check_notice_ceiling", output: "private_report",
+            project_id: matterA.id, product_id: origin.work_product.id, version_id: origin.version.id,
+            rule_sha256: preview.rule.snapshot_sha256, original_version_id: sources[0].version_id,
+            amendment_version_id: sources[1].version_id, ...(builderOnly && !libraryBrowser && { team }),
+        } };
+        const run = await call(a, path + "/notice-runs", request);
+        const pending = await until("approval in Agents", async () => {
+            const status = await call(a, path + "/notice-runs/" + run.id);
+            if (status.status === "failed") throw new Error("Review failed at " + status.events.at(-1).event);
+            return (await call(a, inbox + "?view=approvals")).items.find(item => item.id === run.id);
+        }, 30000);
         assert.equal(pending.agent, "contract");
         assert.equal(pending.product_id, origin.work_product.id);
         assert.equal(pending.version_id, origin.version.id);
@@ -61,6 +67,72 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
             assert.equal(queue.pending_count, 1);
             assert.equal(queue.pending[0].id, run.id);
             assert(!("input" in queue.pending[0] || "checkpoint" in queue.pending[0]));
+            if (!libraryBrowser) await check("Versioned team, critique, pass limit and human approval", async () => {
+                const start = (config, status) => call(a, path + "/notice-runs",
+                    { ...request, intake: { ...request.intake, team: config } }, "POST", [status]);
+                const review = await call(a, detail);
+                assert.equal(review.handoff.drafting, team.drafting);
+                assert.equal(review.handoff.critic, team.critic);
+                assert.equal(review.handoff.max_passes, 2);
+                assert.match(review.report, /Findings only/);
+                assert.doesNotMatch(review.report, /Proposed wording for counsel/);
+                assert.equal(review.report_id, null);
+                assert.deepEqual(review.events.slice(-2).map(item => item.event), ["critique_passed", "prepared"]);
+                assert.equal((await start(team, 200)).id, run.id);
+                await start({ ...team, critic: "terms-critic@1" }, 409);
+                await start({ ...team, drafting: "external@1" }, 400);
+                await start({ ...team, tools: ["email"] }, 400);
+                await start({ ...team, max_passes: 6 }, 400);
+
+                async function launch(input, config, expected) {
+                    const sample = await call(a, path + "/notice-review", input);
+                    const result = await call(a, path + "/notice-runs", {
+                        ...request, request_id: randomUUID(), scope: input, preview_sha256: sample.preview_sha256,
+                        intake: { ...request.intake, team: config },
+                    });
+                    const url = path + "/notice-runs/" + result.id;
+                    const record = await until("team " + expected, async () => {
+                        const r = await call(a, url);
+                        return r.status === expected && r;
+                    });
+                    return { url, record };
+                }
+                const incomplete = { ...scope, missing_schedule: "Schedule A" };
+                const blocked = await launch(incomplete, team, "failed");
+                assert.equal(blocked.record.events.at(-1).event, "missing_schedule");
+                for (const key of ["report", "finding", "checkpoint", "report_id"]) assert.equal(blocked.record[key], null);
+                await call(a, blocked.url + "/decisions", { action: "retry", revision: 1 }, "POST", [409]);
+                await call(a, blocked.url + "/decisions", { action: "save", revision: 1, checkpoint: "a".repeat(64) }, "POST", [409]);
+                const limited = await launch(incomplete, { drafting: "work-product-drafting@1",
+                    critic: "terms-critic@1", max_passes: 1 }, "review");
+                assert.match(limited.record.report, /Proposed wording for counsel/);
+                assert.match(limited.record.report, /Schedule A/);
+                // Advance just this disposable fixture's deadline to exercise a spent pass.
+                assert.match(limited.record.id, /^[0-9a-f-]{36}$/);
+                sql(`update public.agent_runs set review_until=now()-interval '1 second' where id='${limited.record.id}'`);
+                assert.equal((await call(a, limited.url)).expired, true);
+                await call(a, limited.url + "/decisions", { action: "retry", revision: 1 }, "POST", [409]);
+                await call(a, limited.url + "/decisions", { action: "cancel", revision: 1 });
+
+                // Simulate a faulty handoff on a disposable run. Neither the sources nor the rule change.
+                const corrupted = await launch(scope, { ...team, max_passes: 3 }, "review");
+                assert.match(corrupted.record.id, /^[0-9a-f-]{36}$/);
+                assert.equal(corrupted.record.finding.excess_days, 2);
+                sql(`update public.agent_runs set review_until=now()-interval '1 second',
+                    input=jsonb_set(input,'{finding,excess_days}','12') where id='${corrupted.record.id}'`);
+                await call(a, corrupted.url + "/decisions", { action: "retry", revision: 1 });
+                const rejected = await until("unsupported claim withheld", async () => {
+                    const r = await call(a, corrupted.url);
+                    return r.status === "failed" && r;
+                });
+                assert.equal(rejected.revision, 2);
+                assert.equal(rejected.events.at(-1).event, "unsupported_claim");
+                for (const key of ["report", "finding", "checkpoint", "report_id"]) assert.equal(rejected[key], null);
+                assert(!(await call(a, library)).pending.some(item => item.id === rejected.id));
+                await call(a, corrupted.url + "/decisions", { action: "retry", revision: 2 }, "POST", [409]);
+                await call(a, corrupted.url + "/decisions", { action: "save", revision: 2,
+                    checkpoint: corrupted.record.checkpoint }, "POST", [409]);
+            });
             const first = await call(a, detail);
             await call(a, detail + "/decisions", { action: "save", revision: first.revision, checkpoint: first.checkpoint });
             if (libraryBrowser) return;
@@ -124,6 +196,8 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                     return r.status === "review" && r;
                 });
                 assert.equal(result.finding.excess_days, 2);
+                assert.equal(result.handoff.critic, team.critic);
+                assert.match(result.report, /Findings only/);
                 assert.equal(result.report_id, null);
                 await send("disable", 3);
                 await send("run", 3, { request_id: randomUUID() }, 409);

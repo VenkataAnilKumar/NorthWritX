@@ -15,6 +15,7 @@ import { Activity } from "./AgentActivity";
 import { useAgentLibrary } from "./useAgentLibrary";
 import { MatterDirectory } from "./MatterDirectory";
 import { StarterCatalog } from "./StarterCatalog";
+import { ContractTeam } from "./NoticeTeam";
 import { NoticeStudio } from "./NoticeStudio";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
@@ -112,8 +113,9 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             {!data && !error && <Loading />}
             {data && (catalog || view === "mine" || view === "resources"
                 ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
-                : view === "builder" || view === "teams"
-                ? <NoticeStudio key={data.versions[0]?.id ?? "new"} team={view === "teams"} data={data} change={change} busy={busy} />
+                : view === "teams" ? <ContractTeam />
+                : view === "builder"
+                ? <NoticeStudio key={data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />
                 : view === "runs" || view === "approvals"
                 ? <Activity data={data} pending={view === "approvals"} refresh={refresh} />
                 : <Overview data={data} />)}

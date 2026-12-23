@@ -124,7 +124,7 @@ it("removes stale resources immediately when the workspace changes", async () =>
     expect(mocks.read).toHaveBeenLastCalledWith("personal", expect.any(AbortSignal));
 });
 
-it("routes skills and the fixed review team through an editor-only Matter choice", async () => {
+it("routes skills and the configured review team through an editor-only Matter choice", async () => {
     mocks.params.set("view", "resources");
     const view = render(<AgentWorkspacePage />);
     expect(await screen.findByText("Notice period comparison")).toBeVisible();
@@ -132,8 +132,13 @@ it("routes skills and the fixed review team through an editor-only Matter choice
     expect(screen.queryByText("Ontario email formation")).not.toBeInTheDocument();
     mocks.params.set("view", "teams");
     view.rerender(<AgentWorkspacePage />);
-    expect(screen.getByText("3. Work Product Drafting")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Start a team review" })).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    const start = screen.getByRole("link", { name: "Start Contract Review" });
+    expect(start).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=full-terms-3");
+    fireEvent.change(screen.getByLabelText("Drafting specialist"), { target: { value: "findings-drafting@1" } });
+    fireEvent.change(screen.getByLabelText("Review specialist"), { target: { value: "completeness-critic@1" } });
+    fireEvent.change(screen.getByLabelText("Maximum preparation attempts"), { target: { value: "2" } });
+    expect(start).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=findings-complete-2");
+    expect(within(screen.getByRole("region", { name: "Dispute" })).queryByText("Start Contract Review")).toBeNull();
     mocks.params = new URLSearchParams("view=overview&start=contract");
     view.rerender(<AgentWorkspacePage />);
     expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice");

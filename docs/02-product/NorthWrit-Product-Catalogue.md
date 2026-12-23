@@ -99,7 +99,7 @@ Evidence: [Word guide](../../apps/word-addin/README.md), [desktop guide](../../a
 
 ## Agents and LexHub
 
-The [Agents dashboard](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows personal runs, upcoming decisions and accessible Matters. [LexHub](../05-design/NorthWrit-LexHub.md) supports private installation of Contract Review and the restricted Ontario Research Memo. An editor can test a notice threshold against sample terms, save a version and copy it to a completed Matter review for testing. The guided contract team follows a fixed procedure.
+The [Agents dashboard](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows personal runs, upcoming decisions and accessible Matters. [LexHub](../05-design/NorthWrit-LexHub.md) supports private installation of Contract Review and the restricted Ontario Research Memo. An editor can test a notice threshold against sample terms, save a version and copy it to a completed Matter review for testing. For a notice review, [Teams](../07-implementation/NorthWrit-Phase-6B-Review-Teams.md) offers a cited comparison with or without suggested wording, a choice of consistency checks and a limit on preparation attempts. A Matter editor decides whether to share the checked draft.
 
 ## Planned legal capabilities
 

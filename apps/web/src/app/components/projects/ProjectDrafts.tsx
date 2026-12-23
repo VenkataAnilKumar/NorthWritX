@@ -28,7 +28,7 @@ const dateLabel = (value: string) => new Date(value).toLocaleString();
 const readySource = (doc: Document) => Boolean(doc.current_version_id && /^[a-f0-9]{64}$/.test(doc.content_sha256 ?? ""));
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function ProjectDrafts({ noticeIntake = false, initialProduct }: { noticeIntake?: boolean; initialProduct?: string }) {
+export function ProjectDrafts({ noticeIntake = false, initialProduct, team }: { team?: string | string[]; noticeIntake?: boolean; initialProduct?: string }) {
     const { user } = useAuth();
     const { projectId, project, projectLoading, canDo } = useProjectWorkspace();
     if (projectLoading || !project || project.id !== projectId || !user) return <>
@@ -39,10 +39,10 @@ export function ProjectDrafts({ noticeIntake = false, initialProduct }: { notice
         </section>
     </>;
     // A different matter or access role must never inherit this editor's async callbacks or text.
-    return <MatterDraftWorkspace initialProduct={initialProduct} noticeIntake={noticeIntake} key={`${user.id}:${projectId}:${project.access_role}:${initialProduct ?? ""}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
+    return <MatterDraftWorkspace team={team} initialProduct={initialProduct} noticeIntake={noticeIntake} key={`${user.id}:${projectId}:${project.access_role}:${initialProduct ?? ""}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
 }
 
-function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake, initialProduct }: { initialProduct?: string; project: Project; canEdit: boolean; userId: string; noticeIntake: boolean }) {
+function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake, initialProduct, team }: { team?: string | string[]; initialProduct?: string; project: Project; canEdit: boolean; userId: string; noticeIntake: boolean }) {
     const state = useMatterDrafts(project.id, canEdit, initialProduct);
     const recovery = useMatterDraftRecovery(project.id,userId,canEdit,state);
     const busy = state.busy || recovery.busy;
@@ -86,7 +86,7 @@ function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake, initialP
     const selected = state.selected;
     const guided = canEdit && noticeIntake && !selected?.notice_evidence_status;
     const notice = editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&
-        <DraftNoticeReview key={`notice:${selected.version.id}`} projectId={project.id} workspace={project.org_id ?? "personal"}
+        <DraftNoticeReview key={JSON.stringify([selected.version.id, guided, team])} initialTeam={guided ? team : undefined} projectId={project.id} workspace={project.org_id ?? "personal"}
             version={selected.version} disabled={state.dirty || busy} intakeMatter={guided ? project.name : undefined}
             onOpenReport={id => request(() => void state.open(id).then(() => state.loadList()))} />;
     const update = (name: "title" | "body" | "scope" | "assumptions", value: string) => state.setFields(old => ({ ...old, [name]: value }));

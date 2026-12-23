@@ -74,7 +74,7 @@ Today `/agents` shows private activity across accessible Matters and keeps exist
 | Overview | Resume recent work and see pending decisions within the current workspace. |
 | My Agents | Open prebuilt, personal, firm-shared and approved connected agents. |
 | Agent Builder | Create from a description, template or manual configuration. Test, review and version changes. The current Build Agent supports only a saved notice review. |
-| Teams | Assign specialist roles, permitted handoffs and review checkpoints. |
+| Teams | Choose the drafting and review roles and attempt limit for [contract notice reviews](../07-implementation/NorthWrit-Phase-6B-Review-Teams.md). Other handoffs and checkpoints are planned. |
 | Runs | Inspect progress, evidence, history, costs and failures. Manage schedules and view analytics. |
 | Approvals | Review the exact plan, action or outgoing content. Keep Folio approval separate. |
 | Resources | Assign approved skills, knowledge, connectors and plugins. Open Library for source management and Settings for configuration. |

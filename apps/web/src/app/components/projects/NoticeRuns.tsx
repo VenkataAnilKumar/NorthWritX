@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { criticNames, draftingNames } from "../agents/NoticeTeam";
 import { useEffect, useRef, useState } from "react";
 import type { NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
 import { PillButtonUI } from "@northwrit/ui";
@@ -12,6 +13,9 @@ const labels = {
     partial: "Preparation interrupted", failed: "Preparation failed", completed: "Draft saved", cancelled: "Stopped",
 };
 const historyLabels = {
+    critique_passed: "Draft checked against pinned evidence",
+    unsupported_claim: "Report withheld because a claim or citation conflicts with the selected evidence.",
+    missing_schedule: "Report withheld because you identified a missing schedule.",
     delegated: "Contract review delegated by Assistant", confirmed: "Inputs confirmed", checking: "Checking evidence", rescheduled: "Worker retry scheduled",
     worker_failed: "Worker failed", scope_changed: "Evidence changed", prepared: "Private report prepared",
     expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", saved: "Shared with Matter",
@@ -94,6 +98,9 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
 
     if (!selected && !recent.length && !error) return null;
     const blocked = disabled || saving;
+    const limit = run?.handoff?.max_passes ?? 5;
+    const last = run?.events.at(-1)?.event;
+    const rejection = last === "unsupported_claim" || last === "missing_schedule" ? historyLabels[last] : null;
     return <section aria-label="Contract review runs" className="min-w-0 space-y-3 text-sm">
         <h4 className="font-medium">Your private reviews for this revision</h4>
         {error && <p role="alert">{error}</p>}
@@ -104,7 +111,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
         </div>)}
         {selected && !run && !error && <p role="status">Loading review…</p>}
         {run && <>
-            <p role="status">{run.expired ? "Review expired" : labels[run.status]} · Attempt {run.revision} of 5</p>
+            <p role="status">{run.expired ? "Review expired" : labels[run.status]} · Attempt {run.revision} of {limit}</p>
             {!workspace && <Link className="underline underline-offset-4" href={{
                 pathname: `/projects/${encodeURIComponent(projectId)}/agents`,
                 query: { notice: run.id, product: productId, version: versionId },
@@ -115,9 +122,13 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                     <li>Master Agent · {run.handoff.coordinator} · Notice ceiling check</li>
                     <li>Evidence Review · {run.handoff.evidence} · Verified both pinned excerpts</li>
                     <li>Contract Review · {run.handoff.review} · Compared the operative term with the playbook</li>
-                    <li>Work Product Drafting · {run.handoff.drafting} · Assigned {run.handoff.skill}</li>
+                    <li>{draftingNames[run.handoff.drafting]} · {run.handoff.drafting} · Assigned {run.handoff.skill}</li>
+                    {run.handoff.critic && <li>{criticNames[run.handoff.critic]} · {run.handoff.critic}</li>}
                 </ol>
             </details>}
+            {rejection && <p role="alert">{rejection} Check the inputs and start a new review.</p>}
+            {run.handoff?.critic && run.status === "review" && run.current_scope && !run.expired &&
+                <p>{criticNames[run.handoff.critic]} checked this draft against the selected evidence. Your decision is still required.</p>}
             {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
             {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
                 <div className="flex flex-wrap gap-3">
@@ -150,8 +161,8 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                     action: "save", revision: run.revision, checkpoint: run.checkpoint!,
                 })}>Save report to Matter</PillButtonUI>
             </>}
-            {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope &&
-                (run.revision < 5 ? <PillButtonUI tone="white" disabled={blocked}
+            {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope && !rejection &&
+                (run.revision < limit ? <PillButtonUI tone="white" disabled={blocked}
                     onClick={() => void decide({ action: "retry", revision: run.revision })}>Retry preparation</PillButtonUI>
                     : <p>Start a new review to check these inputs again.</p>)}
             {run.report_id && <PillButtonUI tone="white" disabled={blocked}

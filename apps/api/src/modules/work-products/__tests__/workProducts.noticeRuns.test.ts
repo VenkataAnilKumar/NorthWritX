@@ -1,3 +1,5 @@
+import type { NoticeTeam, NoticeReviewResult } from "@northwrit/contracts";
+import { buildNoticeReport, critiqueNoticeDraft } from "../workProducts.noticeReview";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Db, DbJob } from "../../../lib/dbq/types";
 import { decideNoticeRun, handleNoticeRun, readNoticeRun, startNoticeRun } from "../workProducts.noticeRuns";
@@ -92,4 +94,48 @@ it.each([
     } });
     await expect(handleNoticeRun(db, job)).rejects.toThrow("finding conflicts with the selected evidence");
     expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+const team: NoticeTeam = { drafting: "findings-drafting@1", critic: "completeness-critic@1", max_passes: 2 };
+const uuid = (n: number) => "10000000-0000-4000-8000-00000000000" + n;
+const clause = (n: number, days: number) => ({
+    days, excerpt: `The notice period is ${days} days.`, text_revision: "1",
+    source: { document_id: uuid(n), version_id: uuid(n + 2), filename: n + ".txt", version_number: 1,
+        content_sha256: "a".repeat(64), locator: n === 1 ? "" : "Section 4" },
+});
+const finding: NoticeReviewResult = {
+    original: clause(1, 30), amendment: clause(2, 47), preview_sha256: "a".repeat(64),
+    rule: { playbook_id: uuid(5), playbook_name: "Policy", id: "notice", name: "Notice", ceiling_days: 45,
+        criteria: "The notice period must not exceed 45 days.", snapshot_sha256: "b".repeat(64) },
+    excess_days: 2, proposed_wording: "The notice period is 45 days.", missing_schedule: null, audit_excerpt: null,
+};
+
+it("checks the entire report against its assigned drafting role and both pinned citations", () => {
+    const draft = buildNoticeReport(uuid(6), uuid(7), uuid(8), finding, team.drafting);
+    expect(draft.assumptions).not.toContain("Proposed wording");
+    expect(critiqueNoticeDraft(team, finding, draft)).toBe("passed");
+    expect(critiqueNoticeDraft(team, finding, { ...draft, body: draft.body + " Approved." })).toBe("unsupported_claim");
+    expect(critiqueNoticeDraft(team, finding, buildNoticeReport(uuid(6), uuid(7), uuid(8), finding))).toBe("unsupported_claim");
+    for (const changed of [{ version_id: uuid(9) }, { locator: "Section 5" }, { content_sha256: "c".repeat(64) }]) {
+        const sources = [draft.sources[0], { ...draft.sources[1], ...changed }];
+        expect(critiqueNoticeDraft(team, finding, { ...draft, sources })).toBe("unsupported_claim");
+    }
+});
+
+it("distinguishes a reported missing schedule from a contradiction", () => {
+    const incomplete = { ...finding, missing_schedule: "Schedule A" };
+    const draft = buildNoticeReport(uuid(6), uuid(7), uuid(8), incomplete, team.drafting);
+    expect(critiqueNoticeDraft(team, incomplete, draft)).toBe("missing_schedule");
+    expect(critiqueNoticeDraft({ ...team, critic: "terms-critic@1" }, incomplete, draft)).toBe("passed");
+    expect(critiqueNoticeDraft(team, { ...incomplete, excess_days: 12 }, draft)).toBe("unsupported_claim");
+});
+
+it("returns only the rejection code and run ID to storage when the check fails", async () => {
+    rpc.mockResolvedValueOnce({ data: {
+        id: uuid(8), product_id: uuid(6), version_id: uuid(7), goal: "check_notice_ceiling",
+        handoff: { coordinator: "master@1", evidence: "evidence-review@1", review: "contract-review@1",
+            skill: "notice-report@1", ...team }, finding: { ...finding, excess_days: 12 },
+    } }).mockResolvedValueOnce({ data: null });
+    await handleNoticeRun(db, job);
+    expect(rpc.mock.calls[1][1].p_report).toEqual({ request_id: uuid(8), verdict: "unsupported_claim" });
 });

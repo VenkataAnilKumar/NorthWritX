@@ -6,6 +6,7 @@
 // Usage: node apps/api/scripts/verify-source-journey.cjs --work-root /dev/shm
 // Add --work-products for saved draft/export checks; --schema-baseline <ref>
 // exercises the supported incremental migration path on a disposable database.
+// --agent-builder checks private setups and team policies. --notice-team-browser exercises Teams in Chromium.
 // --acceptance adds connected Chromium and deterministic upload and turn revocation checks.
 // Docker, Node 22+, existing API workspace dependencies and LibreOffice required.
 // The JSON evidence contains outcomes only; credentials remain in private temp files.
@@ -21,7 +22,8 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
-const libraryBrowser = args.includes('--agent-library-browser');
+const teamBrowser = args.includes('--notice-team-browser');
+const libraryBrowser = teamBrowser || args.includes('--agent-library-browser');
 const builderOnly = libraryBrowser || args.includes('--agent-builder');
 const memoLive = args.includes('--memo-live');
 const memoBrowser = args.includes('--memo-browser');
@@ -130,6 +132,7 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
+    assert(!teamBrowser || !args.includes('--agent-library-browser'), 'Run the team and library browser checks separately');
     assert(!builderOnly || (!acceptance && !memoBrowser && !routingBrowser && !researchBrowser && !shieldBrowser && !memoLive && !routingLive && !workProducts && !shieldLive && !researchRuns && !filingChecks), 'Run --agent-builder separately');
     assert(!memoBrowser || memoLive, 'Use --memo-browser with --memo-live');
     assert(!memoLive || (!acceptance && !routingLive && !workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --memo-live separately');
@@ -346,15 +349,15 @@ alter role supabase_auth_admin set search_path=auth;`);
     };
     if (builderOnly) {
         await startWorker();
-        await require('./verify-matter-agents.cjs').prepareAgents({
-            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser,
+        const contractStarter = await require('./verify-matter-agents.cjs').prepareAgents({
+            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser, sql,
         });
-        if (libraryBrowser) await check('LexHub installation, versioned setup and private Matter handoff in Chromium', async () => {
+        if (libraryBrowser) await check(teamBrowser ? 'Configure, check and share a team report in Chromium' : 'LexHub installation, versioned setup and private Matter handoff in Chromium', async () => {
             await call(a, '/user/onboarding', {});
             const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
             await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal:cancellation.signal,
-                library:true, production:productionWeb, fixture: {
-                    matterId:matterA.id, owner:{email:a.email,password:a.password},
+                library:true, team:teamBrowser, production:productionWeb, fixture: {
+                    matterId:matterA.id, contractStarter, owner:{email:a.email,password:a.password},
                 } });
             evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
             evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';

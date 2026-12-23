@@ -7,6 +7,7 @@ import { FORM_CONTROL_GLASS_CLASS, FormTextInput, FieldLabel } from "@/app/compo
 import { ModalTextarea } from "@/app/components/modals/ModalTextarea";
 import { getDocumentFileUrl, listPlaybooks, noticeRunApi, reviewDraftNotice, type Playbook } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
+import { NoticeTeamFields, readTeam } from "../agents/NoticeTeam";
 import { NoticeRuns } from "./NoticeRuns";
 
 function Evidence({ label, item }: { label: string; item: NoticeReviewEvidence }) {
@@ -22,7 +23,8 @@ function Evidence({ label, item }: { label: string; item: NoticeReviewEvidence }
     </div>;
 }
 
-export function DraftNoticeReview({ projectId, workspace, version, disabled, onOpenReport, intakeMatter }: {
+export function DraftNoticeReview({ projectId, workspace, version, disabled, onOpenReport, intakeMatter, initialTeam }: {
+    initialTeam?: string | string[];
     intakeMatter?: string;
     projectId: string;
     workspace: string;
@@ -31,6 +33,7 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
     onOpenReport: (id: string) => void;
 }) {
     const id = useId();
+    const [team, setTeam] = useState(() => readTeam(initialTeam));
     const [playbooks, setPlaybooks] = useState<Playbook[] | null>(null);
     const [playbookId, setPlaybookId] = useState("");
     const [result, setResult] = useState<NoticeReviewResult | null>(null);
@@ -99,7 +102,7 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
     }
 
     async function prepare() {
-        if (disabled || !result || !pending.current || lock.current) return;
+        if (disabled || !team || !result || !pending.current || lock.current) return;
         lock.current = true;
         setBusy(true);
         setError("");
@@ -110,7 +113,7 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
             const prepared = await noticeRunApi(projectId, version.work_product_id, version.id).start({
                 request_id: requestId.current, preview_sha256: result.preview_sha256, scope,
                 ...(intakeMatter !== undefined && { intake: {
-                    goal: "check_notice_ceiling", output: "private_report",
+                    goal: "check_notice_ceiling", output: "private_report", team,
                     project_id: projectId, product_id: version.work_product_id, version_id: version.id,
                     original_version_id: result.original.source.version_id,
                     amendment_version_id: result.amendment.source.version_id,
@@ -209,7 +212,7 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
                 <blockquote>{result.rule.criteria}</blockquote>
                 <p className="text-xs text-muted-foreground">Rule snapshot SHA-256 {result.rule.snapshot_sha256}</p>
             </div>
-            {result.proposed_wording && <div className="space-y-1">
+            {result.proposed_wording && (intakeMatter === undefined || team?.drafting === "work-product-drafting@1") && <div className="space-y-1">
                 <h5 className="font-medium">Proposed wording for counsel review</h5>
                 <blockquote className="break-words [overflow-wrap:anywhere]">{result.proposed_wording}</blockquote>
             </div>}
@@ -224,9 +227,14 @@ export function DraftNoticeReview({ projectId, workspace, version, disabled, onO
             </div> : intakeMatter !== undefined ? <div className="space-y-2 [overflow-wrap:anywhere]">
                 <h5 className="font-medium">Confirm the handoff</h5>
                 <p>{intakeMatter} · {version.title} · Revision {version.revision}</p>
-                <p>Confirm that the selected amendment governs. Send the verified finding above to Work Product Drafting.
+                {team ? <NoticeTeamFields team={team} disabled={disabled || busy} change={next => {
+                    requestId.current = null;
+                    setTeam(next);
+                    setError("");
+                }} /> : <p role="alert">Unknown team selection. Choose a team in Agents and reopen this draft.</p>}
+                <p>Confirm that the selected amendment governs. The team checks this finding without a model call.
                     The report stays private until you save it to the Matter.</p>
-                <PillButtonUI tone="black" disabled={disabled || busy} onClick={() => void prepare()}>Confirm and prepare privately</PillButtonUI>
+                <PillButtonUI tone="black" disabled={disabled || busy || !team} onClick={() => void prepare()}>Confirm and prepare privately</PillButtonUI>
             </div> : <div className="space-y-2">
                 <p className="text-muted-foreground">Saving shares the quoted rule, excerpts and proposed wording with readers of this Matter.</p>
                 <p>Prepare privately to review the full report now or reopen it from this draft later.</p>

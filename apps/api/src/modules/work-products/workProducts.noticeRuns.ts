@@ -2,27 +2,34 @@ import { z } from "zod";
 import { checkProjectAccess } from "../../lib/access";
 import { can } from "../../lib/permissions";
 import { memoPilot } from "../research/research.service";
-import type { NoticeAgentDecision, NoticeAgentSource, NoticeAgentResult, MatterAgentPage, MatterAgentRun, NoticeHandoff, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
+import type { NoticeAgentDecision, NoticeAgentSource, NoticeAgentResult, MatterAgentPage, MatterAgentRun, NoticeHandoff, NoticeTeam, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
 import { dbJobsEnabled } from "../../lib/dbq/runner";
 import type { Db, DbJobHandler } from "../../lib/dbq/types";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { draftInput } from "./workProducts.drafts";
-import { buildNoticeReport, evaluateNotice, noticeInput, supportedNoticeFinding } from "./workProducts.noticeReview";
+import { buildNoticeReport, critiqueNoticeDraft, evaluateNotice, noticeInput, supportedNoticeFinding } from "./workProducts.noticeReview";
 
 type Context = { projectId: string; userId: string; userEmail?: string; productId: string; versionId: string };
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const uuid = z.string().uuid();
+const teamSchema = z.object({
+    drafting: z.enum(["work-product-drafting@1", "findings-drafting@1"]),
+    critic: z.enum(["terms-critic@1", "completeness-critic@1"]),
+    max_passes: z.number().int().min(1).max(5),
+}).strict() satisfies z.ZodType<NoticeTeam>;
 const intakeSchema = z.object({
+    team: teamSchema.optional(),
     goal: z.literal("check_notice_ceiling"), output: z.literal("private_report"),
     project_id: uuid, product_id: uuid, version_id: uuid, original_version_id: uuid, amendment_version_id: uuid, rule_sha256: digest,
 }).strict() satisfies z.ZodType<NoticeIntake>;
 
 // Only these local implementations may consume a guided handoff. Unknown versions fail closed.
-const handoffSchema = z.object({
+const legacyHandoff = z.object({
     coordinator: z.literal("master@1"), evidence: z.literal("evidence-review@1"),
     review: z.literal("contract-review@1"), drafting: z.literal("work-product-drafting@1"),
     skill: z.literal("notice-report@1"),
-}).strict() satisfies z.ZodType<NoticeHandoff>;
+}).strict();
+const handoffSchema = z.union([legacyHandoff, legacyHandoff.extend(teamSchema.shape)]) satisfies z.ZodType<NoticeHandoff>;
 
 const start = z.object({
     intake: intakeSchema.optional(),
@@ -67,7 +74,7 @@ export async function startNoticeRun(db: Db, ctx: Context, body: unknown): Promi
         intake.rule_sha256 !== finding.rule.snapshot_sha256))
         return failure("conflict", "The selected clauses or playbook changed. Confirm the review again.");
     return operation<NoticeRun>(db, ctx, intake ? "delegate" : "start", null, {
-        request_id, finding, snapshot, ...(intake && { goal: intake.goal }),
+        request_id, finding, snapshot, ...(intake && { goal: intake.goal, team: intake.team }),
     });
 }
 
@@ -94,11 +101,16 @@ export const handleNoticeRun: DbJobHandler = async (db, job) => {
     if ((data.goal != null || data.handoff != null) &&
         (data.goal !== "check_notice_ceiling" || !handoffSchema.safeParse(data.handoff).success))
         throw new Error("Unsupported contract review handoff");
-    if (data.handoff && !supportedNoticeFinding(data.finding))
+    const handoff = data.handoff as NoticeHandoff | null;
+    if (handoff && !handoff.critic && !supportedNoticeFinding(data.finding))
         throw new Error("Contract review finding conflicts with the selected evidence");
-    const draft = draftInput.safeParse(buildNoticeReport(data.product_id, data.version_id, data.id, data.finding));
+    const draft = draftInput.safeParse(buildNoticeReport(data.product_id, data.version_id, data.id, data.finding, handoff?.drafting));
     if (!draft.success) throw new Error("Invalid notice report");
-    const published = await db.rpc("prepare_notice_run", { ...claim, p_report: draft.data });
+    const verdict = handoff?.critic && critiqueNoticeDraft(handoff, data.finding, draft.data);
+    const report = !verdict ? draft.data : verdict === "passed"
+        ? { verdict, critic: handoff.critic, draft: draft.data }
+        : { verdict, request_id: data.id };
+    const published = await db.rpc("prepare_notice_run", { ...claim, p_report: report });
     if (published.error) throw new Error("Unable to checkpoint contract review");
 };
 
