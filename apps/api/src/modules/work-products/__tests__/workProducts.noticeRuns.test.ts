@@ -139,3 +139,13 @@ it("returns only the rejection code and run ID to storage when the check fails",
     await handleNoticeRun(db, job);
     expect(rpc.mock.calls[1][1].p_report).toEqual({ request_id: uuid(8), verdict: "unsupported_claim" });
 });
+
+it("requires the signed day change exactly when the comparison skill is assigned", () => {
+    const shorter = { ...finding, original: clause(1, 60) };
+    const assigned: NoticeTeam = { ...team, comparison: "notice-change@1" };
+    const report = buildNoticeReport(uuid(6), uuid(7), uuid(8), shorter, team.drafting, assigned.comparison);
+    expect(report.body).toContain("Change from original (days) · -13");
+    expect(critiqueNoticeDraft(assigned, shorter, report)).toBe("passed");
+    expect(critiqueNoticeDraft(team, shorter, report)).toBe("unsupported_claim");
+    expect(critiqueNoticeDraft(assigned, shorter, { ...report, body: report.body.replace("-13", "13") })).toBe("unsupported_claim");
+});

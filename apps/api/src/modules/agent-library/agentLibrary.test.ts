@@ -34,6 +34,28 @@ it("rejects unsupported versions, grants, instructions and client scope", async 
     expect(rpc).not.toHaveBeenCalled();
 });
 
+it("validates the entire builder procedure and accepts only a reference for versioning", async () => {
+    const team = { drafting: "findings-drafting@1", critic: "completeness-critic@1", max_passes: 1 };
+    const sample = { original: 30, amended: 47, ceiling: 45, missing_schedule: false };
+    const workflow = { team, instructions: "Read the schedule" };
+    const input = { name: "Supplier", minimum_days: 3, sample, workflow };
+    const action = { action: "test", revision: 0, draft_id: null, input };
+    for (const bad of [{ tools: ["mail"] }, { result: { status: "passed" } }, { sample: { ...sample, original: 0 } },
+        { workflow: { ...workflow, instructions: "x".repeat(501) } },
+        { workflow: { ...workflow, team: { ...team, comparison: "external@1" } } },
+        { workflow: { ...workflow, team: { ...team, max_passes: 6 } } }]) {
+        expect(await agentLibrary(db, "user", "firm", { input: { ...action, input: { ...input, ...bad } } }))
+            .toMatchObject({ kind: "validation" });
+    }
+    const save = { action: "save", revision: 0, draft_id: "10000000-0000-4000-8000-000000000001" };
+    expect(await agentLibrary(db, "user", "firm", { input: { ...save, input } })).toMatchObject({ kind: "validation" });
+    expect(rpc).not.toHaveBeenCalled();
+    for (const valid of [action, save]) {
+        await agentLibrary(db, "user", "firm", { input: valid });
+        expect(rpc).toHaveBeenLastCalledWith("agent_library", expect.objectContaining({ p_data: valid }));
+    }
+});
+
 it("hides private resources and reports stale updates", async () => {
     for (const [code, kind] of [["P0002", "not_found"], ["23505", "conflict"], ["P0001", "conflict"]]) {
         rpc.mockResolvedValueOnce({ error: { code } });

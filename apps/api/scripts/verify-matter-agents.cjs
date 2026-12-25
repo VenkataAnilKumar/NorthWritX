@@ -160,12 +160,44 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                     const personal = await call(a, "/agent-library?workspace=personal");
                     assert.deepEqual(personal.installed, []);
                     assert.deepEqual(personal.recent, []);
-                    const save = { action: "save", revision: 0, name: config.task, minimum_days: 3 };
-                    const initial = (await change(save)).versions[0];
-                    await change(save, 409);
-                    await change({ ...save, revision: 1, minimum_days: 1 });
+                    const input = { name: config.task, minimum_days: 3, workflow: {
+                        instructions: "Confirm the notice address before sharing.",
+                        team: { ...team, comparison: "notice-change@1", max_passes: 4 },
+                    }, sample: { original: 30, amended: 47, ceiling: 45, missing_schedule: false } };
+                    const draft = { action: "draft", revision: 0, draft_id: null, input };
+                    await change({ ...draft, input: { ...input, workflow: { ...input.workflow, tools: ["send"] } } }, 400);
+                    await change({ ...draft, input: { ...input, result: { status: "passed" } } }, 400);
+                    const first = (await change(draft)).draft;
+                    assert.deepEqual((await call(a, library)).draft, first);
+                    assert.equal((await call(a, "/agent-library?workspace=personal")).draft, null);
+                    await change(draft, 409);
+                    const version = (id, revision = 0) => ({ action: "save", draft_id: id, revision });
+                    await change(version(first.id), 409);
+                    const trial = { ...draft, action: "test", draft_id: first.id };
+                    const failed = (await change(trial)).draft;
+                    assert.equal(failed.result.status, "below_minimum");
+                    await change(version(failed.id), 409);
+                    input.sample.amended = 48;
+                    input.sample.missing_schedule = true;
+                    const missing = (await change({ ...trial, draft_id: failed.id })).draft;
+                    assert.equal(missing.result.status, "missing_schedule");
+                    await change(version(missing.id), 409);
+                    input.sample.missing_schedule = false;
+                    const passed = (await change({ ...trial, draft_id: missing.id })).draft;
+                    assert.deepEqual(passed.result, { status: "passed", excess: 3, delta: 18 });
+                    const edited = (await change({ ...draft, draft_id: passed.id })).draft;
+                    await change(version(passed.id), 409);
+                    await change(version(edited.id), 409);
+                    await change({ action: "discard", revision: 0, draft_id: edited.id });
+                    const tested = (await change({ ...trial, draft_id: null })).draft;
+                    const initial = (await change(version(tested.id))).versions[0];
+                    await change(version(tested.id), 409);
+                    const second = (await change({ ...trial, draft_id: null, revision: 1,
+                        input: { ...input, minimum_days: 1, workflow: { instructions: "", team } } })).draft;
+                    await change(version(second.id, 1));
                     const latest = (await change({ action: "restore", revision: 2, preset_id: initial.id })).versions[0];
                     assert.equal(latest.minimum_days, 3);
+                    assert.deepEqual(latest.workflow, input.workflow);
                     const copy = { action: "copy", revision: 3, preset_id: latest.id, source_run: run.id };
                     await change({ ...copy, preset_id: initial.id }, 409);
                     await change({ ...copy, source_run: randomUUID() }, 404);
@@ -174,7 +206,11 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                     await change(installation);
                     assert.equal((await change(copy)).copied_to, matterA.id);
                     await change(copy, 409);
-                    assert.equal((await call(a, route))[0].state, "draft");
+                    const copied = (await call(a, route))[0];
+                    assert.equal(copied.state, "draft");
+                    assert.equal(copied.preset_revision, 3);
+                    assert.deepEqual(copied.workflow, input.workflow);
+                    await change({ ...installation, action: "remove" });
                 });
                 assert.equal((await call(a, route))[0].task, config.task);
                 await send("enable", 1, {}, 409);
@@ -197,6 +233,10 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 });
                 assert.equal(result.finding.excess_days, 2);
                 assert.equal(result.handoff.critic, team.critic);
+                assert.equal(result.handoff.max_passes, 4);
+                assert.equal(result.reviewer_instructions, "Confirm the notice address before sharing.");
+                assert.doesNotMatch(result.report, /Confirm the notice address/);
+                assert.match(result.report, /Change from original .days. · 17/);
                 assert.match(result.report, /Findings only/);
                 assert.equal(result.report_id, null);
                 await send("disable", 3);

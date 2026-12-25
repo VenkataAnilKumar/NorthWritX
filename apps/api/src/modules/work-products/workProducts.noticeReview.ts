@@ -183,6 +183,7 @@ export function critiqueNoticeDraft(team: NoticeTeam, finding: NoticeReviewResul
         describeEvidence("Reviewer-designated operative amendment", amendment),
         `Playbook rule · ${rule.playbook_name} · ${rule.name}\n“${rule.criteria}”\nPlaybook ${rule.playbook_id} · rule ${rule.id} · snapshot SHA-256 ${rule.snapshot_sha256}`,
     ];
+    if (team.comparison) allowed.push(`Change from original (days) · ${amendment.days - original.days}`);
     if (team.drafting === "findings-drafting@1") allowed.push("Findings only. Proposed wording omitted.");
     else if (difference > 0) allowed.push(`Proposed wording for counsel review\n“${finding.proposed_wording}”`);
     else allowed.push("No wording change proposed for this rule.");
@@ -192,7 +193,7 @@ export function critiqueNoticeDraft(team: NoticeTeam, finding: NoticeReviewResul
 }
 
 export function buildNoticeReport(productId: string, versionId: string, requestId: string, finding: NoticeReviewResult,
-    drafting: NoticeTeam["drafting"] = "work-product-drafting@1"): WorkProductDraftInput {
+    drafting: NoticeTeam["drafting"] = "work-product-drafting@1", comparison?: NoticeTeam["comparison"]): WorkProductDraftInput {
     const { rule: selectedRule, excess_days: excess, proposed_wording: proposed, missing_schedule: missing, audit_excerpt: audit } = finding;
     const { playbook_id, id: rule_id } = selectedRule;
     const sources = noticeSources(finding.original.source, finding.amendment.source);
@@ -209,6 +210,7 @@ export function buildNoticeReport(productId: string, versionId: string, requestI
             describeEvidence("Original agreement clause", finding.original),
             describeEvidence("Reviewer-designated operative amendment", finding.amendment),
             `Playbook rule · ${selectedRule.playbook_name} · ${selectedRule.name}\n“${selectedRule.criteria}”\nPlaybook ${playbook_id} · rule ${rule_id} · snapshot SHA-256 ${selectedRule.snapshot_sha256}`,
+            comparison ? `Change from original (days) · ${finding.amendment.days - finding.original.days}` : "",
             drafting === "findings-drafting@1" ? "Findings only. Proposed wording omitted." :
                 proposed ? `Proposed wording for counsel review\n“${proposed}”` : "No wording change proposed for this rule.",
             missing ? `Unavailable evidence (reported by reviewer) · ${missing}` : "",

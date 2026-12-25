@@ -29,7 +29,7 @@ const legacyHandoff = z.object({
     review: z.literal("contract-review@1"), drafting: z.literal("work-product-drafting@1"),
     skill: z.literal("notice-report@1"),
 }).strict();
-const handoffSchema = z.union([legacyHandoff, legacyHandoff.extend(teamSchema.shape)]) satisfies z.ZodType<NoticeHandoff>;
+const handoffSchema = z.union([legacyHandoff, legacyHandoff.extend({ ...teamSchema.shape, comparison: z.literal("notice-change@1").optional() })]) satisfies z.ZodType<NoticeHandoff>;
 
 const start = z.object({
     intake: intakeSchema.optional(),
@@ -104,7 +104,7 @@ export const handleNoticeRun: DbJobHandler = async (db, job) => {
     const handoff = data.handoff as NoticeHandoff | null;
     if (handoff && !handoff.critic && !supportedNoticeFinding(data.finding))
         throw new Error("Contract review finding conflicts with the selected evidence");
-    const draft = draftInput.safeParse(buildNoticeReport(data.product_id, data.version_id, data.id, data.finding, handoff?.drafting));
+    const draft = draftInput.safeParse(buildNoticeReport(data.product_id, data.version_id, data.id, data.finding, handoff?.drafting, handoff?.comparison));
     if (!draft.success) throw new Error("Invalid notice report");
     const verdict = handoff?.critic && critiqueNoticeDraft(handoff, data.finding, draft.data);
     const report = !verdict ? draft.data : verdict === "passed"

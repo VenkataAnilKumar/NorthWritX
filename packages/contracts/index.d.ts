@@ -873,6 +873,7 @@ export type WorkflowSuggestion = {
 };
 
 export type NoticeTeam = {
+  comparison?: "notice-change@1";
   drafting: "work-product-drafting@1" | "findings-drafting@1";
   critic: "terms-critic@1" | "completeness-critic@1";
   max_passes: number;
@@ -893,7 +894,7 @@ export type NoticeHandoff = {
   evidence: "evidence-review@1";
   review: "contract-review@1";
   skill: "notice-report@1";
-} & (NoticeTeam | { drafting: "work-product-drafting@1"; critic?: never; max_passes?: never });
+} & (NoticeTeam | { drafting: "work-product-drafting@1"; critic?: never; max_passes?: never; comparison?: never });
 export type NoticeRunStart = {
   intake?: NoticeIntake;
   request_id: string;
@@ -910,6 +911,7 @@ export type NoticeRunSummary = {
 };
 export type NoticeRun = NoticeRunSummary & {
   handoff?: NoticeHandoff | null;
+  reviewer_instructions?: string | null;
   revision: number;
   checkpoint: string | null;
   current_scope: boolean;
@@ -1151,7 +1153,10 @@ export type MatterAgentRun = {
 );
 export type MatterAgentPage = { items: MatterAgentRun[]; next: string | null };
 
+export type NoticeWorkflow = { instructions: string; team: NoticeTeam };
 export type NoticeAgentSource = {
+    workflow?: NoticeWorkflow | null;
+    preset_revision?: number | null;
     source_run: string; product_id: string; version_id: string; created_at: string;
     task: string | null; minimum_days: number | null; revision: number | null;
     state: "draft" | "tested" | "failed" | "active" | null;
@@ -1170,13 +1175,23 @@ export type LibraryRun = {
     pending: boolean; review_until: string | null; agent: "contract" | "memo";
     product_id: string | null; version_id: string | null;
 };
-export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number };
+export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number; workflow?: NoticeWorkflow | null };
+export type BuilderInput = {
+    name: string; minimum_days: number; workflow: NoticeWorkflow;
+    sample: { original: number; amended: number; ceiling: number; missing_schedule: boolean };
+};
+export type BuilderDraft = BuilderInput & {
+    id: string;
+    result: null | { status: "passed" | "below_minimum" | "missing_schedule"; excess: number; delta: number | null };
+};
 export type AgentLibrary = {
+    draft?: BuilderDraft | null;
     recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
     memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; copied_to: string | null;
 };
 export type AgentLibraryAction =
     | { action: "install" | "remove"; resource: AgentResource }
-    | { action: "save"; revision: number; name: string; minimum_days: number }
+    | { action: "draft" | "test"; revision: number; draft_id: string | null; input: BuilderInput }
+    | { action: "save" | "discard"; revision: number; draft_id: string }
     | { action: "restore"; revision: number; preset_id: string }
     | { action: "copy"; revision: number; preset_id: string; source_run: string };

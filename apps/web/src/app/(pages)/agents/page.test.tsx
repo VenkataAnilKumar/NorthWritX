@@ -88,27 +88,59 @@ it("keeps the directory usable on library failure and retries without stale data
     expect(await screen.findByText("Your workspace")).toBeVisible();
 });
 
-it("retests changed terms, saves only private settings and never copies automatically", async () => {
+const builderDraft = {
+    id: "tested", name: "Supplier", minimum_days: 1,
+    workflow: { instructions: "Check address", team: {
+        drafting: "findings-drafting@1", critic: "terms-critic@1", max_passes: 2, comparison: "notice-change@1",
+    } },
+    sample: { original: 30, amended: 47, ceiling: 45, missing_schedule: false },
+    result: { status: "passed", excess: 2, delta: 17 },
+};
+
+it("reopens the server test and invalidates it on edits to terms, skills or instructions", async () => {
     mocks.params.set("view", "builder");
-    mocks.read.mockResolvedValue(installed);
-    mocks.write.mockResolvedValue({ ...installed, versions: [{ id: "v", revision: 1, name: "Supplier", minimum_days: 3 }] });
+    mocks.read.mockResolvedValue({ ...installed, draft: builderDraft });
     render(<AgentWorkspacePage />);
-    fireEvent.change(await screen.findByLabelText("Preset name"), { target: { value: "Supplier" } });
-    const testButton = screen.getByRole("button", { name: "Test example" });
-    const save = screen.getByRole("button", { name: "Save private version" });
+    const save = () => screen.getByRole("button", { name: "Save private version" });
+    expect(await screen.findByText(/would prepare a report/)).toBeVisible();
+    expect(screen.getByText(/Change from original .days. · 17/)).toBeVisible();
+    expect(screen.getByLabelText("Private reviewer instructions")).toHaveValue("Check address");
+    expect(save()).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Amended notice days"), { target: { value: "0" } });
-    expect(testButton).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Test example" })).toBeDisabled();
     expect(screen.getByRole("alert")).toHaveTextContent("1–999");
-    fireEvent.change(screen.getByLabelText("Amended notice days"), { target: { value: "47" } });
-    fireEvent.click(testButton);
-    expect(screen.getByText(/would prepare a report/)).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Minimum days above the ceiling"), { target: { value: "3" } });
-    expect(save).toBeDisabled();
-    fireEvent.click(testButton);
-    expect(screen.getByText(/No report would be prepared/)).toBeVisible();
-    fireEvent.click(save);
+    for (const edit of [
+        () => fireEvent.change(screen.getByLabelText("Private reviewer instructions"), { target: { value: "Update" } }),
+        () => fireEvent.click(screen.getByLabelText(/Include change from/)),
+        () => fireEvent.change(screen.getByLabelText("Review specialist"), { target: { value: "completeness-critic@1" } }),
+    ]) {
+        expect(save()).toBeDisabled();
+        fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+        expect(save()).toBeEnabled();
+        edit();
+        expect(save()).toBeDisabled();
+        expect(screen.queryByText(/would prepare a report/)).toBeNull();
+    }
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("requires a passing server test and saves only the tested ID without copying automatically", async () => {
+    mocks.params.set("view", "builder");
+    const draft = { ...builderDraft, id: "failed", minimum_days: 3, result: { status: "below_minimum", excess: 2, delta: 17 } };
+    mocks.read.mockResolvedValue({ ...installed, draft });
+    mocks.write.mockResolvedValueOnce({ ...installed, draft: builderDraft })
+        .mockResolvedValueOnce({ ...installed, versions: [{ id: "v", revision: 1, name: "Supplier", minimum_days: 1 }] });
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByText(/No report would be prepared/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save private version" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Minimum days above the ceiling"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test example" }));
+    expect(await screen.findByText(/would prepare a report/)).toBeVisible();
+    expect(mocks.write).toHaveBeenCalledWith("firm", { action: "test", revision: 0, draft_id: "failed",
+        input: { name: "Supplier", minimum_days: 1, sample: builderDraft.sample, workflow: builderDraft.workflow } });
+    fireEvent.click(screen.getByRole("button", { name: "Save private version" }));
     expect(await screen.findByText(/Supplier · Version 1/)).toBeVisible();
-    expect(mocks.write).toHaveBeenCalledExactlyOnceWith("firm", { action: "save", revision: 0, name: "Supplier", minimum_days: 3 });
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "save", revision: 0, draft_id: "tested" });
     expect(mocks.push).not.toHaveBeenCalled();
 });
 

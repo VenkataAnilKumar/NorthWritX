@@ -67,13 +67,13 @@ These are not all delivered today. Existing playbook, tabular review, document-v
 
 Assistant is the proposed entry point for the Master Agent. Use Agents to manage Skills, specialist configuration and run history. [Agent and workflow design](NorthWrit-Agent-Workflows.md)
 
-Today `/agents` shows private activity across accessible Matters and keeps existing Matter links. Lawyers can test one notice preset with synthetic terms before choosing a completed review. The Matter copy requires editor rights and a separate evidence test. The sections below describe the wider target.
+Today `/agents` shows private activity across accessible Matters and keeps existing Matter links. Lawyers can [save and reopen a notice workflow](../07-implementation/NorthWrit-Phase-6B-Agent-Builder.md), choose a comparison step and test synthetic terms before choosing a completed review. The Matter copy requires editor rights and a separate evidence test. The sections below describe the wider target.
 
 | Proposed tab | Primary task |
 | --- | --- |
 | Overview | Resume recent work and see pending decisions within the current workspace. |
 | My Agents | Open prebuilt, personal, firm-shared and approved connected agents. |
-| Agent Builder | Create from a description, template or manual configuration. Test, review and version changes. The current Build Agent supports only a saved notice review. |
+| Agent Builder | Configure the Contract Review starter, add private reviewer instructions and test a draft before versioning. Matter → Build Agent tests the copy against a saved notice review. Creation from a description remains planned. |
 | Teams | Choose the drafting and review roles and attempt limit for [contract notice reviews](../07-implementation/NorthWrit-Phase-6B-Review-Teams.md). Other handoffs and checkpoints are planned. |
 | Runs | Inspect progress, evidence, history, costs and failures. Manage schedules and view analytics. |
 | Approvals | Review the exact plan, action or outgoing content. Keep Folio approval separate. |

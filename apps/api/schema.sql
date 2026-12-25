@@ -14404,7 +14404,8 @@ begin
             or team->>'critic' is null or team->>'critic' not in ('terms-critic@1','completeness-critic@1')
             or jsonb_typeof(team->'max_passes') is distinct from 'number'
             or team->>'max_passes' !~ '^[1-5]$'
-            or team - array['drafting','critic','max_passes'] <> '{}'::jsonb then
+            or (team ? 'comparison' and team->>'comparison' is distinct from 'notice-change@1')
+            or team - array['drafting','critic','max_passes','comparison'] <> '{}'::jsonb then
           raise exception 'invalid_team';
         end if;
         handoff := handoff || team;
@@ -14481,6 +14482,10 @@ begin
   return jsonb_build_object('id',r.id,'created_at',r.created_at,'status',r.status,
     'revision',r.revision,'events',r.events,'handoff',r.input->'handoff','report_id',r.report_id,'current_scope',current_scope,
     'expired',expired,
+    'reviewer_instructions',case when current_scope and not expired and r.status='review' then
+      (select v.workflow->>'instructions' from public.notice_agent_launches l
+       join public.agent_preset_copies c on c.source_run=l.source_run
+       join public.agent_presets v on v.id=c.preset_id where l.run_id=r.id) end,
     'review_until',r.review_until,'checkpoint',case when current_scope and not expired then r.checkpoint end,
     'finding',case when current_scope and not expired and r.status='review' then r.input->'finding' end,
     'report',case when current_scope and not expired and r.status='review' then r.prepared_report->>'body' end);
@@ -15040,6 +15045,8 @@ declare
   expected integer := (p_data->>'revision')::integer;
   result jsonb;
   finding jsonb;
+  procedure_config jsonb;
+  blocked boolean;
   excess integer;
   started uuid;
   contract constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
@@ -15050,9 +15057,11 @@ begin
     (select email from auth.users where id=p_actor)), '') not in ('owner','editor') then raise no_data_found; end if;
   if action='list' then
     return (select coalesce(jsonb_agg(row_data order by created_at desc),'[]'::jsonb)
-      from (select r.id as source_run,r.created_at,a.revision,a.task,a.minimum_days,a.state,
+      from (select r.id as source_run,r.created_at,a.revision,a.task,a.minimum_days,a.state,v.workflow,v.revision as preset_revision,
           r.input->>'product_id' as product_id,r.input->>'version_id' as version_id
         from public.agent_runs r left join public.notice_agents a on a.source_run=r.id
+        left join public.agent_preset_copies c on c.source_run=a.source_run
+        left join public.agent_presets v on v.id=c.preset_id
         where r.project_id=p_project and r.actor_id=p_actor and r.org_id is not distinct from matter.org_id
           and r.definition=contract and r.status='completed'
           and not exists(select 1 from public.notice_agent_launches l where l.run_id=r.id)
@@ -15083,12 +15092,16 @@ begin
   finding := original.input->'finding';
   excess := greatest(0,(finding->'amendment'->>'days')::integer-(finding->'rule'->>'ceiling_days')::integer);
   if excess is distinct from (finding->>'excess_days')::integer then raise exception 'inconsistent_evidence'; end if;
+  select v.workflow into procedure_config from public.agent_preset_copies c
+    join public.agent_presets v on v.id=c.preset_id where c.source_run=source;
+  blocked := coalesce(procedure_config#>>'{team,critic}',original.input#>>'{handoff,critic}','')='completeness-critic@1'
+             and finding->>'missing_schedule' is not null;
   if action='test' and setup.state<>'active' then
-    update public.notice_agents set state=case when excess>=minimum_days then 'tested' else 'failed' end,
+    update public.notice_agents set state=case when not blocked and excess>=minimum_days then 'tested' else 'failed' end,
       updated_at=clock_timestamp() where source_run=source returning * into setup;
     return to_jsonb(setup)||jsonb_build_object('sample',finding);
   end if;
-  if excess<setup.minimum_days then raise exception 'condition_failed'; end if;
+  if blocked or excess<setup.minimum_days then raise exception 'condition_failed'; end if;
   if action='enable' and setup.state='tested' then
     update public.notice_agents set state='active',updated_at=clock_timestamp() where source_run=source returning * into setup;
     return to_jsonb(setup);
@@ -15102,7 +15115,8 @@ begin
     result := public.contract_notice_run(p_project,p_actor,(original.input->>'product_id')::uuid,
       (original.input->>'version_id')::uuid,null,'delegate',jsonb_build_object(
         'request_id',p_data->>'request_id','goal','check_notice_ceiling','finding',finding,'snapshot',original.input->'snapshot')
-        || case when original.input#>>'{handoff,critic}' is null then '{}'::jsonb
+        || case when procedure_config is not null then jsonb_build_object('team',procedure_config->'team')
+           when original.input#>>'{handoff,critic}' is null then '{}'::jsonb
            else jsonb_build_object('team',jsonb_build_object(
              'drafting',original.input#>'{handoff,drafting}','critic',original.input#>'{handoff,critic}',
              'max_passes',original.input#>'{handoff,max_passes}')) end);
@@ -15130,12 +15144,14 @@ create table if not exists public.agent_installations (
   id uuid primary key default gen_random_uuid(),
   actor_id uuid not null references auth.users(id) on delete cascade,
   org_id uuid references public.organizations(id) on delete cascade,
+  builder_draft jsonb,
   resource text not null check (resource in ('contract-notice@1','research-ai@1')),
   installed_at timestamptz not null default clock_timestamp(),
   removed_at timestamptz,
   unique nulls not distinct (actor_id,org_id,resource)
 );
 create table if not exists public.agent_presets (
+  workflow jsonb,
   id uuid primary key default gen_random_uuid(),
   installation_id uuid not null references public.agent_installations(id) on delete cascade,
   name text not null check (length(name) between 3 and 80),
@@ -15163,6 +15179,11 @@ declare
   installation public.agent_installations%rowtype;
   preset public.agent_presets%rowtype;
   active_revision integer;
+  candidate jsonb := p_data->'input';
+  trial jsonb := candidate->'sample';
+  choices jsonb := candidate#>'{workflow,team}';
+  outcome jsonb;
+  excess integer;
   source_id uuid;
   matter_id uuid;
   email_address text;
@@ -15190,22 +15211,63 @@ begin
     update public.agent_installations set removed_at=clock_timestamp()
       where actor_id=p_actor and org_id is not distinct from p_org
         and resource=resource_key and removed_at is null;
-  elsif op in ('save','restore','copy') then
+  elsif op in ('draft','test','discard','save','restore','copy') then
     select * into strict installation from public.agent_installations
       where actor_id=p_actor and org_id is not distinct from p_org
         and resource='contract-notice@1' and removed_at is null for update;
     select coalesce(max(revision),0) into active_revision from public.agent_presets
       where installation_id=installation.id;
     if active_revision is distinct from (p_data->>'revision')::integer then raise exception 'stale_preset'; end if;
-    if op='save' then
-      insert into public.agent_presets(installation_id,name,minimum_days,revision)
-        values(installation.id,p_data->>'name',(p_data->>'minimum_days')::integer,active_revision+1);
+    -- The installation lock serializes tests, edits, activation and restore.
+    -- Issue a new ID on every edit or test. Only the stored tested input can become a version.
+    if installation.builder_draft->>'id' is distinct from p_data->>'draft_id' then
+      raise exception 'stale_draft';
+    end if;
+    if op in ('draft','test') then
+      if jsonb_typeof(candidate) is distinct from 'object' or choices is null or trial is null
+        or (candidate - array['name','minimum_days','sample','workflow']) <> '{}'::jsonb
+        or ((candidate->'workflow') - array['instructions','team']) <> '{}'::jsonb
+        or (choices - array['drafting','critic','max_passes','comparison']) <> '{}'::jsonb
+        or (trial - array['original','amended','ceiling','missing_schedule']) <> '{}'::jsonb
+        or coalesce(length(candidate->>'name'),0) not between 3 and 80
+        or coalesce(length(candidate#>>'{workflow,instructions}'),501)>500
+        or coalesce(candidate->>'minimum_days','') !~ '^[0-9]{1,3}$'
+        or coalesce(choices->>'drafting','') not in ('findings-drafting@1','work-product-drafting@1')
+        or coalesce(choices->>'critic','') not in ('terms-critic@1','completeness-critic@1')
+        or coalesce(choices->>'max_passes','') !~ '^[1-5]$'
+        or (choices ? 'comparison' and choices->>'comparison' is distinct from 'notice-change@1')
+        or coalesce(trial->>'original','') !~ '^[1-9][0-9]{0,2}$'
+        or coalesce(trial->>'amended','') !~ '^[1-9][0-9]{0,2}$'
+        or coalesce(trial->>'ceiling','') !~ '^[1-9][0-9]{0,2}$'
+        or jsonb_typeof(trial->'missing_schedule') is distinct from 'boolean' then
+        raise exception 'invalid_builder_input';
+      end if;
+      if op='test' then
+        excess := greatest(0,(trial->>'amended')::integer - (trial->>'ceiling')::integer);
+        outcome := jsonb_build_object('excess',excess,
+          'delta',case when choices ? 'comparison' then (trial->>'amended')::integer - (trial->>'original')::integer end,
+          'status',case
+            when choices->>'critic'='completeness-critic@1' and (trial->>'missing_schedule')::boolean then 'missing_schedule'
+            when excess<(candidate->>'minimum_days')::integer then 'below_minimum'
+            else 'passed' end);
+      end if;
+      update public.agent_installations set builder_draft=candidate ||
+        jsonb_build_object('id',gen_random_uuid(),'result',outcome) where id=installation.id;
+    elsif op in ('save','discard') then
+      if installation.builder_draft is null then raise exception 'missing_draft'; end if;
+      if op='save' then
+        candidate := installation.builder_draft;
+        if candidate#>>'{result,status}' is distinct from 'passed' then raise exception 'test_required'; end if;
+        insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
+          values(installation.id,candidate->>'name',(candidate->>'minimum_days')::integer,active_revision+1,candidate->'workflow');
+      end if;
+      update public.agent_installations set builder_draft=null where id=installation.id;
     else
       select * into strict preset from public.agent_presets
         where id=(p_data->>'preset_id')::uuid and installation_id=installation.id;
       if op='restore' then
-        insert into public.agent_presets(installation_id,name,minimum_days,revision)
-          values(installation.id,preset.name,preset.minimum_days,active_revision+1);
+        insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
+          values(installation.id,preset.name,preset.minimum_days,active_revision+1,preset.workflow);
       else
         if preset.revision<>active_revision then raise exception 'stale_preset'; end if;
         source_id := (p_data->>'source_run')::uuid;
@@ -15248,7 +15310,9 @@ begin
     'installed',array(select resource from public.agent_installations
       where actor_id=p_actor and org_id is not distinct from p_org and removed_at is null
         and (resource='contract-notice@1' or memo_allowed) order by resource),
-    'versions',array(select jsonb_build_object('id',v.id,'name',v.name,'minimum_days',v.minimum_days,'revision',v.revision)
+    'draft',(select builder_draft from public.agent_installations i where i.actor_id=p_actor
+      and i.org_id is not distinct from p_org and i.resource='contract-notice@1' and i.removed_at is null),
+    'versions',array(select jsonb_build_object('id',v.id,'name',v.name,'minimum_days',v.minimum_days,'revision',v.revision,'workflow',v.workflow)
       from public.agent_presets v join public.agent_installations i on i.id=v.installation_id
       where i.actor_id=p_actor and i.org_id is not distinct from p_org and i.removed_at is null
         and i.resource='contract-notice@1' order by v.revision desc limit 20),
@@ -15489,5 +15553,6 @@ insert into public.schema_migrations (filename) values
   ('20261221_04_matter_agent_runs.sql'),
   ('20261221_05_private_notice_agents.sql'),
   ('20261222_01_agent_library.sql'),
-  ('20261223_01_notice_review_teams.sql')
+  ('20261223_01_notice_review_teams.sql'),
+  ('20261223_02_agent_builder.sql')
 on conflict (filename) do nothing;

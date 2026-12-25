@@ -8,11 +8,26 @@ import { memoPilot } from "../research/research.service";
 const resource = z.enum(["contract-notice@1", "research-ai@1"]);
 const revision = z.number().int().min(1).max(2147483646);
 const preset = { preset_id: z.string().uuid(), revision };
+const base = { revision: revision.or(z.literal(0)) };
+const days = z.number().int().min(1).max(999);
+const input = z.object({
+    name: z.string().trim().min(3).max(80).regex(/^[^\u0000-\u001f\uD800-\uDFFF]+$/u),
+    minimum_days: z.number().int().min(0).max(999),
+    workflow: z.object({
+        instructions: z.string().trim().max(500).regex(/^[^\u0000-\u0009\u000b-\u001f\uD800-\uDFFF]*$/u),
+        team: z.object({
+            drafting: z.enum(["work-product-drafting@1", "findings-drafting@1"]),
+            critic: z.enum(["terms-critic@1", "completeness-critic@1"]),
+            max_passes: z.number().int().min(1).max(5),
+            comparison: z.literal("notice-change@1").optional(),
+        }).strict(),
+    }).strict(),
+    sample: z.object({ original: days, amended: days, ceiling: days, missing_schedule: z.boolean() }).strict(),
+}).strict();
 const command = z.discriminatedUnion("action", [
     z.object({ action: z.enum(["install", "remove"]), resource }).strict(),
-    z.object({ action: z.literal("save"), revision: revision.or(z.literal(0)),
-        name: z.string().trim().min(3).max(80).regex(/^[^\u0000-\u001f\uD800-\uDFFF]+$/u),
-        minimum_days: z.number().int().min(0).max(999) }).strict(),
+    z.object({ action: z.enum(["draft", "test"]), ...base, draft_id: z.string().uuid().nullable(), input }).strict(),
+    z.object({ action: z.enum(["save", "discard"]), ...base, draft_id: z.string().uuid() }).strict(),
     z.object({ action: z.literal("restore"), ...preset }).strict(),
     z.object({ action: z.literal("copy"), ...preset, source_run: z.string().uuid() }).strict(),
 ]) satisfies z.ZodType<AgentLibraryAction>;
@@ -20,7 +35,7 @@ const command = z.discriminatedUnion("action", [
 export async function agentLibrary(db: Db, actor: string, workspace: string, change?: { input: unknown }):
 Promise<ServiceResult<AgentLibrary>> {
     const parsed = change && command.safeParse(change.input);
-    if (parsed && !parsed.success) return failure("validation", "Check the starter, version and notice threshold.");
+    if (parsed && !parsed.success) return failure("validation", "Check the starter, instructions, steps and sample terms.");
     const org = workspace === PERSONAL_WORKSPACE ? null : workspace;
     const pilot = process.env.NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID;
     const { data, error } = await db.rpc("agent_library", {

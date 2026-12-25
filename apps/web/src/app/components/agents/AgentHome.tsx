@@ -89,6 +89,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     "/agents?view=builder&source=" + encodeURIComponent(action.source_run));
             }
             setMessage(({ install: "Added to My Agents.", remove: "Removed from My Agents.",
+                draft: "Private draft saved.", test: "Sample test complete. Draft saved.", discard: "Private draft discarded.",
                 save: "Private version saved.", restore: "Restored as a new version.",
                 copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
         } catch (cause) {
@@ -115,7 +116,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
                 : view === "teams" ? <ContractTeam />
                 : view === "builder"
-                ? <NoticeStudio key={data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />
+                ? <NoticeStudio key={data.draft?.id ?? data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />
                 : view === "runs" || view === "approvals"
                 ? <Activity data={data} pending={view === "approvals"} refresh={refresh} />
                 : <Overview data={data} />)}

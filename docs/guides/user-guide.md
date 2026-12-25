@@ -32,9 +32,12 @@ Choose **Refresh activity** to check for changes. The list also refreshes when y
 
 1. Open **LexHub → Discover**. Search for **Contract Review** and expand **Inputs, access and result**. The Ontario Research Memo is available only to the configured pilot reviewer.
 2. Select **Install Contract Review** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
-3. Choose **Configure preset**. Name the preset, set a minimum excess and select **Test example**. For an amendment of 47 days and a ceiling of 45, a minimum of 2 qualifies and 3 falls below the threshold. Select **Save private version**.
-4. Choose a completed Contract Review without an existing setup and select **Copy to Matter draft**. If none is available, complete and save a review first. Test the copy against the Matter evidence before selecting **Enable for me**. Select **Run privately** and decide whether to share the resulting report.
-5. To undo an edit, open **Agents → Agent Builder** and restore an earlier version as a new one. **LexHub → Installed → Remove** hides the starter and its preset history until reinstallation. Existing Matter copies stay separate.
+3. Choose **Configure preset** or open **Agents → Agent Builder**. Name your workflow and add any private reviewer instructions. For example, “Confirm the notice address before sharing.” Only the reviewer sees this reminder. Leave out confidential details.
+4. Set the minimum excess, choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace.
+5. Select **Test example**. This saves the draft and its synthetic result. With an original of 30 days, an amendment of 47 and a ceiling of 45, the notice period increased by 17 days but exceeds the ceiling by only 2. A minimum of 3 stops preparation. Set it to 2 and test again. **Completeness Review** also stops if you mark a schedule missing.
+6. After a passing test, select **Save private version**. Editing any field requires another test. Choose a completed review without a setup and select **Copy to Matter draft**. If none is available, complete and save a review first.
+7. Inspect the copied workflow, select **Test setup** against the Matter evidence, then **Enable for me**. Select **Run privately** and check the clauses and reviewer instructions before sharing. The private instructions stay out of the report.
+8. To go back, discard unsaved changes or the private draft and restore a previous version as a new one. **LexHub → Installed → Remove** hides the starter and draft history until reinstallation. Existing Matter copies stay separate. To stop a copy, select **Disable** in the Matter.
 
 Owners and editors can use agents. Viewers can open the Matter and need editor access to run an agent. **Build Agent** reuses the sources and rule of one saved notice report. [Test the threshold](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#build-a-private-agent) before enabling it for yourself.
 

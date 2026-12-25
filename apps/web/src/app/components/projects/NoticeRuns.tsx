@@ -123,6 +123,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                     <li>Evidence Review · {run.handoff.evidence} · Verified both pinned excerpts</li>
                     <li>Contract Review · {run.handoff.review} · Compared the operative term with the playbook</li>
                     <li>{draftingNames[run.handoff.drafting]} · {run.handoff.drafting} · Assigned {run.handoff.skill}</li>
+                    {run.handoff.comparison && <li>Notice period change · {run.handoff.comparison}</li>}
                     {run.handoff.critic && <li>{criticNames[run.handoff.critic]} · {run.handoff.critic}</li>}
                 </ol>
             </details>}
@@ -131,6 +132,10 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                 <p>{criticNames[run.handoff.critic]} checked this draft against the selected evidence. Your decision is still required.</p>}
             {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
             {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
+                {run.reviewer_instructions && <aside className="space-y-1 [overflow-wrap:anywhere]">
+                    <h5 className="font-medium">Private reviewer instructions</h5>
+                    <p className="whitespace-pre-wrap">{run.reviewer_instructions}</p>
+                </aside>}
                 <div className="flex flex-wrap gap-3">
                     {[run.finding.original, run.finding.amendment].map(({ source }) =>
                         <a key={source.version_id} className="underline [overflow-wrap:anywhere]" target="_blank" rel="noreferrer"

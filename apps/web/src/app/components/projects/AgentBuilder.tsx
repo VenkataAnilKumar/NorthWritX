@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { NoticeAgentDecision, NoticeAgentResult, NoticeAgentSource } from "@northwrit/contracts";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { FORM_CONTROL_GLASS_CLASS, FormTextInput, FieldLabel } from "@/app/components/ui/form-field";
+import { criticNames, draftingNames } from "../agents/NoticeTeam";
 import { privateAgentApi } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 
@@ -118,6 +119,12 @@ function Setup({ source, projectId, path, busy, setBusy, update, refresh }: {
         }
     }
     return <>
+        {source.workflow && <div className="space-y-2 [overflow-wrap:anywhere]">
+            <h3 className="font-medium">Copied workflow · Version {source.preset_revision}</h3>
+            <p>{draftingNames[source.workflow.team.drafting]} · {criticNames[source.workflow.team.critic]} · Up to {source.workflow.team.max_passes} attempts</p>
+            {source.workflow.team.comparison && <p>Include change from the original notice period</p>}
+            {source.workflow.instructions && <p className="whitespace-pre-wrap">Private reviewer instructions · {source.workflow.instructions}</p>}
+        </div>}
         <div className="grid gap-4 sm:grid-cols-2">
             <div><FieldLabel htmlFor="agent-task">Agent name</FieldLabel>
                 <FormTextInput id="agent-task" disabled={busy} value={task} maxLength={140} placeholder="Supplier notice check"
@@ -133,13 +140,15 @@ function Setup({ source, projectId, path, busy, setBusy, update, refresh }: {
         <p role="status">{dirty ? active ? "Saving edits disables this agent until you test it again." : "Save the setup before testing."
             : active ? "Enabled for you. Runs use the saved evidence and rule without a model call."
             : source.state === "tested" ? "Test passed. You can enable this setup."
-            : source.state === "failed" ? "Below the minimum. Change the threshold and test again."
+            : source.state === "failed" ? "Below the minimum or blocked by a missing schedule. Check the setup and test again."
             : "Draft saved. Test the rule against the saved review."}</p>
         {!dirty && sample && <div className="space-y-2 border-l-2 border-current pl-4 [overflow-wrap:anywhere]">
             <p className="font-medium">{sample.amendment.days} days against a {sample.rule.ceiling_days}-day ceiling · {sample.excess_days} days over</p>
             <blockquote>Original · {sample.original.excerpt}</blockquote>
             <blockquote>Amendment · {sample.amendment.excerpt}</blockquote>
             <p>Rule · {sample.rule.criteria}</p>
+            {source.workflow?.team.comparison && <p>Change from original (days) · {sample.amendment.days - sample.original.days}</p>}
+            {sample.missing_schedule && <p>Reported missing schedule · {sample.missing_schedule}</p>}
         </div>}
         <div className="flex flex-wrap gap-2">
             <PillButtonUI tone="white" disabled={busy || !dirty || !valid} onClick={() => void decide("save")}>Save draft</PillButtonUI>
