@@ -4,6 +4,8 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { deleteChat, renameChat } from "@/app/lib/northwritApi";
 import { deleteTabularReviewsWithConcurrency } from "@/app/lib/deleteTabularReviewsWithConcurrency";
+import { WorkflowAdvisor } from "@/app/components/projects/WorkflowAdvisor";
+import { NoticeIntakeLink } from "@/app/components/projects/NoticeIntake";
 import { ProjectAssistantTable } from "@/app/components/projects/ProjectAssistantTable";
 import {
     ProjectSectionToolbar,
@@ -168,7 +170,15 @@ export default function ProjectAssistantPage({ params }: Props) {
     return (
         <>
             <ProjectAssistantTable
-                renderToolbar={(actions) => <ProjectSectionToolbar actions={actions} />}
+                renderToolbar={(actions) => <>
+                    <ProjectSectionToolbar actions={actions} />
+                    {!actions && workspace.project?.id === projectId && workspace.canDo("content.edit") &&
+                        <div className="max-h-[55vh] space-y-3 overflow-auto px-6 py-3">
+                            <NoticeIntakeLink projectId={projectId} />
+                            {workspace.project.workflow_suggestions_enabled && user &&
+                                <WorkflowAdvisor key={`${user.id}:${projectId}`} projectId={projectId} />}
+                        </div>}
+                </>}
                 chats={visibleChats}
                 filteredChats={filteredChats}
                 selectedChatIds={selectedChatIds}

@@ -1,67 +1,19 @@
-import { createHash } from "node:crypto";
+import { memoOperation, scenario, exportMemo } from "./research.drafting";
+export { handleMemoDraft, memoPilot } from "./research.drafting";
 import { z } from "zod";
 import type {
     ResearchAssessment, ResearchAssessmentInput, ResearchAssessmentPage, ResearchEvidenceRef,
     ResearchMemo, ResearchMemoPage, ResearchMemoSummary, ResearchPassage, ResearchSourceResult,
 } from "@northwrit/contracts";
-import { checkProjectAccess } from "../../lib/access";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import type { Db } from "../../lib/supabase";
 import { claimContext } from "../../lib/claimContext";
 import { isUuid } from "../../lib/uuid";
-import { ontarioCollection, ontarioPassages } from "./research.ontario";
-
-const FIXTURE_SOURCE = "synthetic-electronic-agreement";
-const fixturePassages: ResearchPassage[] = [
-    {
-        version_id: "synthetic-electronic-agreement-2024",
-        effective_from: "2024-01-01",
-        effective_until: "2025-01-01",
-        text: "In this synthetic exercise, acceptance may be sent electronically if the offer identifies the receiving address.",
-    },
-    {
-        version_id: "synthetic-electronic-agreement-2025",
-        effective_from: "2025-01-01",
-        effective_until: "2026-01-01",
-        text: "In this synthetic exercise, acceptance may be sent electronically if both parties agreed to use that channel.",
-    },
-].map(version => ({
-    ...version,
-    source_id: FIXTURE_SOURCE,
-    section_id: "formation",
-    title: "Synthetic electronic agreement fixture",
-    jurisdiction: "CA-ON" as const,
-    source_type: "synthetic_statute" as const,
-    content_sha256: createHash("sha256").update(version.text).digest("hex"),
-}));
-
-type Actor = { projectId: string; userId: string; userEmail?: string };
-
-export function isResearchFixtureEnabled(projectId: string) {
-    return process.env.NODE_ENV !== "production" &&
-        isUuid(projectId) && projectId === process.env.NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID &&
-        !getOntarioResearchCollection(projectId);
-}
-
-export function getOntarioResearchCollection(projectId: string) {
-    if (process.env.NODE_ENV !== "production" && isUuid(projectId) &&
-        projectId === process.env.NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID) return ontarioCollection;
-    return undefined;
-}
-
-async function readCollection(db: Db, actor: Actor) {
-    const collection = getOntarioResearchCollection(actor.projectId) ? ontarioPassages
-        : isResearchFixtureEnabled(actor.projectId) ? fixturePassages : undefined;
-    if (!collection) return undefined;
-    const access = await checkProjectAccess(actor.projectId, actor.userId, actor.userEmail, db);
-    return access.ok ? collection : undefined;
-}
-
-function validDate(value: unknown): value is string {
-    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const date = new Date(value);
-    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
+import { ontarioPassages } from "./research.ontario";
+import { type Actor, getOntarioResearchCollection, readCollection, validDate } from "./research.collection";
+export { getOntarioResearchCollection, isResearchFixtureEnabled } from "./research.collection";
+export { researchFiling, handleResearchFiling } from "./research.filing";
+export { handleResearchRun, listResearchRuns, readResearchRun, startResearchRun, decideResearchRun } from "./research.runs";
 
 export async function listResearchPassages(
     db: Db,
@@ -266,4 +218,30 @@ export async function listResearchAssessments(
         ? { ...row, claim_context: row.claim_context ?? claimContext(memo.data.finding, row.claim) }
         : { id: row.id, reviewer_id: row.reviewer_id, created_at: row.created_at, state: "unavailable", historical_state: row.state });
     return ok({ items, next_cursor: rows.length > memoPageSize ? items[items.length - 1].id : null });
+}
+
+export async function liveMemo(db: Db, actor: Actor, action: "list" | "start" | "read" | "decide",
+    id?: string, body?: unknown) {
+    const sources = await listResearchPassages(db, actor, {
+        jurisdiction: scenario.jurisdiction, sourceId: scenario.source_id, asOf: scenario.as_of,
+    });
+    if (!sources.ok) return sources;
+    return memoOperation(db, actor, sources.data.passages, action, id, body);
+}
+
+export function approvedMemoFile(db: Db, actor: Actor, id: string, checkpoint: string) {
+    return exportMemo(() => liveMemo(db, actor, "read", id), checkpoint);
+}
+
+// A working copy is shared with the Matter. Its private run stays with the
+// designated reviewer. A stale origin must not authorize a draft export.
+export async function currentMemoOrigin(db: Db, actor: Actor, productId: string, body: string): Promise<ServiceResult<boolean>> {
+    const passages = await readCollection(db, actor);
+    if (!passages || passages.length !== 5 || !passages.every(p => p.source_type === "ontario_statute" &&
+        body.includes(p.text)) || !body.includes("© King's Printer for Ontario, 2000. This reproduction is not an official version."))
+        return ok(false);
+    const { data, error } = await db.rpc("research_folio_current", {
+        p_project: actor.projectId, p_actor: actor.userId, p_product: productId, p_catalog: passages,
+    });
+    return error ? internalFailure(error) : ok(data === true);
 }

@@ -2,6 +2,10 @@
 
 **Proposed for Phases 5 and 6.** A lawyer can ask Assistant to review an agreement or select **Contract Intake & Review** in Workflows. Both routes open the same matter-scoped run. The lawyer sees the selected documents, can inspect each finding and approves the exact report revision for export. Contract Intake & Review is the first proposed pilot. The remaining workflows are catalog candidates.
 
+**Available in the bounded web pilot.** Open **Conversations → Contract Intake & Review** or select the same link in an empty Matter chat. Choose a saved draft in that Matter. After previewing the clauses and rule, select **Confirm and prepare privately**. Reopen the draft and expand **Assistant handoff** in the private review to see the assigned versions. This [guided route](../07-implementation/NorthWrit-Phase-6A-Contract-Review.md) covers a single notice ceiling. Automatic delegation and the Workflows entry remain planned.
+
+**Synthetic pilot only.** In the configured Matter, editors can use **Conversations → Find a workflow** to describe a sample task. Optionally [select one line of Matter memory](../07-implementation/NorthWrit-Phase-6A-Agent-Memory.md) to clarify this task. **Use task only** removes the selection. **Suggest workflow** asks the local model to choose notice review, Matter Research or no match. Use **Stop suggestion** while waiting. Reopening Conversations retrieves your latest result and run details. [Choosing a suggestion](../07-implementation/NorthWrit-Phase-6A-Assistant-Routing.md) opens the destination without transferring the task or starting a review.
+
 ## One Master Agent and five specialist roles
 
 Assistant is the lawyer-facing entry point for the **Master Agent**. It confirms the goal and matter, proposes a plan, selects skills or delegates steps, and brings the results back to one run history. The lawyer can narrow the scope, correct a finding or stop the run. Each specialist has a defined handoff.
@@ -18,12 +22,15 @@ Assistant is the lawyer-facing entry point for the **Master Agent**. It confirms
 
 | Surface | Proposed behavior |
 | --- | --- |
-| Agents → Skills | Start with skills for NDA triage, amendment precedence, clause comparison, date extraction and memo formatting. Firms can test, approve and version their own instructions. |
+| Agents → Resources → Skills | Start with skills for NDA triage, amendment precedence, clause comparison, date extraction and memo formatting. Firms can test, approve and version their own instructions. |
 | Library → Knowledge | Select authorized matter documents, precedents, playbooks and permitted legal sources. Record the exact source and playbook versions behind each finding. Phase 6 adds firm-wide collections and governed Firm Packs. |
 | Workflows | Select a prebuilt job with defined inputs, outputs and lawyer checkpoints. A Routine starts the same workflow from an approved event or schedule and rechecks access when it runs. |
-| Agents → Build Agent | Clone a starter definition. Select knowledge, skills, permitted tools, output format and approval rules. Test on sample material before enabling the definition. |
-| Agents → Connected Agents | Delegate a bounded task to an approved external agent. Show the destination and proposed inputs before disclosure. Record its result and sources for review. |
-| Settings → Integrations | Administrators scope and revoke connectors and plugins. A connector provides access to a system such as the firm's document repository. A plugin exposes an action such as filing a report or creating a calendar draft. |
+| Agents → Agent Builder | Clone a starter definition. Select knowledge, skills, permitted tools, output format and approval rules. Test on sample material before enabling the definition. |
+| Agents → My Agents → Connected Agents | Delegate a bounded task to an approved external agent. Show the destination and proposed inputs before disclosure. Record its result and sources for review. |
+| [LexHub](NorthWrit-LexHub.md) → Connectors or Plugins | Inspect the publisher, required permissions and data destinations. Install or request approval. Track versions in Installed. |
+| Settings → Connectors | The connecting user authorizes an account in the selected workspace. Administrators can restrict access without inheriting the connection. |
+| Settings → Plugins | Configure permitted operations, dependencies and version policy. A filing plugin depends on a separate document connector. |
+| Agents → Resources and Agent Builder → Tools | Assign an approved capability, restrict its operations and test the selected version. Workflows can reference the same operation. |
 
 NorthWrit checks the actor's current matter, source and tool permissions at execution and before publication or external action. A delegated step inherits only the access it needs. Record definition and skill versions, evidence references, decisions and receipts in the run history under the firm's data policy. Approval binds the reviewed operation, destination and payload. Changing any of them requires renewed approval.
 

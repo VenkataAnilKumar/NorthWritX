@@ -11,6 +11,8 @@ import {
     type UIEvent,
 } from "react";
 import {
+  Bot,
+  Blocks,
   PanelLeft,
   Check,
   ChevronsUpDown,
@@ -80,6 +82,8 @@ const NAV_ITEMS = [
     { href: "/projects", label: "Matters", icon: FolderSkeuoIcon },
     { href: "/library", label: "Library", icon: LibrarySkeuoIcon },
     { href: "/workflows", label: "Workflows", icon: WorkflowSkeuoIcon },
+    { href: "/agents", label: "Agents", icon: Bot },
+    { href: "/lexhub", label: "LexHub", icon: Blocks },
 ];
 
 const RECENT_PROJECT_PAGE_SIZE = 10;
@@ -561,7 +565,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     never grows past the screen or slides under the footer. */}
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
                     {/* Nav items */}
-                    <div className="pt-1.5">
+                    <nav aria-label="Primary" className="pt-1.5">
                         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                             const isActive = primaryDestination(pathname) === href;
                             return (
@@ -602,7 +606,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 </div>
                             );
                         })}
-                    </div>
+                    </nav>
 
                     {isOpen && (
                         <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4">

@@ -18,7 +18,7 @@ Phase references indicate where work fits the existing plan; “extension” mea
 
 ## NorthWrit navigation names
 
-Use the [approved feature navigation](../05-design/NorthWrit-Feature-Navigation.md): **Assistant · Matters · Library · Workflows · Agents**. Agents is a separate proposed main tab. **Contract Intelligence** is the approved proposed section under Workflows; do not label it Contract Review in the target navigation. The feature statuses below remain unchanged by these naming decisions.
+Use the [approved feature navigation](../05-design/NorthWrit-Feature-Navigation.md): **Assistant · Matters · Library · Workflows · Agents**. Open the fifth destination to choose a Matter. **Contract Intelligence** is the approved proposed section under Workflows; do not label it Contract Review in the target navigation. The feature statuses below remain unchanged by these naming decisions.
 
 ## 1. Assistant, threads and legal work
 

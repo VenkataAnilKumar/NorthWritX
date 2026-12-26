@@ -406,6 +406,17 @@ describe("AppSidebar workspace switcher", () => {
     expect(state.setWorkspace).toHaveBeenCalledExactlyOnceWith(BETA.id);
   });
 
+  it("opens Agents from the collapsed sidebar and keeps it selected inside a Matter", () => {
+    state.pathname = "/projects/matter-1/agents";
+    render(<AppSidebar isOpen={false} onToggle={vi.fn()} />);
+    const primary = screen.getByRole("navigation", { name: "Primary" });
+    const agents = within(primary).getByRole("button", { name: "Agents" });
+    expect(agents).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Matters" })).not.toHaveAttribute("aria-current");
+    fireEvent.click(agents);
+    expect(state.push).toHaveBeenCalledWith("/agents");
+  });
+
   it("stays put when the workspace already active is chosen again", async () => {
     state.organizations = [ACME, BETA];
     state.workspaceId = BETA.id;

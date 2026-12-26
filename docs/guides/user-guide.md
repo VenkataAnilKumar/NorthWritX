@@ -1,10 +1,45 @@
 # NorthWrit user guide
 
-Navigation updated November 16, 2026; capability baseline reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
+Navigation updated December 23, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
 
 ## Navigation
 
-The main destinations are **Assistant**, **Matters**, **Library** and **Workflows**. Library groups Files, Templates and Playbooks; Workflows groups saved workflows and Reviews. Matters opens the existing project workspace with Documents, Conversations and Reviews. Stored project identifiers and `/projects` links remain unchanged; the fuller matter model is future work. Settings and Account are at the bottom, with Administration for owners/admins of the active organization. Open IDE through Settings → Advanced.
+The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**, **Agents** and **LexHub**. Library groups Files, Templates and Playbooks. Workflows groups saved workflows and Reviews. Settings and Account are at the bottom, with Administration for owners and admins of the active organization. Open IDE through Settings → Advanced.
+
+### Open Agents
+
+Select **Agents** below **Workflows**. **Overview** shows your installations, pending decisions and a searchable Matter directory. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+
+### Choose a Contract Review team
+
+1. Open **Agents → Teams**. Choose **Findings Drafting** for a cited comparison or **Work Product Drafting** to include suggested wording when the amendment exceeds the notice ceiling.
+2. Select **Term Review** to flag a missing schedule you report, or **Completeness Review** to stop until you can address the gap. Both check the selected clauses, citations and calculation. Neither detects missing documents automatically.
+3. Set **Maximum preparation attempts** from one to five, including the first attempt. Choose a Matter you can edit and open a draft with the agreement and amendment attached.
+4. Select **Review contract notice**, choose your playbook rule and paste both notice sentences. Select **Preview notice finding**, check the evidence and team, then **Confirm and prepare privately**.
+5. Select **Open review in Agents**. Expand **Assistant handoff** for specialist versions and **Review history** for the result. Read the cited sources before sharing. These checks cannot determine which amendment governs.
+
+If preparation is interrupted, use **Retry preparation** while attempts remain. If the report is withheld, check the inputs and start a new review. Saving to the Matter and submitting for Folio approval are separate decisions.
+
+### Resume a private review
+
+On the Assistant start screen or the Workflows list, select **Agent activity**. Choose **Runs** for recent work or **Approvals** for decisions awaiting your review. Select a row to open that run in its Matter. You can also open it from **Agents** or **Matter → Agents**. Opening the list never starts a job or shares a report.
+
+For a pending Contract Review, expand **Inspect clauses and playbook rule** to compare the selected agreement and amendment excerpts against the rule. The file links open the pinned document versions. Select **Save report to Matter** to share the draft with Matter readers or **Stop run** to stop the review. Stopped runs remain in history and leave Approvals.
+
+Choose **Refresh activity** to check for changes. The list also refreshes when you reconnect or return to the browser tab. Press Escape to close the dialog without navigating away.
+
+### Install and reuse a starter
+
+1. Open **LexHub → Discover**. Search for **Contract Review** and expand **Inputs, access and result**. The Ontario Research Memo is available only to the configured pilot reviewer.
+2. Select **Install Contract Review** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
+3. Choose **Configure preset** or open **Agents → Agent Builder**. Name your workflow and add any private reviewer instructions. For example, “Confirm the notice address before sharing.” Only the reviewer sees this reminder. Leave out confidential details.
+4. Set the minimum excess, choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace.
+5. Select **Test example**. This saves the draft and its synthetic result. With an original of 30 days, an amendment of 47 and a ceiling of 45, the notice period increased by 17 days but exceeds the ceiling by only 2. A minimum of 3 stops preparation. Set it to 2 and test again. **Completeness Review** also stops if you mark a schedule missing.
+6. After a passing test, select **Save private version**. Editing any field requires another test. Choose a completed review without a setup and select **Copy to Matter draft**. If none is available, complete and save a review first.
+7. Inspect the copied workflow, select **Test setup** against the Matter evidence, then **Enable for me**. Select **Run privately** and check the clauses and reviewer instructions before sharing. The private instructions stay out of the report.
+8. To go back, discard unsaved changes or the private draft and restore a previous version as a new one. **LexHub → Installed → Remove** hides the starter and draft history until reinstallation. Existing Matter copies stay separate. To stop a copy, select **Disable** in the Matter.
+
+Owners and editors can use agents. Viewers can open the Matter and need editor access to run an agent. **Build Agent** reuses the sources and rule of one saved notice report. [Test the threshold](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#build-a-private-agent) before enabling it for yourself.
 
 ## Sign in and select a workspace
 

@@ -48,7 +48,9 @@ export type ContentVisibility = "private" | "organization";
 
 export interface Project extends MatterMetadataInput {
   id: string;
+  workflow_suggestions_enabled?: boolean;
   research_fixture_enabled?: boolean;
+  research_drafting_enabled?: boolean;
   research_ontario_collection?: OntarioResearchCollection;
   /** The creator. Null once an org project outlives the account that made it. */
   user_id: string;

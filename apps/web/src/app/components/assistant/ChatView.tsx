@@ -668,7 +668,7 @@ export function AssistantChatColumn({
     const userMessageCount = messages.filter(
         (message) => message.role === "user",
     ).length;
-    /* eslint-disable react-hooks/set-state-in-effect -- visibility is synchronized with completion of the selected chat's DOM positioning */
+    // Synchronize visibility with completion of the selected chat's DOM positioning.
     useEffect(() => {
         const viewingUnpositionedChat = positionedChatRef.current !== chatId;
         if (chatLoading) {
@@ -709,7 +709,6 @@ export function AssistantChatColumn({
         userMessageCount,
         scrollLatestUserToTop,
     ]);
-    /* eslint-enable react-hooks/set-state-in-effect */
 
     const handleShareChat = () => {
         if (!activeChat) return;
@@ -1050,6 +1049,7 @@ export function AssistantChatColumn({
                 {renderHeaderActionSlots()}
                 {onInitialSubmit ? (
                     <InitialView
+                        showAgentActivity={!isSideChat}
                         inputRef={chatInputRef}
                         onSubmit={onInitialSubmit}
                         onDocumentClick={handleAttachedDocumentClick}

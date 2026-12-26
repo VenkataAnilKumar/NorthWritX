@@ -1,4 +1,5 @@
-import { getOntarioResearchCollection, isResearchFixtureEnabled } from "../research/research.service";
+import { routingProfile } from "../assistant-routing/assistantRouting.service";
+import { memoPilot, getOntarioResearchCollection, isResearchFixtureEnabled } from "../research/research.service";
 import { parseMatterMetadata } from "./projects.metadata";
 // Project CRUD service functions: overview, create, detail, people, update,
 // delete, and the tamper-evident export manifest.
@@ -534,6 +535,7 @@ export async function getProjectDetail(
   await attachDirectoryCreatorLabels(db, docsTyped, folderData ?? []);
   // Contact details for the "you can't do that" popups. Without them the UI
   // can tell a viewer they were refused but never who to ask.
+  const routing = routingProfile();
   const adminContacts = await listProjectAdminContacts(db, access.project);
   const creatorContact =
     adminContacts.find((c) => c.source === "creator") ?? null;
@@ -551,7 +553,11 @@ export async function getProjectDetail(
       owner_email: creatorContact?.email ?? null,
       owner_display_name: creatorContact?.display_name ?? null,
       admin_contacts: adminContacts,
+      ...(routing?.projectId === projectId && routing.orgId === access.project.org_id &&
+          can(access.projectRole, "content.edit") ? { workflow_suggestions_enabled: true } : {}),
       ...(isResearchFixtureEnabled(projectId) ? { research_fixture_enabled: true } : {}),
+      ...(memoPilot(projectId, access.project.org_id ?? null, userId) && can(access.projectRole, "content.edit")
+          ? { research_drafting_enabled: true } : {}),
       research_ontario_collection: getOntarioResearchCollection(projectId),
       documents: docsTyped,
       folders: folderData ?? [],

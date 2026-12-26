@@ -4,7 +4,8 @@ import { createServerSupabase } from "../../lib/supabase";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { requireAuth } from "../../middleware/auth";
 import {
-    listResearchAssessments, listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage,
+    liveMemo, approvedMemoFile, listResearchAssessments, listResearchMemos, listResearchPassages, readResearchMemo, readResearchPassage,
+    researchFiling, decideResearchRun, listResearchRuns, readResearchRun, startResearchRun,
     saveResearchAssessment, saveResearchMemo,
 } from "./research.service";
 
@@ -36,6 +37,60 @@ researchRouter.get("/sources/:versionId/:sectionId", asyncRoute(async (req, res)
     const result = await readResearchPassage(
         createServerSupabase(), actor(req, res), req.params.versionId, req.params.sectionId, req.query.digest,
     );
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+function memoHandler(action: "list" | "start" | "read" | "decide") {
+    return asyncRoute(async (req, res) => {
+        const result = await liveMemo(createServerSupabase(), actor(req, res), action, req.params.runId, req.body);
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json(result.data);
+    });
+}
+
+researchRouter.get("/drafts", memoHandler("list"));
+researchRouter.post("/drafts", memoHandler("start"));
+researchRouter.get("/drafts/:runId", memoHandler("read"));
+researchRouter.post("/drafts/:runId", memoHandler("decide"));
+researchRouter.get("/drafts/:runId/file/:checkpoint", asyncRoute(async (req, res) => {
+    const result = await approvedMemoFile(createServerSupabase(), actor(req, res), req.params.runId, req.params.checkpoint);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.attachment("NorthWrit-Ontario-research-memo.docx").send(result.data);
+}));
+
+researchRouter.get("/runs", asyncRoute(async (req, res) => {
+    const result = await listResearchRuns(createServerSupabase(), actor(req, res));
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.get("/runs/:runId", asyncRoute(async (req, res) => {
+    const result = await readResearchRun(createServerSupabase(), actor(req, res), req.params.runId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.post("/runs", asyncRoute(async (req, res) => {
+    const result = await startResearchRun(createServerSupabase(), actor(req, res), req.body);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.post("/runs/:runId/decisions", asyncRoute(async (req, res) => {
+    const result = await decideResearchRun(createServerSupabase(), actor(req, res), req.params.runId, req.body);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.get("/runs/:runId/filing", asyncRoute(async (req, res) => {
+    const result = await researchFiling(createServerSupabase(), actor(req, res), req.params.runId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+}));
+
+researchRouter.post("/runs/:runId/filing", asyncRoute(async (req, res) => {
+    const result = await researchFiling(createServerSupabase(), actor(req, res), req.params.runId, req.body ?? null);
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);
 }));

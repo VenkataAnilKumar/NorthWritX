@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scriptedDb } from "../../../__tests__/helpers/scriptedDb";
 import type { WorkProduct, WorkProductVersion } from "@northwrit/contracts";
-const mocks = vi.hoisted(() => ({ access: vi.fn(), sources: vi.fn(), render: vi.fn() }));
+const mocks = vi.hoisted(() => ({ access: vi.fn(), origin: vi.fn(), sources: vi.fn(), render: vi.fn() }));
 vi.mock("../../../lib/access", () => ({ checkProjectAccess: mocks.access }));
 vi.mock("../../documents/documents.service", () => ({ resolveWorkProductSources: mocks.sources }));
+vi.mock("../../research/research.service", () => ({ currentMemoOrigin: mocks.origin }));
 vi.mock("../workProducts.docx", () => ({ renderDraftDocx: mocks.render }));
 import { saveWorkProduct, readWorkProductVersion, exportWorkProductVersion, listWorkProducts, listWorkProductVersions } from "../workProducts.service";
 const id = "10000000-0000-4000-8000-000000000001";
@@ -16,7 +17,7 @@ beforeEach(() => {
     mocks.sources.mockResolvedValue({ ok: true, data: [] });mocks.render.mockResolvedValue(Buffer.from("docx"));
 });
 describe("saved work-product boundaries", () => {
-    it.each([{}, { ...payload, approved: true }, { ...payload, body: " " }, { ...payload, body: "bad\u0001text" }, { ...payload, title: "bad\uD800" }, { ...payload, title: "x".repeat(201) }, { ...payload, sources: [{ document_id: id, version_id: id, content_sha256: "bad" }] }])("rejects malformed/server-owned input before a write", async input => {
+    it.each([{}, { ...payload, research_memo_id: id }, { ...payload, approved: true }, { ...payload, body: " " }, { ...payload, body: "bad\u0001text" }, { ...payload, title: "bad\uD800" }, { ...payload, title: "x".repeat(201) }, { ...payload, sources: [{ document_id: id, version_id: id, content_sha256: "bad" }] }])("rejects malformed/server-owned input before a write", async input => {
         const fake = scriptedDb([]);
         expect(await saveWorkProduct(fake.db, actor, null, input)).toMatchObject({ ok: false, kind: "validation" });fake.done();
     });
@@ -54,6 +55,18 @@ describe("saved work-product boundaries", () => {
         const fake = scriptedDb([{ table: "work_products", data: product }, { table: "work_product_versions", data: version }, { table: "work_products", data: product }]);
         expect(await exportWorkProductVersion(fake.db, actor, id, id)).toMatchObject({ ok: false, kind: "not_found" });
         expect(mocks.render).toHaveBeenCalledOnce();expect(mocks.sources).toHaveBeenCalledTimes(2);fake.done();
+    });
+    it("withholds the working copy if its memo is invalidated during DOCX rendering", async () => {
+        const linked = { ...product, research_memo_id: id, research_revision: 2 };
+        const fake = scriptedDb([{ table: "work_products", data: linked },
+            { table: "work_product_versions", data: version }, { table: "work_products", data: linked }]);
+        mocks.origin.mockResolvedValueOnce({ ok: true, data: true }).mockResolvedValueOnce({ ok: true, data: false });
+        const result = await exportWorkProductVersion(fake.db, actor, id, id);
+        expect(result).toMatchObject({ ok: false, kind: "conflict" });
+        expect(mocks.origin).toHaveBeenCalledTimes(2);
+        expect(mocks.origin.mock.invocationCallOrder[0]).toBeLessThan(mocks.render.mock.invocationCallOrder[0]);
+        expect(mocks.origin.mock.invocationCallOrder[1]).toBeGreaterThan(mocks.render.mock.invocationCallOrder[0]);
+        fake.done();
     });
     it("exports the requested historical version without a storage capability", async () => {
         const fake = scriptedDb([{ table: "work_products", data: product }, { table: "work_product_versions", data: { ...version, title: "A/B" } }, { table: "work_products", data: product }]);

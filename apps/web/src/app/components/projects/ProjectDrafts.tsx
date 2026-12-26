@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { Download, Plus, Save } from "lucide-react";
@@ -17,6 +18,7 @@ import { useProjectDocumentState } from "./useProjectDocumentState";
 import { DraftRevisionComparison } from "./DraftRevisionComparison";
 import { DraftSourceReview } from "./DraftSourceReview";
 import { DraftClaimReview } from "./DraftClaimReview";
+import { NoticeIntakePlan } from "./NoticeIntake";
 import { DraftNoticeReview } from "./DraftNoticeReview";
 import { DraftApprovalReview } from "./DraftApprovalReview";
 import { getDocumentFileUrl } from "@/app/lib/northwritApi";
@@ -26,7 +28,7 @@ const dateLabel = (value: string) => new Date(value).toLocaleString();
 const readySource = (doc: Document) => Boolean(doc.current_version_id && /^[a-f0-9]{64}$/.test(doc.content_sha256 ?? ""));
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function ProjectDrafts() {
+export function ProjectDrafts({ noticeIntake = false, initialProduct, team }: { team?: string | string[]; noticeIntake?: boolean; initialProduct?: string }) {
     const { user } = useAuth();
     const { projectId, project, projectLoading, canDo } = useProjectWorkspace();
     if (projectLoading || !project || project.id !== projectId || !user) return <>
@@ -37,11 +39,11 @@ export function ProjectDrafts() {
         </section>
     </>;
     // A different matter or access role must never inherit this editor's async callbacks or text.
-    return <MatterDraftWorkspace key={`${user.id}:${projectId}:${project.access_role}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
+    return <MatterDraftWorkspace team={team} initialProduct={initialProduct} noticeIntake={noticeIntake} key={`${user.id}:${projectId}:${project.access_role}:${initialProduct ?? ""}`} userId={user.id} project={project} canEdit={canDo("content.edit")} />;
 }
 
-function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; canEdit: boolean; userId: string }) {
-    const state = useMatterDrafts(project.id, canEdit);
+function MatterDraftWorkspace({ project, canEdit, userId, noticeIntake, initialProduct, team }: { team?: string | string[]; initialProduct?: string; project: Project; canEdit: boolean; userId: string; noticeIntake: boolean }) {
+    const state = useMatterDrafts(project.id, canEdit, initialProduct);
     const recovery = useMatterDraftRecovery(project.id,userId,canEdit,state);
     const busy = state.busy || recovery.busy;
     const [discarding,setDiscarding] = useState(false);
@@ -82,6 +84,11 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
     const editable = canEdit && !state.historical && !busy && !state.readFailed;
     const sourceNames = new Map((project.documents ?? []).map(doc => [doc.id, doc.filename]));
     const selected = state.selected;
+    const guided = canEdit && noticeIntake && !selected?.notice_evidence_status;
+    const notice = editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&
+        <DraftNoticeReview key={JSON.stringify([selected.version.id, guided, team])} initialTeam={guided ? team : undefined} projectId={project.id} workspace={project.org_id ?? "personal"}
+            version={selected.version} disabled={state.dirty || busy} intakeMatter={guided ? project.name : undefined}
+            onOpenReport={id => request(() => void state.open(id).then(() => state.loadList()))} />;
     const update = (name: "title" | "body" | "scope" | "assumptions", value: string) => state.setFields(old => ({ ...old, [name]: value }));
     return <>
         <ProjectSectionToolbar />
@@ -95,6 +102,9 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                     </div>
                     {canEdit && <PillButtonUI tone="black" disabled={busy} onClick={() => request(state.create)}><Plus aria-hidden="true" className="h-4 w-4" />New draft</PillButtonUI>}
                 </div>
+                {guided && <NoticeIntakePlan matter={project.name} selected={selected} dirty={state.dirty}
+                    historical={state.historical} failed={state.readFailed} />}
+                {guided && notice}
                 {canEdit && <GlassCardUI><section aria-label="Private recovery copies" className="space-y-3 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-medium">Private recovery copies</h3><PillButtonUI tone="white" size="sm" disabled={recovery.loading || busy} onClick={()=>void recovery.refresh()}>Refresh recovery copies</PillButtonUI></div>
                     <p className="text-sm text-muted-foreground">Only you can recover these edits. Copies expire after 24 hours. Explicit Save creates a revision.</p>
@@ -139,6 +149,13 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                         {canEdit && !state.historical && <PillButtonUI tone="black" type="submit" disabled={!editable || state.conflict || !state.fields.title.trim() || !state.fields.body.trim() || (!state.dirty && !state.creating)}><Save aria-hidden="true" className="h-4 w-4" />Save revision</PillButtonUI>}
                                     </div>
                                 </div>
+                                {selected?.work_product.research_memo_id && <aside aria-label="Folio source memo" className="space-y-1 text-sm">
+                                    <p>Folio working copy · Research memo revision {selected.work_product.research_revision}</p>
+                                    <p className="text-muted-foreground">Edits stay in this draft. Preserve the five statutory passages and copyright notice for export.</p>
+                                    <Link className="underline underline-offset-4" href={{ pathname: `/projects/${project.id}/research`,
+                                        query: { memo: selected.work_product.research_memo_id } }}>Review original memo and citations</Link>
+                                    {selected.evidence_status !== "current" && <p role="alert">Check the original approval, quotations and attribution before exporting.</p>}
+                                </aside>}
                                 {state.conflict && <div className="space-y-2 text-sm"><p role="status">Save conflict: the draft or its sources changed. Your text is preserved. Copy any edits you need, then reload the current revision and review its source references.</p>{selected && <PillButtonUI tone="white" disabled={busy} onClick={() => request(() => void state.open(selected.work_product.id))}>Reload current revision</PillButtonUI>}{!selected && <p>For a new draft, review and change its source references, then retry saving.</p>}</div>}
                                 {selected?.evidence_status === "changed_or_unavailable" && <p role="status" className="text-sm text-muted-foreground">Sources changed or are unavailable. Export is blocked. Review the references in a new revision; historical text does not establish current claim support.</p>}
                                 {selected?.evidence_status === "current" && selected.notice_evidence_status === "changed_or_unavailable" &&
@@ -173,10 +190,7 @@ function MatterDraftWorkspace({ project, canEdit, userId }: { project: Project; 
                                 projectId={project.id} version={selected.version} canAssign={project.access_role === "owner"} disabled={state.dirty || busy} />}
                             {!state.readFailed && selected && <DraftClaimReview key={`claims:${selected.version.id}`}
                                 projectId={project.id} version={selected.version} sourceIndices={selected.source_indices} />}
-                            {editable && selected?.evidence_status === "current" && selected.version.sources.length >= 2 &&
-                                <DraftNoticeReview key={`notice:${selected.version.id}`} projectId={project.id} workspace={project.org_id ?? "personal"}
-                                    version={selected.version} disabled={state.dirty || busy}
-                                    onOpenReport={id => request(() => void state.open(id).then(() => state.loadList()))} />}
+                            {!guided && notice}
                             {!state.readFailed && selected?.version.based_on_version_id && <DraftSourceReview key={`sources:${selected.version.id}`}
                                 projectId={project.id} productId={selected.work_product.id} versionId={selected.version.id} />}
                             {selected && <GlassCardUI><section aria-label="Revision history" className="min-w-0 space-y-3 p-5">

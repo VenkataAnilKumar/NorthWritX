@@ -4,7 +4,7 @@ Date: November 16, 2026
 
 ## Subsequent navigation direction
 
-The four-destination milestone below records the implemented baseline. The [approved feature navigation](../05-design/NorthWrit-Feature-Navigation.md) adds **Agents** as a proposed separate fifth destination and names the contract-focused Workflows section **Contract Intelligence**. Those sections require implementation before appearing in the app.
+This milestone records the four destinations delivered before Phase 4. The [current navigation](../05-design/NorthWrit-Feature-Navigation.md) includes [Agents](NorthWrit-Phase-6B-My-Agents.md) after Workflows in Phase 6B.
 
 ## Scope
 

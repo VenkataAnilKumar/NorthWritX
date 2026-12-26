@@ -191,6 +191,8 @@ For the proposed Phase 6 pilot, AG01–AG03 govern the shared run, trail and app
 | CN07 | NorthWrit SDK | Connector and Pack SDKs, command-line tool, OpenAPI import. | P2 | P |
 | CN08 | Pack Exchange | Public marketplace; evaluate after Firm Packs prove demand. | P2 | P |
 
+The [LexHub design](../05-design/NorthWrit-LexHub.md) groups private discovery and installation under CN02–CN06. Connector listings describe external systems and scoped operations. Plugin listings describe capabilities, dependencies and data destinations. An installation grants no source or execution rights. AG05 configures permitted tools and AG03 governs approval at execution. CN07 and public distribution under CN08 remain post-pilot.
+
 ---
 
 ## Shield (privacy and routing)

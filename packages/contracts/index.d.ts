@@ -784,6 +784,8 @@ export type WorkProductVersion = {
   created_at: string;
 };
 export type WorkProduct = {
+  research_memo_id?: string | null;
+  research_revision?: number | null;
   id: string;
   project_id: string;
   title: string;
@@ -794,6 +796,7 @@ export type WorkProduct = {
 
 export type NoticeEvidenceStatus = "current" | "changed_or_unavailable";
 export type WorkProductSaveResponse = {
+  evidence_status?: "current" | "changed_or_unavailable";
   work_product: WorkProduct;
   version: WorkProductVersion;
   idempotent: boolean;
@@ -849,6 +852,81 @@ export type NoticeReviewResult = {
   audit_excerpt: string | null;
   saved?: WorkProductSaveResponse;
 };
+export type WorkflowMemorySelection = { line: number; revision: number; hash: string };
+export type WorkflowSuggestionInput = { request_id: string; task: string; memory?: WorkflowMemorySelection };
+export type WorkflowSuggestion = {
+  id: string;
+  status: "queued" | "running" | "cancelled" | "failed" | "completed";
+  created_at: string;
+  model: "qwen2.5:3b";
+  route: "notice" | "research" | "none" | null;
+  events: {
+    event: "queued" | "claimed" | "preparing" | "inference" | "suggested" | "cancelled" |
+      "denied" | "expired" | "invalid_output" | "unavailable" | "worker_failed" | "memory_changed";
+    memoryRevision?: number;
+    memoryLine?: number;
+    at: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    elapsedMs?: number;
+  }[];
+};
+
+export type NoticeTeam = {
+  comparison?: "notice-change@1";
+  drafting: "work-product-drafting@1" | "findings-drafting@1";
+  critic: "terms-critic@1" | "completeness-critic@1";
+  max_passes: number;
+};
+export type NoticeIntake = {
+  team?: NoticeTeam;
+  goal: "check_notice_ceiling";
+  output: "private_report";
+  project_id: string;
+  product_id: string;
+  version_id: string;
+  original_version_id: string;
+  amendment_version_id: string;
+  rule_sha256: string;
+};
+export type NoticeHandoff = {
+  coordinator: "master@1";
+  evidence: "evidence-review@1";
+  review: "contract-review@1";
+  skill: "notice-report@1";
+} & (NoticeTeam | { drafting: "work-product-drafting@1"; critic?: never; max_passes?: never; comparison?: never });
+export type NoticeRunStart = {
+  intake?: NoticeIntake;
+  request_id: string;
+  preview_sha256: string;
+  scope: Omit<NoticeReviewInput, "save">;
+};
+export type NoticeRunDecision =
+  | { action: "retry" | "cancel"; revision: number }
+  | { action: "save"; revision: number; checkpoint: string };
+export type NoticeRunSummary = {
+  id: string;
+  created_at: string;
+  status: "queued" | "running" | "review" | "partial" | "failed" | "completed" | "cancelled";
+};
+export type NoticeRun = NoticeRunSummary & {
+  handoff?: NoticeHandoff | null;
+  reviewer_instructions?: string | null;
+  revision: number;
+  checkpoint: string | null;
+  current_scope: boolean;
+  expired: boolean;
+  review_until: string | null;
+  finding: Omit<NoticeReviewResult, "saved"> | null;
+  report: string | null;
+  report_id: string | null;
+  events: {
+    at: string; revision: number; attempt?: number;
+    event: "critique_passed" | "unsupported_claim" | "missing_schedule" | "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
+      "prepared" | "expired" | "cancelled" | "retried" | "saved";
+  }[];
+};
+
 export type WorkProductReadResponse = {
   work_product: WorkProduct;
   version: WorkProductVersion;
@@ -970,6 +1048,57 @@ export type ResearchAssessmentState = "verified" | "unverified" | "contradicted"
 
 export type ResearchEvidenceRef = Pick<ResearchPassage, "source_id" | "version_id" | "section_id" | "content_sha256">;
 
+export type ResearchFilingAction =
+    | { action: "prepare" }
+    | { action: "approve" | "cancel" | "reconcile"; checkpoint: string };
+
+export type ResearchFiling =
+    | { state: "available" | "unavailable" }
+    | {
+        state: "review" | "queued" | "dispatching" | "recorded" | "completed" | "expired" | "cancelled" | "partial" | "blocked";
+        checkpoint: string;
+        expires_at: string;
+        stop_requested: boolean;
+        receipt: string | null;
+        digest: string;
+        payload: {
+            operation: string; recipient: string; destination: string; revision: number;
+            content: { as_of: string; question: string; finding: string; evidence: ResearchEvidenceRef[] };
+        } | null;
+        events: { event: string; at: string; attempt?: number }[];
+    };
+
+export type ResearchRunInput = Pick<ResearchMemoInput, "id" | "question" | "finding" | "as_of" | "version_id"> & {
+    evidence: ResearchEvidenceRef[];
+};
+
+export type ResearchRunDecision =
+    | { action: "approve"; revision: number; checkpoint: string }
+    | { action: "revise"; revision: number; checkpoint: string; finding: string }
+    | { action: "retry" | "cancel"; revision: number };
+
+export type ResearchRunStatus = "queued" | "running" | "review" | "partial" | "failed" | "cancelled" | "completed";
+export type ResearchRunSummary = { id: string; question: string; created_at: string; status: ResearchRunStatus };
+export type ResearchRunEvent = {
+    event: "started" | "checking" | "rescheduled" | "worker_failed" | "source_changed" | "access_changed"
+        | "checked" | "revised" | "expired" | "retried" | "approved" | "cancelled";
+    at: string;
+    revision: number;
+    attempt?: number;
+    reviewer?: string;
+    checkpoint?: string | null;
+};
+export type ResearchRun = Omit<ResearchRunSummary, "question"> & {
+    test_filing_enabled?: boolean;
+    revision: number;
+    input: Omit<ResearchRunInput, "id">;
+    checkpoint: string | null;
+    review_until: string | null;
+    passages: ResearchPassage[];
+    events: ResearchRunEvent[];
+    memo_id: string | null;
+};
+
 export type ResearchAssessmentInput = {
     id: string;
     claim: string;
@@ -986,3 +1115,83 @@ export type ResearchAssessment = {
     { state: "unavailable"; historical_state: ResearchAssessmentState });
 
 export type ResearchAssessmentPage = { items: ResearchAssessment[]; next_cursor: string | null };
+
+export type MemoScenario = { question: string; facts: string; as_of: string; jurisdiction: string; source_id: string };
+export type MemoClaimCheck = { state: "verified" | "unverified" | "contradicted"; rationale: string };
+export type MemoDraftVersion = {
+    fields?: { offer: string; acceptance: string; differentMethod: string; electronicForm: string };
+    claims: { heading: string; text: string; source: number }[];
+    finding: string;
+    checks?: MemoClaimCheck[];
+};
+export type MemoDraftSummary = { phase: string; last_event: string; updated_at: string; id: string; status: ResearchRunStatus; revision: number; created_at: string };
+export type MemoDraftRun = Pick<MemoDraftSummary, "id" | "status" | "revision"> & {
+    folio_id?: string | null;
+    input: MemoScenario & { phase: "sources" | "claims" | "changes" | "approval"; attempts: number; versions: MemoDraftVersion[] };
+    events: { event: string; at: string; revision: number; inputTokens?: number; outputTokens?: number; elapsedMs?: number }[];
+    model: string;
+    checkpoint: string | null;
+    review_until: string | null;
+    memo_id: string | null;
+    passages: ResearchPassage[];
+};
+export type MemoDraftIndex = { scenario: MemoScenario; runs: MemoDraftSummary[]; enabled: boolean };
+export type MemoDraftDecision = { action: "cancel" | "retry" } | ({ checkpoint: string; revision: number } & (
+    { action: "draft" | "approve" | "folio" } | { action: "assess"; checks: MemoClaimCheck[] } | { action: "revise"; analysis: string }
+));
+
+export type MatterAgentRun = {
+    id: string;
+    created_at: string;
+    status: ResearchRunStatus;
+    revision: number;
+    review_until: string | null;
+    last_event: string;
+} & (
+    { agent: "contract"; product_id: string; version_id: string; phase: null }
+    | { agent: "memo"; product_id: null; version_id: null; phase: MemoDraftRun["input"]["phase"] }
+);
+export type MatterAgentPage = { items: MatterAgentRun[]; next: string | null };
+
+export type NoticeWorkflow = { instructions: string; team: NoticeTeam };
+export type NoticeAgentSource = {
+    workflow?: NoticeWorkflow | null;
+    preset_revision?: number | null;
+    source_run: string; product_id: string; version_id: string; created_at: string;
+    task: string | null; minimum_days: number | null; revision: number | null;
+    state: "draft" | "tested" | "failed" | "active" | null;
+};
+export type NoticeAgentDecision = { source_run: string; revision: number } & (
+    { action: "save"; task: string; minimum_days: number } |
+    { action: "test" | "enable" | "disable" } | { action: "run"; request_id: string }
+);
+export type NoticeAgentResult = Pick<NoticeAgentSource, "source_run" | "task" | "minimum_days" | "revision" | "state"> & {
+    sample?: NoticeReviewResult; run_id?: string;
+};
+
+export type AgentResource = "contract-notice@1" | "research-ai@1";
+export type LibraryRun = {
+    id: string; project_id: string; matter: string; created_at: string; status: string;
+    pending: boolean; review_until: string | null; agent: "contract" | "memo";
+    product_id: string | null; version_id: string | null;
+};
+export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number; workflow?: NoticeWorkflow | null };
+export type BuilderInput = {
+    name: string; minimum_days: number; workflow: NoticeWorkflow;
+    sample: { original: number; amended: number; ceiling: number; missing_schedule: boolean };
+};
+export type BuilderDraft = BuilderInput & {
+    id: string;
+    result: null | { status: "passed" | "below_minimum" | "missing_schedule"; excess: number; delta: number | null };
+};
+export type AgentLibrary = {
+    draft?: BuilderDraft | null;
+    recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
+    memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; copied_to: string | null;
+};
+export type AgentLibraryAction =
+    | { action: "install" | "remove"; resource: AgentResource }
+    | { action: "draft" | "test"; revision: number; draft_id: string | null; input: BuilderInput }
+    | { action: "save" | "discard"; revision: number; draft_id: string }
+    | { action: "restore"; revision: number; preset_id: string }
+    | { action: "copy"; revision: number; preset_id: string; source_run: string };

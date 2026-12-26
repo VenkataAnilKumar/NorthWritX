@@ -1,9 +1,12 @@
-// Isolated model-free integration verification. Run from the repository root.
+// Isolated integration verification, model-free by default. Run from the repository root.
 // Uses existing local Docker images and a disposable database.
+// --memo-live uses loopback Ollama on 11434, optionally with --memo-browser.
+// --routing-live uses loopback Ollama on 11436, optionally with --routing-browser.
 // --shield-live adds the bounded Matter Chat check with local Ollama only.
 // Usage: node apps/api/scripts/verify-source-journey.cjs --work-root /dev/shm
 // Add --work-products for saved draft/export checks; --schema-baseline <ref>
 // exercises the supported incremental migration path on a disposable database.
+// --agent-builder checks private setups and team policies. --notice-team-browser exercises Teams in Chromium.
 // --acceptance adds connected Chromium and deterministic upload and turn revocation checks.
 // Docker, Node 22+, existing API workspace dependencies and LibreOffice required.
 // The JSON evidence contains outcomes only; credentials remain in private temp files.
@@ -19,11 +22,21 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const args = process.argv.slice(2);
 const acceptance = args.includes('--acceptance');
+const teamBrowser = args.includes('--notice-team-browser');
+const libraryBrowser = teamBrowser || args.includes('--agent-library-browser');
+const builderOnly = libraryBrowser || args.includes('--agent-builder');
+const memoLive = args.includes('--memo-live');
+const memoBrowser = args.includes('--memo-browser');
+const routingLive = args.includes('--routing-live');
+const routingBrowser = args.includes('--routing-browser');
+const workProducts = acceptance || args.includes('--work-products');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
+const filingChecks = args.includes('--research-filings');
+const researchRuns = args.includes('--research-runs');
 const researchBrowser = args.includes('--research-browser');
 const researchOntario = args.includes('--research-ontario');
-const connectedBrowser = acceptance || shieldBrowser || researchBrowser;
+const connectedBrowser = libraryBrowser || memoBrowser || acceptance || shieldBrowser || researchBrowser || routingBrowser;
 const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
@@ -92,7 +105,7 @@ async function check(name, fn) {
     console.log('PASS ' + name);
 }
 async function stopWorker() {
-    if (!worker || worker.exitCode !== null) return;
+    if (!worker || worker.exitCode !== null || worker.signalCode !== null) return;
     worker.kill('SIGTERM');
     await Promise.race([new Promise(resolve => worker.once('exit', resolve)), pause(20000)]);
     if(worker.exitCode === null) { worker.kill('SIGKILL'); await new Promise(resolve => worker.once('exit',resolve)); }
@@ -119,6 +132,14 @@ async function cleanup() {
     if(errors.length) {evidence.status='failed';process.exitCode=1;}
 }
 async function main() {
+    assert(!teamBrowser || !args.includes('--agent-library-browser'), 'Run the team and library browser checks separately');
+    assert(!builderOnly || (!acceptance && !memoBrowser && !routingBrowser && !researchBrowser && !shieldBrowser && !memoLive && !routingLive && !workProducts && !shieldLive && !researchRuns && !filingChecks), 'Run --agent-builder separately');
+    assert(!memoBrowser || memoLive, 'Use --memo-browser with --memo-live');
+    assert(!memoLive || (!acceptance && !routingLive && !workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --memo-live separately');
+    assert(!routingBrowser || routingLive, 'Use --routing-browser with --routing-live');
+    assert(!routingLive || (!workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --routing-live separately');
+    assert(!filingChecks || (!connectedBrowser && !shieldLive && !researchRuns), "Run --research-filings separately");
+    assert(!researchRuns || (!connectedBrowser && !shieldLive), 'Run --research-runs separately');
     assert(!productionWeb || connectedBrowser, '--production-web requires a browser check');
     assert(!shieldRevocation || shieldLive, '--shield-revocation requires --shield-live');
     assert(!shieldBrowser || shieldLive, '--shield-browser requires --shield-live');
@@ -172,6 +193,8 @@ alter role supabase_auth_admin set search_path=auth;`);
         sql(`do $$ begin if not exists(select 1 from public.projects where id='${legacyId}' and cm_number='UPGRADE-REF' and practice='Legacy vocabulary') then raise exception 'Upgrade changed legacy matter'; end if; end; $$;`);
         evidence.runtime.schema_baseline=baseline;
     } else sql(fs.readFileSync(path.join(repo,'apps/api/schema.sql'),'utf8'));
+    if (filingChecks || (researchBrowser && !researchOntario))
+        sql(fs.readFileSync(path.join(repo,'apps/api/scripts/test-filing-destination.sql'),'utf8'));
     container('rest','postgrest/postgrest:v14.12',{
         PGRST_DB_URI:`postgres://authenticator:${dbPassword}@${db}:5432/postgres`,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:jwtSecret,
     },['-p',`127.0.0.1:${restPort}:3000`]);
@@ -186,6 +209,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         res.write(`data: ${JSON.stringify({...chunk, choices:[{index:0, delta:{role:'assistant', ...delta}, finish_reason:null}]})}\n\n`);
         res.end(`data: ${JSON.stringify({...chunk, choices:[{index:0, delta:{}, finish_reason:finishReason}]})}\n\ndata: [DONE]\n\n`);
     };
+    const faults = { hold: null, offline: false, held: false };
     gateway = http.createServer((req,res)=>{
         if (acceptance && req.method === 'POST' && req.url === '/model/v1/chat/completions') {
             req.resume();
@@ -218,9 +242,28 @@ alter role supabase_auth_admin set search_path=auth;`);
             });
             return;
         }
+        if (filingChecks && faults.offline && req.url === '/rest/v1/rpc/test_filing_lookup') {
+            req.resume();
+            res.writeHead(503).end();
+            return;
+        }
+        let phaseBody = '';
+        if (filingChecks && faults.hold && req.url === '/rest/v1/rpc/research_filing_step')
+            req.on('data', chunk => { phaseBody += chunk; });
         const auth = req.url.startsWith('/auth/v1/'), rest = req.url.startsWith('/rest/v1/');
         if (!auth&&!rest) {res.writeHead(404).end();return;}
-        const upstream=http.request({hostname:'127.0.0.1',port:auth?authPort:restPort,path:req.url.replace(auth?'/auth/v1':'/rest/v1',''),method:req.method,headers:req.headers},reply=>{res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);});
+        const upstream=http.request({hostname:'127.0.0.1',port:auth?authPort:restPort,path:req.url.replace(auth?'/auth/v1':'/rest/v1',''),method:req.method,headers:req.headers},reply=>{
+            // Hold a successful RPC acknowledgement after PostgreSQL committed. Kill the
+            // worker from the test process without adding crash switches to product code.
+            if (filingChecks && faults.hold && reply.statusCode >= 200 && reply.statusCode < 300 &&
+                (req.url === '/rest/v1/rpc/' + faults.hold || (phaseBody && JSON.parse(phaseBody).p_phase === faults.hold))) {
+                reply.resume();
+                faults.held = true;
+                return;
+            }
+            res.writeHead(reply.statusCode,reply.headers);
+            reply.pipe(res);
+        });
         upstream.on('error',()=>{res.writeHead(502).end();});req.pipe(upstream);
     });
     await new Promise(resolve=>gateway.listen(gatewayPort,'127.0.0.1',resolve));
@@ -228,7 +271,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
-        WORKERS_MODE:acceptance?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
+        WORKERS_MODE:builderOnly || memoLive || routingLive || workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
     if (acceptance) {
         apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
@@ -253,7 +296,10 @@ alter role supabase_auth_admin set search_path=auth;`);
             return fs.readFileSync(workerLog,'utf8').includes('NorthWrit worker process running');
         });
     };
-    if(acceptance) await startWorker();
+    if (workProducts && !researchRuns && !filingChecks) {
+        await startWorker();
+        evidence.runtime.workers = 'separate disposable worker with controlled restarts for claim recovery';
+    }
     console.log('Isolated Auth, PostgREST, API, workers and file storage ready');
     const rest = (resource,body,token=service,method) => request(gatewayUrl+'/rest/v1',resource,token,body,method);
     const account = async name => {
@@ -301,11 +347,89 @@ alter role supabase_auth_admin set search_path=auth;`);
         Object.assign(apiEnv, settings);
         await startApi();
     };
+    if (builderOnly) {
+        await startWorker();
+        const contractStarter = await require('./verify-matter-agents.cjs').prepareAgents({
+            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser, sql,
+        });
+        if (libraryBrowser) await check(teamBrowser ? 'Configure, check and share a team report in Chromium' : 'LexHub installation, versioned setup and private Matter handoff in Chromium', async () => {
+            await call(a, '/user/onboarding', {});
+            const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+            await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal:cancellation.signal,
+                library:true, team:teamBrowser, production:productionWeb, fixture: {
+                    matterId:matterA.id, contractStarter, owner:{email:a.email,password:a.password},
+                } });
+            evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
+            evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
+        });
+        evidence.status = 'passed';
+        return;
+    }
+    if (memoLive) {
+        await restartApi({ NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID: matterA.id, NORTHWRIT_MEMO_ORG_ID: orgA.id,
+            NORTHWRIT_MEMO_REVIEWER_ID: a.id, DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
+        let contractStarter;
+        const { verifyMemo } = require('./verify-live-memo.cjs');
+        await verifyMemo({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, apiUrl,
+            startWorker, stopWorker, restartApi, evidence, prepareAgents: async () => {
+                contractStarter = await require('./verify-matter-agents.cjs').prepareAgents({
+                    a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until,
+                });
+            }, browser: memoBrowser ? async () => {
+                await call(a, '/user/onboarding', {});
+                const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+                await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal: cancellation.signal,
+                    memo: true, production: productionWeb, fixture: { contractStarter,
+                        matterId: matterA.id, owner: { email: a.email, password: a.password },
+                    } });
+            } : undefined });
+        evidence.status = 'passed';
+        return;
+    }
+    if (routingLive) {
+        await restartApi({ NORTHWRIT_ROUTING_MATTER_ID: matterA.id, NORTHWRIT_ROUTING_ORG_ID: orgA.id,
+            NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '250', RATE_LIMIT_GENERAL_MAX: '1200' });
+        const { verifyRouting } = require('./verify-assistant-routing.cjs');
+        await verifyRouting({ a, b, orgA, matterA, matterB, otherMatter, call, rest, check, until, sql, work,
+            startWorker, stopWorker, evidence, browser: routingBrowser ? async () => {
+                await call(a, '/user/onboarding', {});
+                const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+                await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal: cancellation.signal,
+                    routing: true, production: productionWeb, fixture: {
+                        matterId: matterA.id, owner: { email: a.email, password: a.password },
+                    } });
+            } : undefined });
+        evidence.status = 'passed';
+        return;
+    }
+    if (filingChecks) {
+        await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, NORTHWRIT_TEST_FILING_MATTER_ID: matterA.id,
+            DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
+        const killWorker = async () => {
+            const exited = new Promise(resolve => worker.once('exit', resolve));
+            worker.kill('SIGKILL');
+            await exited;
+            faults.hold = null;
+            faults.held = false;
+        };
+        const { verifyFilings } = require('./verify-research-filings.cjs');
+        await verifyFilings({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, startWorker, killWorker, faults });
+        evidence.status = 'passed';
+        return;
+    }
+    if (researchRuns) {
+        await restartApi({ NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '300' });
+        const { verifyResearchRuns } = require('./verify-research-runs.cjs');
+        await verifyResearchRuns({ a, b, orgA, matterA, otherMatter, call, rest, check, until, sql, db, startWorker, stopWorker });
+        evidence.status = 'passed';
+        return;
+    }
     if (researchBrowser) {
         const setting = researchOntario ? 'NORTHWRIT_RESEARCH_ONTARIO_MATTER_ID' : 'NORTHWRIT_RESEARCH_FIXTURE_MATTER_ID';
         const sourceId = researchOntario ? 'on-eca-2000' : 'synthetic-electronic-agreement';
         const asOf = researchOntario ? '2026-11-27' : '2024-06-01';
-        await restartApi({ [setting]: matterA.id });
+        await restartApi({ [setting]: matterA.id,
+            ...(!researchOntario && { NORTHWRIT_TEST_FILING_MATTER_ID: matterA.id, DB_JOBS_POLL_MS: '300' }) });
         await call(a, '/user/onboarding', {});
         await check('Connected Research UI reopens an exact passage and persists its memo', async () => {
             const query = `jurisdiction=CA-ON&source_id=${sourceId}&as_of=${asOf}`;
@@ -335,15 +459,15 @@ alter role supabase_auth_admin set search_path=auth;`);
             evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
             const memoPath = `/projects/${matterA.id}/research/memos`;
             const { items, next_cursor } = await call(a, memoPath);
-            assert.equal(items.length, researchOntario ? 2 : 50);
+            assert.equal(items.length, researchOntario ? 3 : 50);
             if (!researchOntario) {
                 assert(next_cursor);
                 const older = await call(a, `${memoPath}?before=${next_cursor}`);
-                assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 1']);
+                assert.deepEqual(older.items.map(item => item.question), ['Archive fixture 2', 'Archive fixture 1']);
                 assert.equal(older.next_cursor, null);
             }
             await call(a, `${memoPath}?before=bad-cursor`, undefined, 'GET', [400]);
-            const original = researchOntario ? items.find(item => item.as_of === asOf) : items[0];
+            const original = items.find(item => item.as_of === asOf);
             const memo = await call(a, `${memoPath}/${original.id}`);
             assert.equal(memo.passage.version_id, passage.version_id);
             if (researchOntario) {
@@ -504,7 +628,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     await check('model catalogue has no configured inference model',async()=>{
         const models=await call(a,'/models/configured');assert.equal(Array.isArray(models)?models.length:models.models.length,0);
     });
-    if(args.includes('--work-products') || acceptance) {
+    if(workProducts) {
         let draft, firstVersion, secondDraftVersion, currentDraftVersion, initial;
         const revisedBody = 'Updated draft. The operative notice period is 30 days. The agreement requires at least $2 million in insurance coverage.';
         const base=`/projects/${matterA.id}/work-products`;
@@ -701,6 +825,104 @@ alter role supabase_auth_admin set search_path=auth;`);
             assert.equal((await call(a, `${drafts}/${origin.work_product.id}`)).notice_evidence_status, undefined);
             const preview = await call(a, reviewPath, inputs);
             assert.equal(preview.excess_days, 2);
+            await check('private contract preparation, changed evidence, expiry, retry, stop and concurrent save', async () => {
+                const runs = reviewPath.replace(/notice-review$/, 'notice-runs');
+                const intake = {
+                    goal: 'check_notice_ceiling', output: 'private_report', project_id: matter.id,
+                    product_id: origin.work_product.id, version_id: origin.version.id, rule_sha256: preview.rule.snapshot_sha256,
+                    original_version_id: pins[0].version_id, amendment_version_id: pins[1].version_id,
+                };
+                const direct = { request_id: crypto.randomUUID(), scope: inputs, preview_sha256: preview.preview_sha256 };
+                const start = { ...direct, intake };
+                for (const [change, status] of [
+                    [{ project_id: crypto.randomUUID() }, 409], [{ product_id: crypto.randomUUID() }, 409],
+                    [{ version_id: crypto.randomUUID() }, 409], [{ original_version_id: pins[1].version_id }, 409],
+                    [{ rule_sha256: '0'.repeat(64) }, 409], [{ output: 'publish' }, 400], [{ agent: 'external' }, 400],
+                ]) await call(a, runs, { ...start, intake: { ...intake, ...change } }, 'POST', [status]);
+                assert.deepEqual(await call(a, runs), []);
+                await call(a, runs, { ...start, scope: { ...inputs, save: {} } }, 'POST', [400]);
+                await call(a, runs, { ...start, preview_sha256: '0'.repeat(64) }, 'POST', [409]);
+                await stopWorker();
+                const [run, duplicate] = await Promise.all([call(a, runs, start), call(a, runs, start)]);
+                assert.equal(run.id, duplicate.id);
+                assert.equal(run.status, 'queued');
+                assert.deepEqual(run.handoff, { coordinator: 'master@1', evidence: 'evidence-review@1',
+                    review: 'contract-review@1', drafting: 'work-product-drafting@1', skill: 'notice-report@1' });
+                assert.equal(run.events[0].event, 'delegated');
+                await call(a, runs, direct, 'POST', [409]);
+                // Simulate two workers losing their leases. Only the real worker's final claim may publish.
+                sql(`do $$ declare j public.db_jobs%rowtype; previous public.db_jobs%rowtype;
+                    begin
+                      select * into strict previous from public.claim_db_job(
+                        (select job_id from public.agent_runs where id='${run.id}'));
+                      if previous.payload <> '{}'::jsonb then raise exception 'unexpected notice payload'; end if;
+                      update public.db_jobs set claimed_at=now()-interval '11 minutes' where id=previous.id;
+                      select * into strict j from public.claim_db_job(previous.id);
+                      perform public.prepare_notice_run(previous.id,previous.attempts,previous.claimed_at,
+                        jsonb_build_object('request_id','${run.id}','body','late result'));
+                      if (select status from public.agent_runs where id='${run.id}') <> 'running'
+                        then raise exception 'late notice result was published'; end if;
+                      update public.db_jobs set claimed_at=now()-interval '11 minutes' where id=j.id;
+                    end; $$;`);
+                await startWorker();
+                assert.deepEqual((await call(a, runs)).map(r => r.id), [run.id]);
+                const path = runs + '/' + run.id;
+                const decide = (body, expected) => call(a, path + '/decisions', body, 'POST', expected);
+                await call(a, `/projects/${matter.id}/access`, { email: b.email, role: 'editor' });
+                await call(b, path, undefined, 'GET', [404]);
+                assert.deepEqual(await call(b, runs), []);
+                await call(b, path + '/decisions', { action: 'cancel', revision: 1 }, 'POST', [404]);
+                await call(a, `/projects/${matter.id}/access/${encodeURIComponent(b.email)}`, undefined, 'DELETE');
+                const prepared = () => until('private contract report', async () => {
+                    const r = await call(a, path);
+                    assert(['queued','running','review'].includes(r.status), 'unexpected report state ' + r.status);
+                    return r.status === 'review' && r;
+                }, 30000);
+                const first = await prepared();
+                assert.deepEqual(first.events.filter(e => e.event === 'checking').map(e => e.attempt), [1, 2, 3]);
+                assert(first.report.includes(preview.proposed_wording));
+                assert.equal(first.report_id, null);
+                assert.deepEqual(first.finding, preview);
+                const save = r => ({ action: 'save', revision: r.revision, checkpoint: r.checkpoint });
+                await decide({ ...save(first), report: 'override' }, [400]);
+                await updateRules([{ ...rules[0], standard: { ...rules[0].standard, criteria: 'The notice period must not exceed 46 days.' } }]);
+                const hidden = await call(a, path);
+                assert.equal(hidden.current_scope, false);
+                assert.equal(hidden.report, null);
+                assert.equal(hidden.finding, null);
+                assert.equal((await decide(save(first))).status, 'partial');
+                await decide({ action: 'retry', revision: 1 }, [409]);
+                await updateRules(rules);
+                await decide({ action: 'retry', revision: 1 });
+                const second = await prepared();
+                assert.equal(second.revision, 2);
+                sql(`update public.agent_runs set review_until=now()-interval '1 minute' where id='${run.id}'`);
+                const expired = await call(a, path);
+                assert.equal(expired.expired, true);
+                assert.equal(expired.report, null);
+                assert.equal(expired.finding, null);
+                assert.equal(expired.checkpoint, null);
+                assert.equal((await decide(save(second))).events.at(-1).event, 'expired');
+                await decide({ action: 'retry', revision: 2 });
+                const final = await prepared();
+                await decide(save(first), [409]);
+                await decide({ ...save(first), revision: 3 }, [409]);
+                const [saved, replay] = await Promise.all([decide(save(final)), decide(save(final))]);
+                assert.equal(saved.status, 'completed');
+                assert.equal(saved.report_id, replay.report_id);
+                assert.equal(replay.events.filter(e => e.event === 'saved').length, 1);
+                const report = await call(a, drafts + '/' + saved.report_id);
+                assert.equal(report.version.id, run.id);
+                assert.equal(report.version.body, final.report);
+                assert.deepEqual(replay.handoff, run.handoff);
+                assert.equal(replay.events.filter(e => e.event === 'delegated').length, 1);
+                const other = await call(a, runs, { ...direct, request_id: crypto.randomUUID() });
+                assert.equal(other.handoff, null);
+                assert.equal(other.events[0].event, 'confirmed');
+                const stop = runs + '/' + other.id + '/decisions';
+                assert.equal((await call(a, stop, { action: 'cancel', revision: 1 })).status, 'cancelled');
+                await call(a, stop, save(first), 'POST', [409]);
+            });
             const requestId = crypto.randomUUID();
             const submission = { ...inputs, save: { request_id: requestId, preview_sha256: preview.preview_sha256 } };
             const report = (await call(a, reviewPath, submission)).saved;
@@ -1246,7 +1468,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         });
         evidence.runtime.browser='Chromium connected through candidate Next.js gateway; no mocked API responses';
         evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
-        evidence.runtime.workers='separate disposable worker, paused only for deterministic queued revocation';
+        evidence.runtime.workers = 'separate disposable worker with controlled restarts for claim recovery and revocation';
         evidence.download_limit='New source URLs recheck the issuing account and exact source identity at redemption; original links are denied after revocation. Legacy object-store URLs retain their original expiry.';
     }
     if (reviewArtifacts) {

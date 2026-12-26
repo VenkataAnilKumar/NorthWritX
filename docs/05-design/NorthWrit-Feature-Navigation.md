@@ -1,12 +1,12 @@
 # NorthWrit feature navigation
 
-Updated: November 17, 2026
+Updated: December 22, 2026
 
-Status: approved naming and navigation direction. This document defines the proposed information architecture; it does not establish implementation or approve every feature extension. The running application currently has four primary destinations. Agents becomes the fifth when its usable, governed experience is implemented.
+The shared Home sidebar includes six destinations. See the [Agents walkthrough](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) and [LexHub catalog](NorthWrit-LexHub.md) for the supported subset.
 
 ## Primary navigation
 
-**Assistant · Matters · Library · Workflows · Agents**
+Home order — **Assistant · Matters · Library · Workflows · Agents · LexHub**
 
 | Destination | Purpose | Availability |
 | --- | --- | --- |
@@ -14,7 +14,8 @@ Status: approved naming and navigation direction. This document defines the prop
 | Matters | Context and deliverables for a specific legal engagement | Existing project-backed workspace; fuller matter model is Phase 4 |
 | Library | Reusable files, templates, playbooks and firm knowledge | Existing files/templates/playbooks; governed firm knowledge remains planned |
 | Workflows | Repeatable review and drafting processes | Existing saved workflows and reviews; expanded capabilities remain planned |
-| Agents | Configure delegated work and monitor execution | Proposed separate primary tab; governed execution is Phase 6 work |
+| Agents | Find a Matter, choose an agent and resume private work | Overview, My Agents, Agent Builder, Teams, Runs, Approvals and Resources |
+| LexHub | Discover, evaluate and install resources | Discover, Agents and Installed for eligible NorthWrit Official starters |
 
 Settings, role-restricted Administration and Account remain at the bottom. In the target design, workflows may invoke agents, and runs can be linked to the relevant matter. These interactions require implementation and acceptance. A workflow defines a repeatable process; an agent is an execution capability with its own access, lifecycle and review controls.
 
@@ -26,15 +27,18 @@ Settings, role-restricted Administration and Account remain at the bottom. In th
 | Matters | Overview; Documents; Conversations; Reviews; Drafts & Approvals; Tasks; Facts & Timeline; Requests | Overview/settings is implemented locally in the [4C subset](../07-implementation/NorthWrit-Phase-4C-Overview-Verification.md); existing Documents/Conversations/Reviews stay available. Other sections and full journey acceptance remain pending |
 | Library | Files; Templates; Playbooks; Knowledge | Phase 5 adds authorized source selection. Phase 6 adds governed firm-wide collections and Firm Packs. |
 | Workflows | Saved Workflows; Review Grid; **Contract Intelligence** | Review Grid builds on existing tabular review; Contract Intelligence groups contract-focused workflows |
-| Agents | My Agents; Build Agent; Skills; Connected Agents; Runs; Schedules; Approvals | Expose each section when its workflow is functional and verified. |
-| Settings | Account; Models & Provider Keys; Memory; Integrations; Appearance; Security; Advanced | Integrations is the proposed place to administer approved plugins and connectors. Enabled tools appear in their relevant product surfaces. |
+| Agents | Overview · My Agents · Agent Builder · Teams · Runs · Approvals · Resources | Use Resources for skills, knowledge assignments and approved tools. Use Runs for schedules and analytics. My Agents includes approved external agents. |
+| LexHub | Discover · Agents · Skills · Workflows · Knowledge · Connectors · Plugins · Installed | Teams appear under Agents. Knowledge includes packs, templates and playbooks. Connectors and Plugins have distinct tabs. |
+| Settings | Account · Models & Provider Keys · Memory · Connectors · Plugins · Appearance · Security · Advanced | The Connectors section manages private connections today. The planned Plugins section manages tool versions and restrictions. |
 | Administration | Members & Access; Shield Policies; Audit; Insights | Shield and Insights are planned; access follows actual roles and policies |
 
 Folio names the planned version-bound draft/approval capability. CiteCheck names citation verification; Beacon names monitoring; Shield names policy enforcement. Use plain-language labels for navigation and show these capability names where their specific behavior is available.
 
 ## Navigation ownership and scope
 
-These are views of shared resources, not duplicate stores or new permission grants:
+Each view uses the same resource identity and access checks.
+
+- **LexHub → Installed** tracks the approved resource version and links to its owner. **Settings → Connectors** manages accounts. **Settings → Plugins** will manage tool configuration. **Agents → Resources** will link those tools to an agent under current permissions.
 
 - **Matter Reviews** lists reviews associated with the selected matter. **Workflows → Review Grid** is the cross-matter entry for review setup and authorized review results. Opening the same review from either place retains its ID, evidence, version and access checks.
 - **Library → Playbooks** owns reusable rule definitions. **Workflows → Contract Intelligence** selects approved rules and sources for a contract workflow; it does not create a second playbook library.
@@ -61,16 +65,19 @@ These are not all delivered today. Existing playbook, tabular review, document-v
 
 ## Agents
 
-Assistant is the proposed entry point for the Master Agent. Agents owns the Skills library, specialist configuration and run history. [Agent and workflow design](NorthWrit-Agent-Workflows.md)
+Assistant is the proposed entry point for the Master Agent. Use Agents to manage Skills, specialist configuration and run history. [Agent and workflow design](NorthWrit-Agent-Workflows.md)
 
-In the approved target design, Agents is a separate main destination rather than a subsection of Workflows. It is not yet part of the running navigation.
+Today `/agents` shows private activity across accessible Matters and keeps existing Matter links. Lawyers can [save and reopen a notice workflow](../07-implementation/NorthWrit-Phase-6B-Agent-Builder.md), choose a comparison step and test synthetic terms before choosing a completed review. The Matter copy requires editor rights and a separate evidence test. The sections below describe the wider target.
 
-- **My Agents:** owned and shared definitions the user is authorized to use, with instructions, permitted tools and access.
-- **Build Agent:** guided setup for purpose, inputs, knowledge, tools, output format and approvals, with a sample-data test before activation.
-- **Connected Agents:** approved external agents available for scoped tasks, with run history and approval for external writes or sends. Administrators manage integration permissions in Settings.
-- **Runs:** progress, outputs, failure states and cancellation for authorized runs.
-- **Schedules:** recurring execution with explicit scope, ownership and revocation behavior.
-- **Approvals:** plans/actions that require human authorization under actual policy.
+| Proposed tab | Primary task |
+| --- | --- |
+| Overview | Resume recent work and see pending decisions within the current workspace. |
+| My Agents | Open prebuilt, personal, firm-shared and approved connected agents. |
+| Agent Builder | Configure the Contract Review starter, add private reviewer instructions and test a draft before versioning. Matter → Build Agent tests the copy against a saved notice review. Creation from a description remains planned. |
+| Teams | Choose the drafting and review roles and attempt limit for [contract notice reviews](../07-implementation/NorthWrit-Phase-6B-Review-Teams.md). Other handoffs and checkpoints are planned. |
+| Runs | Inspect progress, evidence, history, costs and failures. Manage schedules and view analytics. |
+| Approvals | Review the exact plan, action or outgoing content. Keep Folio approval separate. |
+| Resources | Assign approved skills, knowledge, connectors and plugins. Open Library for source management and Settings for configuration. |
 
 Schedule creation and execution must recheck current permissions. Approval must correspond to the actual plan/action/payload, and retries must avoid duplicate external effects. A dedicated Approvals section does not replace approval at the point of action or imply every operation universally requires approval.
 

@@ -13,8 +13,11 @@ import {
     type Ref,
     type SetStateAction,
 } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brain, MessageSquare, Pencil, Trash2, X } from "lucide-react";
+import { NoticeIntakeLink } from "./NoticeIntake";
+import { researchPath } from "./ResearchPassageLink";
 import { findPendingAskInput } from "@/app/lib/pendingAskInput";
 import { deleteChat } from "@/app/lib/northwritApi";
 import { loadAssistantChat } from "@/app/lib/assistantTurns";
@@ -65,7 +68,7 @@ const GAP = 14;
 const DEFAULT_ASSISTANT_BOTTOM_PADDING = 116;
 const ASSISTANT_HEADER_HEIGHT = 48;
 
-function AssistantGreeting({ username }: { username: string }) {
+function AssistantGreeting({ username, researchId, intakeId }: { username: string; researchId?: string; intakeId?: string }) {
     const { profile } = useUserProfile();
     const [loaded, setLoaded] = useState(false);
     const [iconOffset, setIconOffset] = useState(0);
@@ -86,7 +89,7 @@ function AssistantGreeting({ username }: { username: string }) {
     }, [iconOffset]);
 
     return (
-        <div className="flex-1 flex items-center justify-center">
+        <div className="flex-1 flex flex-col items-center justify-center gap-5">
             <div className="relative flex items-center justify-center h-[28px]">
                 <div
                     className="absolute h-[30px]"
@@ -117,6 +120,10 @@ function AssistantGreeting({ username }: { username: string }) {
                     Hi, {username}
                 </h1>
             </div>
+            {intakeId && <NoticeIntakeLink projectId={intakeId} />}
+            {researchId && <Link href={researchPath(researchId)} className="text-sm underline underline-offset-4">
+                Check sources for a research memo
+            </Link>}
         </div>
     );
 }
@@ -822,7 +829,12 @@ export function ProjectChatPanel({
                     </div>
                 ) : messages.length === 0 ? (
                     <div className="flex-1 flex flex-col min-h-0">
-                        <AssistantGreeting username={username} />
+                        <AssistantGreeting username={username} intakeId={
+                            !isSideChat && canEditContent && project?.id === projectId ? projectId : undefined
+                        } researchId={
+                            !isSideChat && canEditContent && project?.id === projectId &&
+                            (project.research_ontario_collection || project.research_fixture_enabled) ? projectId : undefined
+                        } />
                     </div>
                 ) : (
                     <div

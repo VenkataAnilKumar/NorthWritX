@@ -1,0 +1,149 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Blocks, Clock3, ListChecks, UsersRound } from "lucide-react";
+import { GlassCardUI, NorthWritIcon, PillButtonUI } from "@northwrit/ui";
+import type { AgentLibrary, AgentLibraryAction } from "@northwrit/contracts";
+import { PageHeader } from "@/app/components/shared/PageHeader";
+import { PAGE_HEADER_TITLE_CLASS } from "@/app/components/shared/pageHeaderStyles";
+import { useWorkspace } from "@/app/contexts/WorkspaceContext";
+import { changeAgentLibrary } from "@/app/lib/northwritApi";
+import { userFacingApiError } from "@/app/lib/userFacingError";
+import { Activity } from "./AgentActivity";
+import { useAgentLibrary } from "./useAgentLibrary";
+import { MatterDirectory } from "./MatterDirectory";
+import { StarterCatalog } from "./StarterCatalog";
+import { ContractTeam } from "./NoticeTeam";
+import { NoticeStudio } from "./NoticeStudio";
+
+const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
+    runs: "Runs", approvals: "Approvals", resources: "Resources" };
+const lexhub = { discover: "Discover", agents: "Agents", installed: "Installed" };
+const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
+
+export function AgentHome({ catalog = false }: { catalog?: boolean }) {
+    const { accountId, workspaceId: workspace } = useWorkspace();
+    const title = catalog ? "LexHub" : "Agents";
+    return <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+        <PageHeader>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1.5 font-serif text-xl font-medium">
+                    <span aria-hidden="true"><NorthWritIcon size={24} /></span>
+                    NorthWrit
+                </span>
+                <h1 className={PAGE_HEADER_TITLE_CLASS + " border-l border-border pl-3"}>{title}</h1>
+            </div>
+        </PageHeader>
+        <Suspense fallback={<Loading />}>
+            {workspace ? <Workspace key={JSON.stringify([accountId, workspace])} workspace={workspace} catalog={catalog} /> : <Loading />}
+        </Suspense>
+    </div>;
+}
+
+function Loading() {
+    return <div className="mx-auto w-full max-w-5xl space-y-4 p-6">
+        <p className="text-sm text-muted-foreground" role="status">Loading workspace…</p>
+        <div aria-hidden className="h-24 rounded-2xl bg-app-surface-active motion-safe:animate-pulse" />
+    </div>;
+}
+
+function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean }) {
+    const params = useSearchParams();
+    const router = useRouter();
+    const sections = catalog ? lexhub : agents;
+    const requested = params.get("view") ?? "";
+    const view = Object.hasOwn(sections, requested) ? requested : catalog ? "discover" : "overview";
+    const path = catalog ? "/lexhub" : "/agents";
+    const [busy, setBusy] = useState(false);
+    const { data, setData, error, setError, refresh: reload } =
+        useAgentLibrary(workspace, !busy && (view === "runs" || view === "approvals"));
+    const [message, setMessage] = useState("");
+    const active = useRef(false);
+    const lock = useRef(false);
+
+    useEffect(() => {
+        active.current = true;
+        return () => { active.current = false; };
+    }, []);
+
+    function refresh() {
+        if (lock.current) return;
+        setMessage("");
+        reload();
+    }
+
+    async function change(action: AgentLibraryAction) {
+        if (lock.current) return;
+        lock.current = true;
+        setBusy(true);
+        setMessage("");
+        setError("");
+        try {
+            const result = await changeAgentLibrary(workspace, action);
+            if (!active.current) return;
+            setData(result);
+            if (action.action === "copy" && result.copied_to) {
+                router.push("/projects/" + encodeURIComponent(result.copied_to) +
+                    "/agents?view=builder&source=" + encodeURIComponent(action.source_run));
+            }
+            setMessage(({ install: "Added to My Agents.", remove: "Removed from My Agents.",
+                draft: "Private draft saved.", test: "Sample test complete. Draft saved.", discard: "Private draft discarded.",
+                save: "Private version saved.", restore: "Restored as a new version.",
+                copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
+        } catch (cause) {
+            if (active.current) setError(userFacingApiError(cause, "Could not confirm the change. Refresh to check its status."));
+        } finally {
+            lock.current = false;
+            if (active.current) setBusy(false);
+        }
+    }
+
+    return <div key={view} className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
+        <div className="mx-auto max-w-5xl space-y-6 text-sm [overflow-wrap:anywhere]">
+            <nav className="flex flex-wrap gap-1.5" aria-label={catalog ? "LexHub sections" : "Agents sections"}>
+                {Object.entries(sections).map(([key, label]) => <Link key={key} href={path + "?view=" + key}
+                    aria-current={view === key ? "page" : undefined}
+                    className="rounded-full px-4 py-2 hover:bg-app-surface-hover focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-app-surface-active aria-[current=page]:font-medium">
+                    {label}
+                </Link>)}
+            </nav>
+            {error && <div role="alert">{error} <PillButtonUI tone="white" disabled={busy} onClick={refresh}>Refresh</PillButtonUI></div>}
+            {message && <p role="status">{message}</p>}
+            {!data && !error && <Loading />}
+            {data && (catalog || view === "mine" || view === "resources"
+                ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
+                : view === "teams" ? <ContractTeam />
+                : view === "builder"
+                ? <NoticeStudio key={data.draft?.id ?? data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />
+                : view === "runs" || view === "approvals"
+                ? <Activity data={data} pending={view === "approvals"} refresh={refresh} />
+                : <Overview data={data} />)}
+            {!catalog && view === "overview" && <MatterDirectory contract={params.get("start") === "contract"} />}
+        </div>
+    </div>;
+}
+
+function Overview({ data }: { data: AgentLibrary }) {
+    const cards = [
+        { icon: UsersRound, title: "My Agents", text: data.installed.length + " installed", href: "/agents?view=mine" },
+        { icon: ListChecks, title: "Approvals", text: data.pending_count + " awaiting review", href: "/agents?view=approvals" },
+        { icon: Clock3, title: "Runs", text: data.recent.length ? "Resume recent work" : "No runs yet", href: "/agents?view=runs" },
+    ];
+    return <section aria-label="Workspace overview" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-serif text-2xl">Your workspace</h2>
+            <Link className={"flex items-center gap-2 " + link} href="/lexhub"><Blocks aria-hidden size={16} />Explore LexHub</Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+            {cards.map(({ icon: Icon, title, text, href }) => <GlassCardUI key={title}>
+                <Link className="block space-y-2 rounded-2xl p-4 hover:bg-app-surface-hover focus-visible:ring-2 focus-visible:ring-ring" href={href}>
+                    <span className="flex items-center gap-2 font-medium"><Icon size={16} aria-hidden />{title}
+                        <ArrowUpRight size={15} className="ml-auto" aria-hidden /></span>
+                    <span className="block text-muted-foreground">{text}</span>
+                </Link>
+            </GlassCardUI>)}
+        </div>
+    </section>;
+}

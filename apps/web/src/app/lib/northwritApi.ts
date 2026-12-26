@@ -1,5 +1,7 @@
 import type {
     MatterMetadataInput,
+    WorkflowSuggestion, WorkflowSuggestionInput,
+    NoticeRun, NoticeRunSummary, NoticeRunStart, NoticeRunDecision,
     NoticeReviewInput,
     NoticeReviewResult,
     ResearchAssessment,
@@ -8,6 +10,12 @@ import type {
     ResearchMemo,
     ResearchMemoInput,
     ResearchMemoPage,
+    ResearchFiling,
+    ResearchFilingAction,
+    ResearchRun,
+    ResearchRunDecision,
+    ResearchRunInput,
+    ResearchRunSummary,
     ResearchPassage,
     ResearchSourceResult,
     WorkProduct,
@@ -4711,6 +4719,54 @@ export function readResearchPassage(
     return apiRequest("research.read", digest === undefined ? path : `${path}?${new URLSearchParams({ digest })}`, { signal });
 }
 
+export function memoAgentApi(projectId: string) {
+    const base = `/projects/${encodeURIComponent(projectId)}/research/drafts`;
+    const path = (id: string) => `${base}/${encodeURIComponent(id)}`;
+    return {
+        list: (signal: AbortSignal) => apiRequest<import("@northwrit/contracts").MemoDraftIndex>("research.read", base, { signal }),
+        read: (id: string, signal: AbortSignal) => apiRequest<import("@northwrit/contracts").MemoDraftRun>("research.read", path(id), { signal }),
+        submit: (id: string | undefined, data: import("@northwrit/contracts").MemoDraftDecision |
+            (import("@northwrit/contracts").MemoScenario & { id: string })) =>
+            apiRequest<import("@northwrit/contracts").MemoDraftRun>("research.save", id ? path(id) : base, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+            }),
+        file: (id: string, checkpoint: string) => `${API_BASE}${path(id)}/file/${encodeURIComponent(checkpoint)}`,
+    };
+}
+
+function researchRunsPath(projectId: string) {
+    return `/projects/${encodeURIComponent(projectId)}/research/runs`;
+}
+
+export function listResearchRuns(projectId: string, signal: AbortSignal): Promise<ResearchRunSummary[]> {
+    return apiRequest("research.read", researchRunsPath(projectId), { signal });
+}
+
+export function readResearchRun(projectId: string, id: string, signal: AbortSignal): Promise<ResearchRun> {
+    return apiRequest("research.read", `${researchRunsPath(projectId)}/${encodeURIComponent(id)}`, { signal });
+}
+
+export function startResearchRun(projectId: string, input: ResearchRunInput, signal: AbortSignal): Promise<ResearchRun> {
+    return apiRequest("research.save", researchRunsPath(projectId), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
+    });
+}
+
+export function decideResearchRun(projectId: string, id: string, decision: ResearchRunDecision, signal: AbortSignal): Promise<ResearchRun> {
+    return apiRequest("research.save", `${researchRunsPath(projectId)}/${encodeURIComponent(id)}/decisions`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision), signal,
+    });
+}
+
+export function researchFiling(
+    projectId: string, id: string, signal: AbortSignal, decision?: ResearchFilingAction,
+): Promise<ResearchFiling> {
+    const path = `${researchRunsPath(projectId)}/${encodeURIComponent(id)}/filing`;
+    return decision ? apiRequest("research.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision), signal,
+    }) : apiRequest("research.read", path, { signal });
+}
+
 function researchMemoPath(projectId: string) {
     return `/projects/${encodeURIComponent(projectId)}/research/memos`;
 }
@@ -4743,6 +4799,20 @@ export function saveResearchAssessment(
     return apiRequest("research.save", `${researchMemoPath(projectId)}/${encodeURIComponent(memoId)}/assessments`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
+}
+
+export function workflowSuggestions(projectId: string) {
+    const base = `/projects/${encodeURIComponent(projectId)}/workflow-suggestions`;
+    return {
+        latest: (signal: AbortSignal) => apiRequest<WorkflowSuggestion | null>("assistant.suggestions", base, { signal }),
+        read: (id: string, signal: AbortSignal) => apiRequest<WorkflowSuggestion>("assistant.suggestions",
+            `${base}/${encodeURIComponent(id)}`, { signal }),
+        start: (input: WorkflowSuggestionInput) => apiRequest<WorkflowSuggestion>("assistant.suggestions", base, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+        }),
+        cancel: (id: string) => apiRequest<WorkflowSuggestion>("assistant.suggestions",
+            `${base}/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+    };
 }
 
 // Matter drafts use cookie authentication and immutable, explicitly selected revisions.
@@ -4783,6 +4853,37 @@ export function recordDraftClaimAssessment(projectId: string, id: string, versio
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal,
     });
 }
+export function privateAgentApi(projectId: string) {
+    const path = workProductPath(projectId) + "/private-agents";
+    return {
+        list: (signal: AbortSignal) => apiRequest<import("@northwrit/contracts").NoticeAgentSource[]>("work_products.read", path, { signal }),
+        decide: (data: import("@northwrit/contracts").NoticeAgentDecision) =>
+            apiRequest<import("@northwrit/contracts").NoticeAgentResult>("work_products.save", path, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+            }),
+    };
+}
+
+export function listMatterAgentRuns(projectId: string, view: "runs" | "approvals", before: string | null, signal: AbortSignal) {
+    const params = new URLSearchParams({ view });
+    if (before) params.set("before", before);
+    return apiRequest<import("@northwrit/contracts").MatterAgentPage>(
+        "work_products.read", `${workProductPath(projectId)}/agent-runs?${params}`, { signal });
+}
+
+export function noticeRunApi(projectId: string, id: string, versionId: string) {
+    const base = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-runs`;
+    const post = (path: string, input: NoticeRunStart | NoticeRunDecision) => apiRequest<NoticeRun>("work_products.save", path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    });
+    return {
+        list: (signal: AbortSignal) => apiRequest<NoticeRunSummary[]>("work_products.read", base, { signal }),
+        start: (input: NoticeRunStart) => post(base, input),
+        read: (runId: string, signal: AbortSignal) => apiRequest<NoticeRun>("work_products.read", `${base}/${encodeURIComponent(runId)}`, { signal }),
+        decide: (runId: string, input: NoticeRunDecision) => post(`${base}/${encodeURIComponent(runId)}/decisions`, input),
+    };
+}
+
 export function reviewDraftNotice(projectId: string, id: string, versionId: string, input: NoticeReviewInput): Promise<NoticeReviewResult> {
     const path = `${workProductPath(projectId, id)}/versions/${encodeURIComponent(versionId)}/notice-review`;
     return apiRequest("work_products.save", path, {
@@ -4829,4 +4930,16 @@ export function saveDraftRecovery(projectId: string,id: string,input: import("@n
 }
 export function discardDraftRecovery(projectId: string,id: string,userId: string): Promise<void> {
     return apiRequest("work_products.recovery", `${workProductPath(projectId)}/recoveries/${encodeURIComponent(id)}`, {method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_user_id:userId}),signal:AbortSignal.timeout(15000)});
+}
+
+export function loadAgentLibrary(workspace: string, signal: AbortSignal) {
+    return apiRequest<import("@northwrit/contracts").AgentLibrary>("work_products.read",
+        "/agent-library?" + new URLSearchParams({ workspace }), { signal });
+}
+
+export function changeAgentLibrary(workspace: string, action: import("@northwrit/contracts").AgentLibraryAction) {
+    return apiRequest<import("@northwrit/contracts").AgentLibrary>("work_products.save",
+        "/agent-library?" + new URLSearchParams({ workspace }), {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
+        });
 }

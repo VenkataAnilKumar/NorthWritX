@@ -13827,6 +13827,1502 @@ begin
 end;
 $$;
 
+-- Migration date: 2026-12-19
+-- A private draft is never a queue payload. The bounded trail contains only outcomes.
+create table if not exists public.agent_runs (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid not null references auth.users(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  org_id uuid references public.organizations(id) on delete cascade,
+  request_id uuid not null,
+  definition jsonb not null,
+  input jsonb not null,
+  original_digest text not null,
+  status text not null check (status in ('queued','running','review','partial','failed','cancelled','completed')),
+  revision integer not null default 1 check (revision between 1 and 5),
+  job_id uuid not null unique,
+  checkpoint text,
+  review_until timestamptz,
+  memo_id uuid,
+  events jsonb not null default '[]',
+  created_at timestamptz not null default clock_timestamp(),
+  unique (actor_id, project_id, request_id)
+);
+create index if not exists agent_runs_history on public.agent_runs(actor_id,project_id,created_at desc,id desc);
+alter table public.agent_runs enable row level security;
+revoke all on public.agent_runs from public, anon, authenticated, service_role;
+
+-- Both the worker and the decision transaction resolve the complete source set.
+-- Never accept source text from the browser or copy text to the run trail.
+create or replace function public.research_run_sources(draft jsonb, catalog jsonb)
+returns jsonb language sql immutable set search_path = '' as $$
+  with selected as (
+    select passage, ord from jsonb_array_elements(catalog) with ordinality as s(passage,ord)
+    where passage->>'version_id' = draft->>'version_id'
+      and passage->>'effective_from' <= draft->>'as_of' and draft->>'as_of' < passage->>'effective_until'
+  )
+  select case when jsonb_agg(jsonb_build_object('source_id',passage->>'source_id',
+    'version_id',passage->>'version_id','section_id',passage->>'section_id',
+    'content_sha256',encode(sha256(convert_to(passage->>'text','UTF8')),'hex')) order by ord) = draft->'evidence'
+    and bool_and(passage->>'content_sha256' = encode(sha256(convert_to(passage->>'text','UTF8')),'hex'))
+    then jsonb_agg(passage order by ord) end from selected;
+$$;
+revoke all on function public.research_run_sources(jsonb,jsonb) from public,anon,authenticated;
+
+-- The queue's own failure sweep also reaches this trigger if a worker dies on its last claim.
+create or replace function public.record_research_attempt() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.agent_runs set status = case new.status when 'pending' then 'queued' else new.status end,
+    events = events || jsonb_build_array(jsonb_build_object('at',clock_timestamp(),'revision',revision,
+      'attempt',new.attempts,'event',case new.status when 'running' then 'checking'
+        when 'pending' then 'rescheduled' else 'worker_failed' end))
+  where job_id = new.id and status in ('queued','running');
+  return new;
+end;
+$$;
+revoke all on function public.record_research_attempt() from public,anon,authenticated;
+drop trigger if exists record_research_attempt on public.db_jobs;
+create trigger record_research_attempt after update of status on public.db_jobs
+  for each row when (new.kind='research.run' and new.status in ('running','failed','pending'))
+  execute function public.record_research_attempt();
+
+-- Include the entire resolved source metadata as well as the ordered content hashes.
+create or replace function public.research_checkpoint(r public.agent_runs, sources jsonb)
+returns text language sql immutable strict set search_path = '' as $$
+  select encode(sha256(convert_to(jsonb_build_array(r.id,r.actor_id,r.org_id,r.project_id,
+    r.revision,r.definition,r.input,sources)::text,'UTF8')),'hex');
+$$;
+revoke all on function public.research_checkpoint(public.agent_runs,jsonb) from public,anon,authenticated;
+
+create or replace function public.check_research_run(
+  p_job uuid, p_attempt integer, p_claimed_at timestamptz, p_project uuid, p_catalog jsonb
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  job public.db_jobs%rowtype;
+  r public.agent_runs%rowtype;
+  project public.projects%rowtype;
+  sources jsonb;
+  outcome text;
+  gate text;
+begin
+  select * into job from public.db_jobs where id=p_job and kind='research.run' and status='running'
+    and attempts=p_attempt and claimed_at=p_claimed_at for update;
+  if not found then return; end if;
+  select * into r from public.agent_runs where job_id=job.id and status='running' for update;
+  if not found then return; end if;
+  select * into project from public.projects where id=r.project_id for share;
+  if job.claimed_at <= clock_timestamp()-interval '600 seconds' then
+    raise exception 'expired_run_claim';
+  end if;
+  if r.project_id is distinct from p_project or project.org_id is distinct from r.org_id
+    or coalesce(public.project_access_role(project.id, project.user_id, project.org_id, r.actor_id::text,
+        (select email from auth.users where id=r.actor_id)), '') not in ('owner','editor') then
+    outcome := 'access_changed';
+  else
+    sources := public.research_run_sources(r.input,p_catalog);
+    if r.definition->>'policy' is distinct from 'research-review@1' or sources is null then
+      outcome := 'source_changed';
+    else
+      outcome := 'checked';
+      gate := public.research_checkpoint(r,sources);
+    end if;
+  end if;
+  update public.agent_runs set status=case when gate is null then 'partial' else 'review' end,
+    checkpoint=gate,review_until=case when gate is not null then clock_timestamp()+interval '30 minutes' end,
+    events=events || jsonb_build_array(jsonb_build_object('at',clock_timestamp(),'revision',revision,
+      'event',outcome,'attempt',p_attempt))
+    where id=r.id;
+end;
+$$;
+revoke all on function public.check_research_run(uuid,integer,timestamptz,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.check_research_run(uuid,integer,timestamptz,uuid,jsonb) to service_role;
+
+create or replace function public.research_run(
+  p_project uuid, p_actor uuid, p_action text, p_id uuid, p_data jsonb, p_catalog jsonb
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  project public.projects%rowtype;
+  actor_email text;
+  r public.agent_runs%rowtype;
+  draft jsonb;
+  fingerprint text;
+  sources jsonb;
+  snapshot jsonb;
+  event_name text;
+  definition_v1 constant jsonb := '{"workflow":"research-memo@1","agent":"research@1","skill":"pin-sources@1",
+    "policy":"research-review@1","provider":null,"model":null,"tokens":0,"cost":0}';
+begin
+  -- Lock the run before the Matter, matching the worker. A waiting read or decision
+  -- must not hold up a role change. Resolve current authority after that wait.
+  if p_action not in ('start','list') then
+    select * into strict r from public.agent_runs where id=p_id and actor_id=p_actor and project_id=p_project
+      and definition=definition_v1 for update;
+  end if;
+  select * into project from public.projects where id=p_project for share;
+  if r.id is not null and r.org_id is distinct from project.org_id then raise no_data_found; end if;
+  select email into actor_email from auth.users where id=p_actor;
+  if not found or project.id is null or coalesce(public.project_access_role(
+    project.id,project.user_id,project.org_id,p_actor::text,actor_email),'') not in ('editor','owner') then
+    raise no_data_found;
+  end if;
+  if p_action='list' then
+    return (select coalesce(jsonb_agg(summary order by created_at desc,id desc),'[]') from (
+      select id,status,created_at,input->>'question' as question from public.agent_runs
+      where actor_id=p_actor and project_id=p_project and org_id is not distinct from project.org_id
+        and definition=definition_v1 order by created_at desc,id desc limit 25
+    ) summary);
+  elsif p_action='start' then
+    draft := p_data - 'id';
+    if public.research_run_sources(draft,p_catalog) is null then raise exception 'source_changed'; end if;
+    fingerprint := encode(sha256(convert_to(draft::text,'UTF8')),'hex');
+    insert into public.agent_runs(actor_id,project_id,org_id,request_id,definition,input,original_digest,status,job_id)
+      values (p_actor,p_project,project.org_id,(p_data->>'id')::uuid,definition_v1,draft,fingerprint,'queued',gen_random_uuid())
+      on conflict (actor_id,project_id,request_id) do nothing returning * into r;
+    if found then
+      event_name := 'started';
+    else
+      select * into strict r from public.agent_runs where actor_id=p_actor and project_id=p_project
+        and request_id=(p_data->>'id')::uuid and org_id is not distinct from project.org_id and definition=definition_v1;
+      if r.original_digest <> fingerprint then raise exception 'request_conflict'; end if;
+    end if;
+  else
+    if p_action='read' then null;
+    elsif r.revision is distinct from (p_data->>'revision')::integer then raise exception 'stale_revision';
+    elsif p_action='cancel' and r.status <> 'completed' then
+      if r.status <> 'cancelled' then
+        r.status := 'cancelled';
+        r.checkpoint := null;
+        event_name := 'cancelled';
+      end if;
+    elsif p_action='approve' and r.status in ('review','completed')
+      and r.checkpoint is not null and r.checkpoint=p_data->>'checkpoint' then
+      if r.status='review' then
+        sources := public.research_run_sources(r.input,p_catalog);
+        if public.research_checkpoint(r,sources) is distinct from r.checkpoint
+          or r.review_until is null or r.review_until <= clock_timestamp() then
+          r.status := 'partial';
+          r.checkpoint := null;
+          event_name := case when r.review_until <= clock_timestamp() then 'expired' else 'source_changed' end;
+        else
+          snapshot := sources->0;
+          if jsonb_array_length(sources)>1 then
+            snapshot := snapshot || jsonb_build_object('supporting_passages',sources-0);
+          end if;
+          r.memo_id := gen_random_uuid();
+          perform public.save_research_memo(p_project,p_actor,actor_email,
+            r.input || jsonb_build_object('id',r.memo_id,'passage',snapshot));
+          r.status := 'completed';
+          event_name := 'approved';
+        end if;
+      end if;
+    elsif r.revision < 5 and (
+      (p_action='revise' and r.status='review' and r.checkpoint=p_data->>'checkpoint')
+      or (p_action='retry' and r.status in ('partial','failed'))) then
+      if p_action='revise' then
+        r.input := jsonb_set(r.input,'{finding}',p_data->'finding');
+        event_name := 'revised';
+      else event_name := 'retried'; end if;
+      r.status := 'queued';
+      r.job_id := gen_random_uuid();
+      r.revision := r.revision + 1;
+      r.checkpoint := null;
+      r.review_until := null;
+    else raise exception 'run_conflict';
+    end if;
+  end if;
+  if event_name is not null then
+    update public.agent_runs set status=r.status,input=r.input,revision=r.revision,checkpoint=r.checkpoint,
+      review_until=r.review_until,job_id=r.job_id,memo_id=r.memo_id,
+      events=r.events || jsonb_build_array(jsonb_build_object('at',clock_timestamp(),'revision',r.revision,
+        'event',event_name,'reviewer',p_actor,'checkpoint',p_data->>'checkpoint'))
+      where id=r.id returning * into r;
+    if r.status='queued' then
+      insert into public.db_jobs(id,kind,payload,max_attempts)
+        values(r.job_id,'research.run',jsonb_build_object('projectId',p_project),3);
+    end if;
+  end if;
+  return jsonb_build_object('id',r.id,'status',r.status,'revision',r.revision,'created_at',r.created_at,
+    'checkpoint',r.checkpoint,'review_until',r.review_until,'events',r.events,'input',r.input,
+    'memo_id',r.memo_id,'passages',coalesce(public.research_run_sources(r.input,p_catalog),'[]'));
+end;
+$$;
+revoke all on function public.research_run(uuid,uuid,text,uuid,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.research_run(uuid,uuid,text,uuid,jsonb,jsonb) to service_role;
+
+-- Migration date: 2026-12-19
+-- One logical file operation (ordinal 1) per completed synthetic research run.
+-- The disposable destination and its ledger are deliberately absent from this migration.
+create table if not exists public.agent_filings (
+  run_id uuid primary key references public.agent_runs(id) on delete cascade,
+  call_key text not null unique,
+  payload text not null,
+  digest text not null,
+  checkpoint text not null,
+  expires_at timestamptz not null,
+  approved_by uuid,
+  state text not null check (state in ('review','queued','dispatching','partial','recorded','completed','cancelled','expired','blocked')),
+  stop_requested boolean not null default false,
+  lookup_only boolean not null default false,
+  job_id uuid unique,
+  receipt uuid unique,
+  events jsonb not null default '[]'
+);
+alter table public.agent_filings enable row level security;
+revoke all on public.agent_filings from public, anon, authenticated, service_role;
+
+-- Resolve the exact approved revision again, including its pinned evidence and attribution.
+create or replace function public.research_filing_payload(r public.agent_runs, catalog jsonb)
+returns text language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'operation','File memo','destination','Isolated test archive','recipient','Synthetic review team',
+    'revision',r.revision,'content',jsonb_build_object('question',m.question,'finding',m.finding,
+      'as_of',m.as_of,'evidence',r.input->'evidence')
+  )::text
+  from public.research_memos m
+  where m.id=r.memo_id and m.project_id=r.project_id and m.created_by=r.actor_id
+    and r.status='completed' and m.question=r.input->>'question' and m.finding=r.input->>'finding'
+    and m.as_of=(r.input->>'as_of')::date and m.passage->>'source_type'='synthetic_statute'
+    and jsonb_build_array(m.passage)=public.research_run_sources(r.input,catalog)
+    and public.research_checkpoint(r,jsonb_build_array(m.passage))=r.checkpoint;
+$$;
+revoke all on function public.research_filing_payload(public.agent_runs,jsonb) from public,anon,authenticated;
+
+create or replace function public.filing_checkpoint(r public.agent_runs, f public.agent_filings)
+returns text language sql immutable set search_path = '' as $$
+  select encode(sha256(convert_to(jsonb_build_array('approve-filing@1',r.id,r.actor_id,r.project_id,r.org_id,
+    r.memo_id,r.checkpoint,f.call_key,f.digest,extract(epoch from f.expires_at))::text,'UTF8')),'hex');
+$$;
+revoke all on function public.filing_checkpoint(public.agent_runs,public.agent_filings) from public,anon,authenticated;
+
+create or replace function public.research_filing(
+  p_project uuid, p_actor uuid, p_run uuid, p_catalog jsonb, p_action text, p_checkpoint text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  r public.agent_runs%rowtype;
+  f public.agent_filings%rowtype;
+  current_payload text;
+  event_name text;
+begin
+  -- Reuse the actor, workspace, policy and editor checks and keep the run locked.
+  perform public.research_run(p_project,p_actor,'read',p_run,'{}',p_catalog);
+  select * into strict r from public.agent_runs where id=p_run and status='completed';
+  select * into f from public.agent_filings where run_id=p_run for update;
+  current_payload := public.research_filing_payload(r,p_catalog);
+  if f.run_id is null and p_action='read' then
+    return jsonb_build_object('state',case when current_payload is null then 'unavailable' else 'available' end);
+  end if;
+  if p_action='prepare' then
+    if current_payload is null then raise exception 'invalid_memo'; end if;
+    if f.run_id is null then
+      f.run_id := r.id;
+      f.call_key := r.id::text || ':file:1';
+      f.payload := current_payload;
+      f.digest := encode(sha256(convert_to(f.payload,'UTF8')),'hex');
+      f.events := '[]';
+    elsif f.payload is distinct from current_payload or f.stop_requested or f.receipt is not null
+      or f.state not in ('review','expired') then raise exception 'invalid_filing'; end if;
+    if f.state is distinct from 'review' or f.expires_at <= clock_timestamp() then
+      f.expires_at := clock_timestamp()+interval '15 minutes';
+      f.checkpoint := public.filing_checkpoint(r,f);
+      f.state := 'review';
+      f.approved_by := null;
+      f.job_id := null;
+      event_name := 'prepared';
+    end if;
+  elsif f.run_id is null then raise no_data_found;
+  elsif p_action='read' then null;
+  elsif p_checkpoint is distinct from f.checkpoint then raise exception 'stale_filing';
+  elsif p_action='approve' then
+    if f.state='review' then
+      if f.expires_at <= clock_timestamp() or f.payload is distinct from current_payload
+        or f.checkpoint is distinct from public.filing_checkpoint(r,f) then raise exception 'stale_filing'; end if;
+      f.approved_by := p_actor;
+      f.lookup_only := false;
+      f.state := 'queued';
+      event_name := 'approved';
+    elsif f.state not in ('queued','dispatching','recorded','completed') or f.stop_requested then
+      raise exception 'invalid_decision';
+    end if;
+  elsif p_action='reconcile' and f.state='partial' then
+    f.lookup_only := true;
+    f.state := 'queued';
+    event_name := 'lookup_requested';
+  elsif p_action='cancel' and f.state in ('review','queued','dispatching','partial','cancelled') then
+    if not f.stop_requested then
+      f.stop_requested := true;
+      if f.state='review' or (f.state='queued' and not f.lookup_only) then f.state := 'cancelled'; end if;
+      event_name := 'stop_requested';
+    end if;
+  else raise exception 'invalid_decision';
+  end if;
+  if event_name is not null then
+    if event_name in ('approved','lookup_requested') then
+      f.job_id := gen_random_uuid();
+      insert into public.db_jobs(id,kind,payload,max_attempts)
+        values(f.job_id,'research.file',jsonb_build_object('projectId',p_project),3);
+    end if;
+    f.events := f.events || jsonb_build_array(jsonb_build_object('event',event_name,'at',clock_timestamp(),
+      'actor',p_actor,'checkpoint',f.checkpoint,'expires_at',f.expires_at));
+    insert into public.agent_filings(run_id,call_key,payload,digest,checkpoint,expires_at,approved_by,state,
+        stop_requested,lookup_only,job_id,events)
+      values(f.run_id,f.call_key,f.payload,f.digest,f.checkpoint,f.expires_at,f.approved_by,f.state,
+        coalesce(f.stop_requested,false),coalesce(f.lookup_only,false),f.job_id,f.events)
+      on conflict(run_id) do update set checkpoint=excluded.checkpoint,expires_at=excluded.expires_at,
+        approved_by=excluded.approved_by,state=excluded.state,stop_requested=excluded.stop_requested,
+        lookup_only=excluded.lookup_only,job_id=excluded.job_id,events=excluded.events;
+  end if;
+  return jsonb_build_object('state',case when f.state='review' and f.expires_at<=clock_timestamp() then 'expired' else f.state end,
+    'checkpoint',f.checkpoint,'expires_at',f.expires_at,'receipt',f.receipt,'stop_requested',coalesce(f.stop_requested,false),
+    'payload',case when f.payload=current_payload then f.payload::jsonb end,'digest',f.digest,'events',f.events);
+end;
+$$;
+revoke all on function public.research_filing(uuid,uuid,uuid,jsonb,text,text) from public,anon,authenticated;
+grant execute on function public.research_filing(uuid,uuid,uuid,jsonb,text,text) to service_role;
+
+-- Each RPC owns one transaction. Reconciliation uses only the key and digest,
+-- even after revocation. Only a current, authorized dispatch can release bytes.
+create or replace function public.research_filing_step(
+  p_job uuid, p_attempt integer, p_claimed_at timestamptz, p_project uuid, p_catalog jsonb,
+  p_phase text, p_receipt uuid default null
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  j public.db_jobs%rowtype;
+  r public.agent_runs%rowtype;
+  f public.agent_filings%rowtype;
+  project public.projects%rowtype;
+  event_name text;
+  result jsonb;
+begin
+  select * into j from public.db_jobs where id=p_job and kind='research.file' and status='running'
+    and attempts=p_attempt and claimed_at=p_claimed_at for update;
+  if not found then return null; end if;
+  select a.* into r from public.agent_runs a join public.agent_filings b on a.id=b.run_id
+    where b.job_id=j.id for update of a;
+  if not found or r.project_id is distinct from p_project then return null; end if;
+  select * into f from public.agent_filings where run_id=r.id and job_id=j.id for update;
+  if not found or f.state not in ('queued','dispatching','recorded') then return null; end if;
+  select * into project from public.projects where id=r.project_id for share;
+  if j.claimed_at <= clock_timestamp()-interval '600 seconds' then raise exception 'expired_claim'; end if;
+  result := jsonb_build_object('key',f.call_key,'digest',f.digest,'receipt',f.receipt);
+  if p_phase='inspect' then return result;
+  elsif p_phase='complete' and f.receipt is not null then
+    f.state := 'completed';
+    event_name := 'completed';
+  elsif f.receipt is not null then return null;
+  elsif p_phase='record' and p_receipt is not null then
+    f.receipt := p_receipt;
+    f.state := 'recorded';
+    event_name := 'receipt';
+  elsif p_phase='pause' then
+    f.state := 'partial';
+    event_name := 'unknown_outcome';
+  elsif p_phase in ('intent','dispatch') then
+    if p_phase='dispatch' and f.state<>'dispatching' then return null; end if;
+    if f.stop_requested then f.state := 'cancelled';
+    elsif f.lookup_only or f.expires_at<=clock_timestamp() then f.state := 'expired';
+    elsif f.approved_by is distinct from r.actor_id or project.org_id is distinct from r.org_id
+      or coalesce(public.project_access_role(project.id,project.user_id,project.org_id,r.actor_id::text,
+        (select email from auth.users where id=r.actor_id)),'') not in ('owner','editor')
+      or f.payload is distinct from public.research_filing_payload(r,p_catalog)
+      or f.digest is distinct from encode(sha256(convert_to(f.payload,'UTF8')),'hex')
+      or f.checkpoint is distinct from public.filing_checkpoint(r,f) then
+      f.state := 'blocked';
+    elsif p_phase='dispatch' then return result || jsonb_build_object('payload',f.payload);
+    else
+      f.state := 'dispatching';
+      result := result || jsonb_build_object('payload',f.payload);
+    end if;
+    event_name := f.state;
+  else raise exception 'invalid_filing_step';
+  end if;
+  update public.agent_filings set state=f.state,receipt=f.receipt,
+    events=events || jsonb_build_array(jsonb_build_object('at',clock_timestamp(),'event',event_name,'attempt',p_attempt))
+    where run_id=r.id;
+  return case when f.state='dispatching' then result else null end;
+end;
+$$;
+revoke all on function public.research_filing_step(uuid,integer,timestamptz,uuid,jsonb,text,uuid) from public,anon,authenticated;
+grant execute on function public.research_filing_step(uuid,integer,timestamptz,uuid,jsonb,text,uuid) to service_role;
+
+create or replace function public.failed_filing_job() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.agent_filings set state='partial',
+    events=events || jsonb_build_array(jsonb_build_object('at',clock_timestamp(),'event','worker_failed'))
+    where job_id=new.id and state in ('queued','dispatching','recorded');
+  return new;
+end;
+$$;
+revoke all on function public.failed_filing_job() from public,anon,authenticated;
+drop trigger if exists failed_filing_job on public.db_jobs;
+create trigger failed_filing_job after update of status on public.db_jobs
+  for each row when (new.kind='research.file' and new.status='failed')
+  execute function public.failed_filing_job();
+
+-- Migration date: 2026-12-20
+-- Private drafts are distinct from Folio revisions and never travel in queue payloads.
+alter table public.agent_runs add column if not exists prepared_report jsonb;
+alter table public.agent_runs add column if not exists report_id uuid references public.work_products(id) on delete set null;
+
+-- Reuse the run attempt trail, including the queue's terminal abandoned-job sweep.
+drop trigger if exists record_notice_attempt on public.db_jobs;
+create trigger record_notice_attempt after update of status on public.db_jobs
+  for each row when (new.kind='contract.notice' and new.status in ('running','failed','pending'))
+  execute function public.record_research_attempt();
+
+create or replace function public.notice_run_evidence_current(r public.agent_runs)
+returns boolean language plpgsql security invoker set search_path = '' as $$
+declare
+  snapshot jsonb := r.input->'snapshot';
+  live jsonb;
+begin
+  perform 1 from public.work_products w join public.projects p on p.id=w.project_id
+    where w.project_id=r.project_id and p.org_id is not distinct from r.org_id
+      and w.id=(r.input->>'product_id')::uuid and w.current_version_id=(r.input->>'version_id')::uuid
+    for share of w,p nowait;
+  if not found then return false; end if;
+  live := public.capture_work_product_notice_evidence(r.project_id,r.actor_id,
+    (select email from auth.users where id=r.actor_id),
+    (snapshot->>'playbook_id')::uuid,snapshot->>'rule_id',snapshot->'sources',null);
+  return live is not distinct from snapshot;
+exception when sqlstate 'P0001' or no_data_found or insufficient_privilege then return false;
+end;
+$$;
+revoke all on function public.notice_run_evidence_current(public.agent_runs) from public,anon,authenticated,service_role;
+
+create or replace function public.notice_run_checkpoint(r public.agent_runs)
+returns text language sql immutable set search_path = '' as $$
+  select encode(sha256(convert_to(jsonb_build_array(r.id,r.actor_id,r.org_id,r.project_id,r.definition,
+    r.input,r.revision,r.prepared_report,extract(epoch from r.review_until))::text,'UTF8')),'hex');
+$$;
+revoke all on function public.notice_run_checkpoint(public.agent_runs) from public,anon,authenticated,service_role;
+
+-- One job prepares one report. A reclaimed job cannot publish twice or consume the editor's decision.
+create or replace function public.prepare_notice_run(
+  p_job uuid,p_attempt integer,p_claimed_at timestamptz,p_report jsonb
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  j public.db_jobs%rowtype;
+  r public.agent_runs%rowtype;
+  outcome text;
+begin
+  select * into j from public.db_jobs where id=p_job and kind='contract.notice'
+    and status='running' and attempts=p_attempt and claimed_at=p_claimed_at for update;
+  if not found then return null; end if;
+  select * into r from public.agent_runs where job_id=j.id and status='running'
+    and definition->>'workflow'='contract-notice@1' for update;
+  if not found then return null; end if;
+  if j.claimed_at <= clock_timestamp()-interval '600 seconds' then raise exception 'expired_notice_claim'; end if;
+  if not public.notice_run_evidence_current(r) then
+    r.status := 'partial';
+    outcome := 'scope_changed';
+  elsif p_report is null then
+    return jsonb_build_object('id',r.id,'product_id',r.input->'product_id','version_id',r.input->'version_id',
+      'finding',r.input->'finding','handoff',r.input->'handoff','goal',r.input->'goal');
+  elsif r.input#>>'{handoff,critic}' is not null and p_report->>'verdict' in ('unsupported_claim','missing_schedule') then
+    if p_report->>'request_id' is distinct from r.id::text then raise exception 'invalid_report'; end if;
+    r.status := 'failed';
+    outcome := p_report->>'verdict';
+  else
+    if r.input#>>'{handoff,critic}' is not null then
+      if p_report->>'verdict' is distinct from 'passed'
+          or p_report->>'critic' is distinct from r.input#>>'{handoff,critic}'
+          or (p_report->>'critic'='completeness-critic@1' and r.input#>>'{finding,missing_schedule}' is not null)
+          or j.attempts<>1 or r.revision>(r.input#>>'{handoff,max_passes}')::integer then
+        raise exception 'invalid_critique';
+      end if;
+      p_report := p_report->'draft';
+      r.events := r.events || jsonb_build_array(jsonb_build_object('event','critique_passed',
+        'attempt',p_attempt,'revision',r.revision,'at',clock_timestamp()));
+    end if;
+    if p_report->>'request_id' is distinct from r.id::text then raise exception 'invalid_report'; end if;
+    r.prepared_report := p_report;
+    r.review_until := clock_timestamp()+interval '30 minutes';
+    r.checkpoint := public.notice_run_checkpoint(r);
+    r.status := 'review';
+    outcome := 'prepared';
+  end if;
+  update public.agent_runs set status=r.status,prepared_report=r.prepared_report,
+    review_until=r.review_until,checkpoint=r.checkpoint,events=r.events || jsonb_build_array(
+      jsonb_build_object('event',outcome,'attempt',p_attempt,'revision',r.revision,'at',clock_timestamp()))
+    where id=r.id;
+  return null;
+end;
+$$;
+revoke all on function public.prepare_notice_run(uuid,integer,timestamptz,jsonb) from public,anon,authenticated;
+grant execute on function public.prepare_notice_run(uuid,integer,timestamptz,jsonb) to service_role;
+
+create or replace function public.contract_notice_run(
+  p_project uuid,p_actor uuid,p_product uuid,p_version uuid,p_run uuid,p_action text,p_data jsonb
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  r public.agent_runs%rowtype;
+  project public.projects%rowtype;
+  actor_email text;
+  scope jsonb;
+  handoff jsonb;
+  team jsonb := p_data->'team';
+  fingerprint text;
+  event_name text;
+  current_scope boolean;
+  expired boolean;
+  saved jsonb;
+  definition_v1 constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
+    "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
+begin
+  if p_action not in ('start','delegate','list') then
+    select * into strict r from public.agent_runs where id=p_run and actor_id=p_actor
+      and project_id=p_project and definition=definition_v1 and input->>'product_id'=p_product::text
+      and input->>'version_id'=p_version::text for update;
+  end if;
+  select * into strict project from public.projects where id=p_project for share;
+  select email into strict actor_email from auth.users where id=p_actor;
+  if (r.id is not null and r.org_id is distinct from project.org_id) or coalesce(public.project_access_role(
+    project.id,project.user_id,project.org_id,p_actor::text,actor_email),'') not in ('owner','editor') then
+    raise no_data_found;
+  end if;
+  if p_action='list' then
+    return (select coalesce(jsonb_agg(item order by created_at desc,id desc),'[]') from (
+      select id,status,created_at from public.agent_runs where project_id=p_project and actor_id=p_actor
+        and org_id is not distinct from project.org_id and definition=definition_v1
+        and input->>'product_id'=p_product::text and input->>'version_id'=p_version::text
+        order by created_at desc,id desc limit 25
+    ) item);
+  end if;
+  if p_action in ('start','delegate') then
+    scope := jsonb_build_object('product_id',p_product,'version_id',p_version,'snapshot',p_data->'snapshot',
+      'finding',p_data->'finding');
+    if p_action='delegate' then
+      if p_data->>'goal' is distinct from 'check_notice_ceiling' then raise exception 'unsupported_goal'; end if;
+      handoff := jsonb_build_object('coordinator','master@1','evidence','evidence-review@1',
+        'review',definition_v1->'agent','drafting','work-product-drafting@1','skill',definition_v1->'skill');
+      -- These assignments become part of the request fingerprint and approval checkpoint.
+      if team is not null then
+        if jsonb_typeof(team) is distinct from 'object'
+            or team->>'drafting' is null or team->>'drafting' not in ('work-product-drafting@1','findings-drafting@1')
+            or team->>'critic' is null or team->>'critic' not in ('terms-critic@1','completeness-critic@1')
+            or jsonb_typeof(team->'max_passes') is distinct from 'number'
+            or team->>'max_passes' !~ '^[1-5]$'
+            or (team ? 'comparison' and team->>'comparison' is distinct from 'notice-change@1')
+            or team - array['drafting','critic','max_passes','comparison'] <> '{}'::jsonb then
+          raise exception 'invalid_team';
+        end if;
+        handoff := handoff || team;
+      end if;
+      scope := scope || jsonb_build_object('goal',p_data->'goal','output','private_report','handoff',handoff);
+    end if;
+    fingerprint := encode(sha256(convert_to(scope::text,'UTF8')),'hex');
+    insert into public.agent_runs(actor_id,project_id,org_id,request_id,definition,input,original_digest,status,job_id)
+      values(p_actor,p_project,project.org_id,(p_data->>'request_id')::uuid,definition_v1,scope,fingerprint,'queued',gen_random_uuid())
+      on conflict(actor_id,project_id,request_id) do nothing returning * into r;
+    if found then
+      event_name := case when handoff is null then 'confirmed' else 'delegated' end;
+    else
+      select * into strict r from public.agent_runs where actor_id=p_actor and project_id=p_project
+        and request_id=(p_data->>'request_id')::uuid and org_id is not distinct from project.org_id;
+      if r.definition<>definition_v1 or r.original_digest<>fingerprint then raise exception 'request_conflict'; end if;
+    end if;
+  end if;
+
+  current_scope := public.notice_run_evidence_current(r);
+  if p_action in ('start','delegate') and not current_scope then raise exception 'scope_changed';
+  elsif p_action in ('read','start','delegate') then null;
+  elsif r.revision is distinct from (p_data->>'revision')::integer then raise exception 'stale_revision';
+  elsif p_action='cancel' and r.status<>'completed' then
+    if r.status<>'cancelled' then
+      r.status := 'cancelled';
+      r.prepared_report := null;
+      r.checkpoint := null;
+      event_name := 'cancelled';
+    end if;
+  elsif p_action='save' and r.status in ('review','completed') and r.checkpoint=p_data->>'checkpoint' then
+    if r.status='review' then
+      if not current_scope or r.review_until<=clock_timestamp() or r.prepared_report is null
+          or r.checkpoint is distinct from public.notice_run_checkpoint(r) then
+        r.status := 'partial';
+        r.checkpoint := null;
+        r.prepared_report := null;
+        event_name := case when r.review_until<=clock_timestamp() then 'expired' else 'scope_changed' end;
+      else
+        saved := public.save_work_product_notice_report(p_project,p_actor,actor_email,
+          r.prepared_report,p_product,p_version,r.input->'snapshot');
+        r.report_id := (saved->'work_product'->>'id')::uuid;
+        r.prepared_report := null;
+        r.status := 'completed';
+        event_name := 'saved';
+      end if;
+    end if;
+  elsif p_action='retry' and current_scope and
+    r.revision<coalesce((r.input#>>'{handoff,max_passes}')::integer,5) and
+    (r.events -> -1 ->> 'event') not in ('unsupported_claim','missing_schedule') and
+    (r.status in ('failed','partial') or (r.status='review' and r.review_until<=clock_timestamp())) then
+    r.revision := r.revision+1;
+    r.job_id := gen_random_uuid();
+    r.status := 'queued';
+    r.prepared_report := null;
+    r.review_until := null;
+    r.checkpoint := null;
+    event_name := 'retried';
+  else raise exception 'run_conflict';
+  end if;
+  if event_name is not null then
+    update public.agent_runs set status=r.status,job_id=r.job_id,revision=r.revision,prepared_report=r.prepared_report,
+      review_until=r.review_until,checkpoint=r.checkpoint,report_id=r.report_id,
+      events=r.events || jsonb_build_array(jsonb_build_object('event',event_name,'revision',r.revision,
+        'at',clock_timestamp(),'actor',p_actor,'checkpoint',p_data->>'checkpoint'))
+      where id=r.id returning * into r;
+    if r.status='queued' then
+      -- A configured pass consumes one job claim. Only the reviewer may spend another pass.
+      insert into public.db_jobs(id,kind,max_attempts) values(r.job_id,'contract.notice',
+        case when r.input#>>'{handoff,critic}' is not null then 1 else 3 end);
+    end if;
+  end if;
+  expired := coalesce(r.status='review' and r.review_until<=clock_timestamp(),false);
+  return jsonb_build_object('id',r.id,'created_at',r.created_at,'status',r.status,
+    'revision',r.revision,'events',r.events,'handoff',r.input->'handoff','report_id',r.report_id,'current_scope',current_scope,
+    'expired',expired,
+    'reviewer_instructions',case when current_scope and not expired and r.status='review' then
+      (select v.workflow->>'instructions' from public.notice_agent_launches l
+       join public.agent_preset_copies c on c.source_run=l.source_run
+       join public.agent_presets v on v.id=c.preset_id where l.run_id=r.id) end,
+    'review_until',r.review_until,'checkpoint',case when current_scope and not expired then r.checkpoint end,
+    'finding',case when current_scope and not expired and r.status='review' then r.input->'finding' end,
+    'report',case when current_scope and not expired and r.status='review' then r.prepared_report->>'body' end);
+end;
+$$;
+revoke all on function public.contract_notice_run(uuid,uuid,uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.contract_notice_run(uuid,uuid,uuid,uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-20
+-- One-shot, editor-private local inference. No document or tool grants.
+create or replace function public.routing_editor(p_project uuid,p_org uuid,p_actor uuid)
+returns boolean language plpgsql security invoker set search_path='' as $$
+declare
+  matter public.projects%rowtype;
+begin
+  select p.* into matter from public.projects p join public.organizations o on o.id=p.org_id
+    where p.id=p_project and p.org_id=p_org and o.deleted_at is null for share of p,o;
+  if not found then return false; end if;
+  perform 1 from public.org_members where org_id=p_org and user_id=p_actor for share;
+  if not found then return false; end if;
+  perform 1 from public.project_org_access_overrides where project_id=p_project and user_id=p_actor for share;
+  return coalesce(public.project_access_role(p_project,matter.user_id,p_org,p_actor::text,
+    (select email from auth.users where id=p_actor)) in ('owner','editor'),false);
+end;
+$$;
+revoke all on function public.routing_editor(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+
+create or replace function public.record_routing_attempt() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  update public.agent_runs set status=new.status,
+    input=case when new.status='failed' then input-'task' else input end,
+    events=events || jsonb_build_array(jsonb_build_object('event',
+      case when new.status='running' then 'claimed' else 'worker_failed' end,
+      'at',clock_timestamp(),'attempt',new.attempts))
+    where job_id=new.id and status in ('queued','running') and definition->>'workflow'='suggest@1';
+  return new;
+end;
+$$;
+revoke all on function public.record_routing_attempt() from public,anon,authenticated,service_role;
+drop trigger if exists record_routing_attempt on public.db_jobs;
+create trigger record_routing_attempt after update of status on public.db_jobs
+  for each row when (new.kind='assistant.suggest' and new.status in ('running','failed'))
+  execute function public.record_routing_attempt();
+
+-- Migration date: 2026-12-21
+-- Only private workflow runs may hold references. Never copy the file into a job or history.
+create index if not exists agent_routing_memory on public.agent_runs(project_id)
+  where definition->>'workflow'='suggest@1' and input ? 'memory';
+
+create or replace function public.invalidate_routing_memory() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if old.scope <> 'project' then return null; end if;
+  if tg_op='UPDATE' and new.enabled and new.revision=old.revision and new.epoch=old.epoch
+      and new.content=old.content and new.project_id is not distinct from old.project_id
+      and new.scope=old.scope then return null; end if;
+  update public.agent_runs set
+    status=case when status in ('queued','running','completed') then 'failed' else status end,
+    input='{}'::jsonb,
+    events=events||jsonb_build_array(jsonb_build_object('event','memory_changed','at',clock_timestamp()))
+    where project_id=old.project_id and definition->>'workflow'='suggest@1'
+      and input ? 'memory' and input->'memory'->>'file'=old.id::text;
+  return null;
+end;
+$$;
+revoke all on function public.invalidate_routing_memory() from public,anon,authenticated,service_role;
+drop trigger if exists invalidate_routing_memory on public.memory_files;
+create trigger invalidate_routing_memory after update or delete on public.memory_files
+  for each row execute function public.invalidate_routing_memory();
+
+-- The run lock serializes these reads with source invalidation. Do not acquire
+-- another file lock after locking the run (a memory writer takes them in reverse).
+create or replace function public.routing_memory_line(p_project uuid,p_ref jsonb)
+returns text language sql stable security invoker set search_path='' as $$
+  select split_part(f.content,E'\n',(p_ref->>'line')::int)
+  from public.memory_files f where f.scope='project' and f.project_id=p_project and f.enabled
+    and f.id=(p_ref->>'file')::uuid and f.revision=(p_ref->>'revision')::bigint
+    and f.epoch=(p_ref->>'epoch')::bigint;
+$$;
+revoke all on function public.routing_memory_line(uuid,jsonb) from public,anon,authenticated,service_role;
+
+create or replace function public.assistant_routing_run(
+  p_project uuid,p_org uuid,p_actor uuid,p_action text,p_id uuid,p_task text,p_memory jsonb default null
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  r public.agent_runs%rowtype;
+  profile constant jsonb := '{"workflow":"suggest@1","agent":"master@1","policy":"local-synthetic@1",
+    "provider":"ollama","model":"qwen2.5:3b","max_output_tokens":24,"max_attempts":1}';
+  fingerprint text;
+  ref jsonb;
+  selected_line text;
+  outcome text;
+begin
+  if not public.routing_editor(p_project,p_org,p_actor) then raise no_data_found; end if;
+  if p_action='start' then
+    if p_id is null or coalesce(length(p_task),0) not between 1 and 500 then raise exception 'invalid_task'; end if;
+    if p_memory is not null then
+      -- Lock before inserting so even an edit concurrent with the first start sees this run.
+      select jsonb_build_object('file',f.id,'epoch',f.epoch,'revision',f.revision,'line',p_memory->'line'),
+        split_part(f.content,E'\n',(p_memory->>'line')::int) into ref,selected_line
+        from public.memory_files f where f.scope='project' and f.project_id=p_project and f.enabled
+          and f.revision=(p_memory->>'revision')::bigint and f.content_sha256=p_memory->>'hash'
+          and (p_memory->>'line')::int between 1 and 16384 for share;
+      if not found or selected_line is null or selected_line !~ '[^[:space:]]' or length(selected_line)>240 then
+        raise exception using errcode='P0003', message='memory_unavailable';
+      end if;
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended(p_actor::text||p_project::text,0));
+    fingerprint := encode(sha256(convert_to(case when ref is null then p_id::text||p_task else jsonb_build_array(p_id,p_task,ref)::text end,'UTF8')),'hex');
+    select * into r from public.agent_runs where actor_id=p_actor and project_id=p_project and request_id=p_id for update;
+    if found then
+      if r.org_id is distinct from p_org or r.definition<>profile or r.original_digest<>fingerprint
+        then raise exception 'request_conflict'; end if;
+    else
+      update public.agent_runs set status='failed',input=input-'task',
+          events=events||jsonb_build_array(jsonb_build_object('event','expired','at',clock_timestamp()))
+        where actor_id=p_actor and project_id=p_project and definition=profile and status in ('queued','running')
+          and created_at<=clock_timestamp()-interval '2 minutes';
+      if exists(select from public.agent_runs where actor_id=p_actor and project_id=p_project
+        and definition=profile and status in ('queued','running')) then raise exception 'routing_busy'; end if;
+      insert into public.agent_runs(actor_id,project_id,org_id,request_id,definition,input,original_digest,status,job_id,events)
+        values(p_actor,p_project,p_org,p_id,profile,jsonb_strip_nulls(jsonb_build_object('task',p_task,'memory',ref)),fingerprint,'queued',gen_random_uuid(),
+          jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('event','queued','at',clock_timestamp(),
+            'memoryLine',ref->'line','memoryRevision',ref->'revision')))) returning * into r;
+      insert into public.db_jobs(id,kind,max_attempts) values(r.job_id,'assistant.suggest',1);
+    end if;
+  elsif p_action in ('latest','read','cancel') then
+    select * into r from public.agent_runs where project_id=p_project and actor_id=p_actor and org_id=p_org
+      and definition=profile and (p_action='latest' or id=p_id) order by created_at desc,id desc limit 1 for update;
+    if not found then
+      if p_action='latest' then return null; end if;
+      raise no_data_found;
+    end if;
+  else raise exception 'invalid_action';
+  end if;
+  if r.input ? 'memory' and public.routing_memory_line(r.project_id,r.input->'memory') is null then
+    update public.agent_runs set status='failed',input='{}'::jsonb,
+      events=events||jsonb_build_array(jsonb_build_object('event','memory_changed','at',clock_timestamp()))
+      where id=r.id returning * into r;
+  end if;
+  if r.status in ('queued','running') then
+    if p_action='cancel' then outcome := 'cancelled';
+    elsif r.created_at<=clock_timestamp()-interval '2 minutes' then outcome := 'expired';
+    end if;
+    if outcome is not null then
+      update public.agent_runs set status=case when outcome='cancelled' then 'cancelled' else 'failed' end,
+        input=input-'task',events=events||jsonb_build_array(jsonb_build_object('event',outcome,'at',clock_timestamp()))
+        where id=r.id returning * into r;
+    end if;
+  end if;
+  return jsonb_build_object('id',r.id,'status',r.status,'created_at',r.created_at,'events',r.events,
+    'route',case when r.status='completed' then r.input->'route' end,'model',r.definition->'model');
+end;
+$$;
+revoke all on function public.assistant_routing_run(uuid,uuid,uuid,text,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.assistant_routing_run(uuid,uuid,uuid,text,uuid,text,jsonb) to service_role;
+
+-- The lease and authorization must still hold both at model dispatch and when accepting its output.
+create or replace function public.assistant_routing_step(
+  p_job uuid,p_attempt int,p_claimed_at timestamptz,p_project uuid,p_org uuid,p_action text,p_result jsonb
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  r public.agent_runs%rowtype;
+  outcome text;
+  task text;
+  context_line text;
+begin
+  perform 1 from public.db_jobs where id=p_job and kind='assistant.suggest' and status='running'
+    and attempts=1 and attempts=p_attempt and claimed_at=p_claimed_at for update;
+  if not found then return null; end if;
+  select * into r from public.agent_runs where job_id=p_job and status='running' and definition->>'workflow'='suggest@1' for update;
+  if not found then return null; end if;
+  if p_project is distinct from r.project_id or p_org is distinct from r.org_id
+      or not public.routing_editor(r.project_id,r.org_id,r.actor_id) then outcome := 'denied';
+  elsif r.created_at<=clock_timestamp()-interval '2 minutes' then outcome := 'expired';
+  elsif r.input ? 'memory' and public.routing_memory_line(r.project_id,r.input->'memory') is null then
+    outcome := 'memory_changed';
+  elsif p_action='take' then
+    if r.input ? 'memory' then context_line := public.routing_memory_line(r.project_id,r.input->'memory'); end if;
+    task := r.input->>'task';
+    if task is null then return null; end if;
+    update public.agent_runs set input=input-'task',
+      events=events||jsonb_build_array(jsonb_build_object('event','preparing','at',clock_timestamp()))
+      where id=r.id;
+    return jsonb_strip_nulls(jsonb_build_object('task',task,'memory',context_line));
+  elsif p_action='check' then return to_jsonb(true);
+  elsif p_action='dispatch' and r.events->-1->>'event'='preparing' then
+    update public.agent_runs set events=events||jsonb_build_array(jsonb_build_object('event','inference','at',clock_timestamp()))
+      where id=r.id;
+    return to_jsonb(true);
+  elsif p_action='finish' and r.events->-1->>'event'='inference' and p_result->>'route' in ('notice','research','none')
+      and (p_result->>'outputTokens')::int between 1 and 24 and (p_result->>'inputTokens')::int between 1 and 2048
+      then outcome := 'suggested';
+  elsif p_action='fail' and p_result->>'reason' in ('denied','expired','invalid_output','unavailable')
+      then outcome := p_result->>'reason';
+  else raise exception 'invalid_routing_step';
+  end if;
+  update public.agent_runs set status=case when outcome='suggested' then 'completed' else 'failed' end,
+    input=case when outcome='suggested' then (input-'task')||jsonb_build_object('route',p_result->>'route') else '{}'::jsonb end,
+    events=events||jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('event',outcome,'at',clock_timestamp(),
+      'inputTokens',p_result->'inputTokens','outputTokens',p_result->'outputTokens','elapsedMs',p_result->'elapsedMs')))
+    where id=r.id;
+  return null;
+end;
+$$;
+revoke all on function public.assistant_routing_step(uuid,int,timestamptz,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.assistant_routing_step(uuid,int,timestamptz,uuid,uuid,text,jsonb) to service_role;
+
+-- Migration date: 2026-12-21
+-- The trigger also closes an abandoned final lease when the queue sweeps it.
+drop trigger if exists record_memo_attempt on public.db_jobs;
+create trigger record_memo_attempt after update of status on public.db_jobs
+  for each row when (new.kind='research.draft' and new.status in ('running','failed'))
+  execute function public.record_research_attempt();
+
+-- Only the service can submit the admitted catalog, the reviewer identity and
+-- versioned draft objects. Workers additionally need the exact active lease.
+create or replace function public.research_ai_run(
+  p_project uuid,p_org uuid,p_actor uuid,p_action text,p_id uuid,p_data jsonb,
+  p_case jsonb,p_catalog jsonb,p_enabled boolean
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  profile constant jsonb := '{"workflow":"research-ai@1","agent":"research@2","policy":"ontario-local@1","provider":"ollama","model":"qwen2.5:3b","max_output_tokens":112}';
+  r public.agent_runs%rowtype;
+  j public.db_jobs%rowtype;
+  worker boolean := p_action in ('take','dispatch','check','finish','fail');
+  sources jsonb;
+  phase text;
+  evt text;
+  draft jsonb;
+  snapshot jsonb;
+  claim jsonb;
+  review jsonb;
+  actor_email text;
+  fingerprint text;
+  assessment_ids jsonb := '[]';
+  assessment_id uuid;
+  allowed boolean;
+  i int;
+begin
+  if worker then
+    select * into j from public.db_jobs where id=p_id and kind='research.draft' and status='running'
+      and attempts=1 and attempts=(p_data->>'attempt')::int and claimed_at=(p_data->>'claimed_at')::timestamptz for update;
+    if not found then return null; end if;
+    select * into r from public.agent_runs where job_id=j.id and definition=profile and status='running' for update;
+    if not found then return null; end if;
+  elsif p_action not in ('start','list') then
+    select * into strict r from public.agent_runs where id=p_id and actor_id=p_actor and project_id=p_project
+      and org_id=p_org and definition=profile for update;
+  end if;
+  allowed := (r.id is null or (p_project=r.project_id and p_org=r.org_id and p_actor=r.actor_id))
+    and public.routing_editor(p_project,p_org,p_actor);
+  if not worker and allowed is not true then raise no_data_found; end if;
+  if p_action='list' then
+    return (select coalesce(jsonb_agg(t order by created_at desc),'[]') from (
+      select id,status,revision,created_at from public.agent_runs where project_id=p_project
+        and org_id=p_org and actor_id=p_actor and definition=profile order by created_at desc limit 25
+    ) t);
+  end if;
+  if p_action='start' then
+    if p_id is null or public.research_run_sources(p_case,p_catalog) is null then raise exception 'coverage'; end if;
+    perform pg_advisory_xact_lock(hashtextextended(p_actor::text||p_project::text,0));
+    p_case := p_case||jsonb_build_object('catalog_hash',
+      encode(sha256(convert_to(public.research_run_sources(p_case,p_catalog)::text,'UTF8')),'hex'));
+    fingerprint := encode(sha256(convert_to(p_case::text,'UTF8')),'hex');
+    select * into r from public.agent_runs where actor_id=p_actor and project_id=p_project and request_id=p_id for update;
+    if found then
+      if r.org_id is distinct from p_org or r.definition<>profile or r.original_digest<>fingerprint
+        then raise exception 'request_conflict'; end if;
+    else
+      insert into public.agent_runs(actor_id,project_id,org_id,request_id,definition,input,original_digest,status,job_id)
+      values(p_actor,p_project,p_org,p_id,profile,p_case||'{"phase":"sources","versions":[],"attempts":0}'::jsonb,
+        fingerprint,'review',gen_random_uuid()) returning * into r;
+      evt := 'retrieved';
+    end if;
+    p_action := 'read';
+  end if;
+  phase := r.input->>'phase';
+  sources := public.research_run_sources(r.input,p_catalog);
+  if sources is not null and r.input->>'catalog_hash' is distinct from
+      encode(sha256(convert_to(sources::text,'UTF8')),'hex') then sources := null; end if;
+  if worker and (allowed is not true or p_enabled is not true) then
+    evt := 'denied';
+  elsif p_action='cancel' and r.status not in ('completed','cancelled') then
+    r.status := 'cancelled'; evt := 'cancelled';
+  elsif r.status='cancelled' then
+    if p_action not in ('read','cancel') then raise exception 'cancelled'; end if;
+  elsif sources is null then
+    if r.status <> 'partial' then evt := 'source_changed'; end if;
+  elsif worker then
+    if j.claimed_at<=clock_timestamp()-interval '480 seconds' then evt := 'expired';
+    elsif p_action='take' and r.events->-1->>'event'='checking' then evt := 'preparing';
+    elsif p_action='dispatch' and r.events->-1->>'event'='preparing' then evt := 'inference';
+    elsif p_action='check' then return to_jsonb(true);
+    elsif p_action='finish' and r.events->-1->>'event'='inference'
+      and (p_data->>'inputTokens')::int between 1 and 2048 and (p_data->>'outputTokens')::int between 1 and 112
+      and jsonb_array_length(p_data->'draft'->'claims')=6 and r.input->'versions'='[]'::jsonb then
+      r.input := jsonb_set(r.input,'{versions}',jsonb_build_array(p_data->'draft'));
+      phase := 'claims'; r.status := 'review'; evt := 'drafted';
+    elsif p_action='fail' and p_data->>'reason' in ('unavailable','invalid_output','expired','denied') then evt := p_data->>'reason';
+    else return null;
+    end if;
+  elsif p_action='read' then null;
+  elsif p_action='retry' and r.status in ('failed','partial') then
+    if r.memo_id is not null then raise exception 'new_run_required'; end if;
+    if phase='approval' then phase := 'claims'; end if;
+    r.input := r.input||jsonb_build_object('resumed',gen_random_uuid());
+    r.status := 'review'; evt := 'reopened';
+  elsif p_action='approve' and r.status='completed' and r.checkpoint=p_data->>'checkpoint' then null;
+  elsif r.status<>'review' or r.checkpoint is null or r.checkpoint is distinct from p_data->>'checkpoint'
+      or r.revision is distinct from (p_data->>'revision')::int then raise exception 'stale_decision';
+  elsif r.review_until<=clock_timestamp() then evt := 'expired';
+  elsif p_action='draft' and phase='sources' then
+    if p_enabled is not true or (r.input->>'attempts')::int>=2 then raise exception 'disabled_or_exhausted'; end if;
+    perform pg_advisory_xact_lock(hashtextextended(p_actor::text||p_project::text,0));
+    if exists(select 1 from public.agent_runs where actor_id=p_actor and project_id=p_project and definition=profile
+        and status in ('queued','running')) then raise exception 'already_running'; end if;
+    r.input := jsonb_set(r.input,'{attempts}',to_jsonb((r.input->>'attempts')::int+1));
+    r.status := 'queued'; evt := 'sources_approved'; r.job_id := gen_random_uuid();
+  elsif p_action='assess' and phase='claims' and jsonb_array_length(p_data->'checks')=6 then
+    if exists(select 1 from jsonb_array_elements(p_data->'checks') a where a->>'state'<>'verified') then
+      phase := 'changes'; evt := 'changes_requested';
+    else phase := 'approval'; evt := 'assessed'; end if;
+    r.input := jsonb_set(r.input,'{versions,-1,checks}',p_data->'checks');
+  elsif p_action='revise' and phase in ('changes','claims','approval') and r.revision<5
+      and jsonb_array_length(p_data->'draft'->'claims')=6
+      and p_data->'draft'->'claims'<>r.input->'versions'->-1->'claims' then
+    r.input := jsonb_set(r.input,'{versions}',(r.input->'versions')||jsonb_build_array(p_data->'draft'));
+    phase := 'claims'; r.revision := r.revision+1; evt := 'revised';
+  elsif p_action='approve' and phase='approval' and r.memo_id is null then
+    select email into strict actor_email from auth.users where id=p_actor;
+    draft := r.input->'versions'->-1;
+    snapshot := (sources->0)||jsonb_build_object('supporting_passages',sources-0);
+    r.memo_id := gen_random_uuid();
+    perform public.save_research_memo(p_project,p_actor,actor_email,jsonb_build_object('id',r.memo_id,
+      'question',r.input->'question','finding',draft->'finding','as_of',r.input->'as_of','passage',snapshot));
+    for i in 0..5 loop
+      claim := draft->'claims'->i;
+      review := draft->'checks'->i;
+      if review->>'state' is distinct from 'verified' then raise exception 'review_required'; end if;
+      assessment_id := gen_random_uuid();
+      perform public.save_research_assessment(p_project,r.memo_id,p_actor,actor_email,review||jsonb_build_object(
+        'id',assessment_id,'claim',claim->'text','claim_context',claim->'text',
+        'evidence',jsonb_build_array(r.input->'evidence'->((claim->>'source')::int))));
+      assessment_ids := assessment_ids||jsonb_build_array(assessment_id);
+    end loop;
+    r.input := r.input||jsonb_build_object('assessment_ids',assessment_ids);
+    r.status := 'completed'; evt := 'approved';
+  else raise exception 'invalid_decision';
+  end if;
+  if r.status='completed' and (not exists(select 1 from public.research_memos m where m.id=r.memo_id
+      and m.project_id=p_project and m.finding=r.input->'versions'->-1->>'finding')
+      or (select count(*) from public.research_assessments a where a.memo_id=r.memo_id)<>6
+      or (select count(*) from public.research_assessments a where a.memo_id=r.memo_id and a.state='verified'
+        and (r.input->'assessment_ids') ? a.id::text)<>6) then evt := 'assessment_changed'; end if;
+  if evt in ('source_changed','assessment_changed','denied','invalid_output','unavailable','expired') then
+    r.status := 'partial';
+  end if;
+  if evt is not null then
+    r.input := jsonb_set(r.input,'{phase}',to_jsonb(phase));
+    if r.status='review' then
+      r.checkpoint := public.research_checkpoint(r,sources);
+      r.review_until := clock_timestamp()+interval '30 minutes';
+    elsif r.status<>'completed' then r.checkpoint := null; end if;
+    update public.agent_runs set status=r.status,input=r.input,job_id=r.job_id,revision=r.revision,
+      memo_id=r.memo_id,checkpoint=r.checkpoint,review_until=r.review_until,
+      events=r.events||jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('event',evt,'at',clock_timestamp(),
+        'revision',r.revision,'inputTokens',p_data->'inputTokens','outputTokens',p_data->'outputTokens',
+        'elapsedMs',p_data->'elapsedMs','checkpoint',p_data->'checkpoint')))
+      where id=r.id returning * into r;
+    if evt='sources_approved' then
+      insert into public.db_jobs(id,kind,max_attempts) values(r.job_id,'research.draft',1);
+    end if;
+  end if;
+  if worker then
+    if evt='preparing' then return r.input; end if;
+    return to_jsonb(r.status='running');
+  end if;
+  -- Retain the private original for recovery, but never serve its conclusions
+  -- without the exact supporting authorities.
+  if sources is null then r.input := jsonb_set(r.input,'{versions}','[]'::jsonb); end if;
+  return jsonb_build_object('id',r.id,'status',r.status,'revision',r.revision,'input',r.input,
+    'events',r.events,'checkpoint',r.checkpoint,'review_until',r.review_until,'memo_id',r.memo_id,
+    'model',profile->'model','passages',coalesce(sources,'[]'::jsonb));
+end;
+$$;
+revoke all on function public.research_ai_run(uuid,uuid,uuid,text,uuid,jsonb,jsonb,jsonb,boolean) from public,anon,authenticated;
+grant execute on function public.research_ai_run(uuid,uuid,uuid,text,uuid,jsonb,jsonb,jsonb,boolean) to service_role;
+
+-- Migration date: 2026-12-21
+-- Keep the historical origin on the product, even if the source is withdrawn.
+-- The private run ID and reviewer decisions never travel with a shared draft.
+alter table public.work_products add column if not exists research_memo_id uuid;
+alter table public.work_products add column if not exists research_revision integer;
+create unique index if not exists work_products_memo_origin on public.work_products(research_memo_id)
+  where research_memo_id is not null;
+
+create or replace function public.research_memo_workspace(
+  p_project uuid,p_org uuid,p_actor uuid,p_action text,p_id uuid,p_data jsonb,
+  p_case jsonb,p_catalog jsonb,p_enabled boolean
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  result jsonb;
+  memo uuid;
+  product uuid;
+  saved jsonb;
+  actor_email text;
+begin
+  if p_action not in ('list','start','read','cancel','retry','draft','revise','assess','approve','folio')
+    then raise no_data_found; end if;
+  -- The underlying decision locks the run and rechecks the editor, tenant,
+  -- approved finding, assessment set and catalog in this transaction.
+  result := public.research_ai_run(p_project,p_org,p_actor,
+    case when p_action='folio' then 'read' else p_action end,p_id,p_data,p_case,p_catalog,p_enabled);
+  if p_action='list' then
+    return (select coalesce(jsonb_agg(item || jsonb_build_object(
+        'phase',r.input->>'phase','last_event',r.events->-1->>'event',
+        'updated_at',r.events->-1->>'at') order by ord),'[]'::jsonb)
+      from jsonb_array_elements(result) with ordinality as items(item,ord)
+      join public.agent_runs r on r.id=(item->>'id')::uuid);
+  end if;
+  memo := (result->>'memo_id')::uuid;
+  if memo is not null then
+    select id into product from public.work_products where project_id=p_project and research_memo_id=memo;
+  end if;
+  if p_action='folio' then
+    if result->>'status' is distinct from 'completed' or memo is null or result->>'checkpoint' is null
+      or result->>'checkpoint' is distinct from p_data->>'checkpoint'
+      or result->>'revision' is distinct from p_data->>'revision' then
+      raise exception 'current_memo_approval_required';
+    end if;
+    if product is null then
+      select email into strict actor_email from auth.users where id=p_actor;
+      saved := public.save_work_product_version(p_project,null,p_actor,actor_email,jsonb_build_object(
+        'request_id',gen_random_uuid(),'expected_version_id',null,'sources','[]'::jsonb,
+        'title','Electronic offer and acceptance · Ontario · '||left(memo::text,8),
+        'body',result->'input'->'versions'->-1->>'finding',
+        'scope','Synthetic Ontario exercise as of '||(result->'input'->>'as_of'),
+        'assumptions','Working copy of research memo '||memo::text||'. Review all changes independently.'));
+      product := (saved->'work_product'->>'id')::uuid;
+      update public.work_products set research_memo_id=memo,research_revision=(result->>'revision')::integer
+        where id=product and project_id=p_project;
+      update public.agent_runs set events=events||jsonb_build_array(jsonb_build_object(
+        'event','folio_created','at',clock_timestamp(),'revision',revision))
+        where id=p_id returning events into strict saved;
+      result := jsonb_set(result,'{events}',saved);
+    end if;
+  end if;
+  return result || jsonb_build_object('folio_id',product);
+end;
+$$;
+
+-- Matter readers can check a shared draft without reading any private run.
+create or replace function public.research_folio_current(
+  p_project uuid,p_actor uuid,p_product uuid,p_catalog jsonb
+) returns boolean language sql security definer set search_path='' as $$
+  select exists(
+    select 1 from public.work_products w
+      join public.projects p on p.id=w.project_id
+      join public.organizations o on o.id=p.org_id and o.deleted_at is null
+      join public.research_memos m on m.id=w.research_memo_id and m.project_id=p.id
+      join public.agent_runs r on r.memo_id=m.id and r.project_id=p.id and r.org_id=o.id
+    where p.id=p_project and w.id=p_product and r.status='completed' and r.revision=w.research_revision
+      and public.project_access_role(p.id,p.user_id,p.org_id,p_actor::text,
+          (select email from auth.users where id=p_actor)) is not null
+      and m.finding=r.input->'versions'->-1->>'finding'
+      and r.input->>'catalog_hash'=encode(sha256(convert_to(public.research_run_sources(r.input,p_catalog)::text,'UTF8')),'hex')
+      and (select count(*) from public.research_assessments a where a.memo_id=m.id)=6
+      and (select count(*) from public.research_assessments a where a.memo_id=m.id
+          and a.state='verified' and (r.input->'assessment_ids') ? a.id::text)=6
+  );
+$$;
+revoke all on function public.research_memo_workspace(uuid,uuid,uuid,text,uuid,jsonb,jsonb,jsonb,boolean),
+  public.research_folio_current(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.research_memo_workspace(uuid,uuid,uuid,text,uuid,jsonb,jsonb,jsonb,boolean),
+  public.research_folio_current(uuid,uuid,uuid,jsonb) to service_role;
+
+-- Migration date: 2026-12-21
+-- Navigation metadata only. Content and decisions still use the pinned workflow RPCs.
+create or replace function public.matter_agent_runs(
+  p_project uuid, p_actor uuid, p_memo_org uuid, p_pending boolean, p_before uuid
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  matter public.projects%rowtype;
+  allow_memo boolean := false;
+  cursor_time timestamptz;
+  contract constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
+    "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
+  memo constant jsonb := '{"workflow":"research-ai@1","agent":"research@2","policy":"ontario-local@1","provider":"ollama","model":"qwen2.5:3b","max_output_tokens":112}';
+begin
+  select * into strict matter from public.projects where id=p_project for share;
+  if coalesce(public.project_access_role(p_project,matter.user_id,matter.org_id,p_actor::text,
+    (select email from auth.users where id=p_actor)), '') not in ('owner','editor') then
+    raise no_data_found;
+  end if;
+  if p_memo_org is not null and p_memo_org=matter.org_id then
+    allow_memo := public.routing_editor(p_project,p_memo_org,p_actor);
+  end if;
+  if p_before is not null then
+    select created_at into strict cursor_time from public.agent_runs
+      where id=p_before and project_id=p_project and actor_id=p_actor
+      and org_id is not distinct from matter.org_id and (definition=contract or (allow_memo and definition=memo));
+  end if;
+  return (select coalesce(jsonb_agg(item order by created_at desc,id desc),'[]'::jsonb)
+    from (
+      select id, created_at, status, revision, review_until, events->-1->>'event' as last_event,
+        case when definition=contract then 'contract' else 'memo' end as agent,
+        case when definition=contract then input->>'product_id' end as product_id,
+        case when definition=contract then input->>'version_id' end as version_id,
+        case when definition=memo then input->>'phase' end as phase
+      from public.agent_runs
+      where project_id=p_project and actor_id=p_actor and org_id is not distinct from matter.org_id
+        and (definition=contract or (allow_memo and definition=memo))
+        and (not p_pending or (status='review' and checkpoint is not null and review_until>statement_timestamp()))
+        and (p_before is null or (created_at,id)<(cursor_time,p_before))
+      order by created_at desc,id desc limit 26
+    ) item);
+end;
+$$;
+revoke all on function public.matter_agent_runs(uuid,uuid,uuid,boolean,uuid) from public,anon,authenticated;
+grant execute on function public.matter_agent_runs(uuid,uuid,uuid,boolean,uuid) to service_role;
+
+-- Migration date: 2026-12-21
+-- A private setup references an existing run. Never duplicate the report,
+-- document text, credentials or editor grants in the configuration.
+create table if not exists public.notice_agents (
+  source_run uuid primary key references public.agent_runs(id) on delete cascade,
+  revision integer not null check (revision > 0),
+  task text not null check (length(task) between 3 and 140),
+  minimum_days integer not null check (minimum_days between 0 and 999),
+  state text not null check (state in ('draft','tested','active','failed')),
+  updated_at timestamptz not null default clock_timestamp()
+);
+alter table public.notice_agents enable row level security;
+revoke all on public.notice_agents from public,anon,authenticated,service_role;
+
+-- Retain the identity of the exact setup revision used for each private report.
+create table if not exists public.notice_agent_launches (
+  run_id uuid primary key references public.agent_runs(id) on delete cascade,
+  source_run uuid not null references public.notice_agents(source_run) on delete cascade,
+  revision integer not null,
+  minimum_days integer not null,
+  created_at timestamptz not null default clock_timestamp()
+);
+alter table public.notice_agent_launches enable row level security;
+revoke all on public.notice_agent_launches from public,anon,authenticated,service_role;
+
+create or replace function public.private_notice_agents(p_project uuid,p_actor uuid,p_data jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  matter public.projects%rowtype;
+  original public.agent_runs%rowtype;
+  setup public.notice_agents%rowtype;
+  action text := p_data->>'action';
+  source uuid := (p_data->>'source_run')::uuid;
+  expected integer := (p_data->>'revision')::integer;
+  result jsonb;
+  finding jsonb;
+  procedure_config jsonb;
+  blocked boolean;
+  excess integer;
+  started uuid;
+  contract constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
+    "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
+begin
+  select * into strict matter from public.projects where id=p_project for share;
+  if coalesce(public.project_access_role(p_project,matter.user_id,matter.org_id,p_actor::text,
+    (select email from auth.users where id=p_actor)), '') not in ('owner','editor') then raise no_data_found; end if;
+  if action='list' then
+    return (select coalesce(jsonb_agg(row_data order by created_at desc),'[]'::jsonb)
+      from (select r.id as source_run,r.created_at,a.revision,a.task,a.minimum_days,a.state,v.workflow,v.revision as preset_revision,
+          r.input->>'product_id' as product_id,r.input->>'version_id' as version_id
+        from public.agent_runs r left join public.notice_agents a on a.source_run=r.id
+        left join public.agent_preset_copies c on c.source_run=a.source_run
+        left join public.agent_presets v on v.id=c.preset_id
+        where r.project_id=p_project and r.actor_id=p_actor and r.org_id is not distinct from matter.org_id
+          and r.definition=contract and r.status='completed'
+          and not exists(select 1 from public.notice_agent_launches l where l.run_id=r.id)
+        order by (a.source_run is not null) desc,r.created_at desc limit 50) row_data);
+  end if;
+
+  select * into strict original from public.agent_runs r where r.id=source and r.actor_id=p_actor
+    and r.project_id=p_project and r.org_id is not distinct from matter.org_id and r.definition=contract
+    and r.status='completed' and not exists(select 1 from public.notice_agent_launches l where l.run_id=r.id)
+    for update;
+  select * into setup from public.notice_agents where source_run=source for update;
+  if expected is distinct from coalesce(setup.revision,0) then raise exception 'stale_setup'; end if;
+  if action='save' then
+    insert into public.notice_agents(source_run,revision,task,minimum_days,state)
+      values(source,expected+1,p_data->>'task',(p_data->>'minimum_days')::integer,'draft')
+      on conflict(source_run) do update set revision=excluded.revision,task=excluded.task,
+        minimum_days=excluded.minimum_days,state='draft',updated_at=clock_timestamp()
+      returning * into setup;
+    return to_jsonb(setup);
+  end if;
+  if setup.source_run is null then raise no_data_found; end if;
+  if action='disable' then
+    update public.notice_agents set state='draft',revision=revision+1,updated_at=clock_timestamp()
+      where source_run=source returning * into setup;
+    return to_jsonb(setup);
+  end if;
+  if not public.notice_run_evidence_current(original) then raise exception 'evidence_changed'; end if;
+  finding := original.input->'finding';
+  excess := greatest(0,(finding->'amendment'->>'days')::integer-(finding->'rule'->>'ceiling_days')::integer);
+  if excess is distinct from (finding->>'excess_days')::integer then raise exception 'inconsistent_evidence'; end if;
+  select v.workflow into procedure_config from public.agent_preset_copies c
+    join public.agent_presets v on v.id=c.preset_id where c.source_run=source;
+  blocked := coalesce(procedure_config#>>'{team,critic}',original.input#>>'{handoff,critic}','')='completeness-critic@1'
+             and finding->>'missing_schedule' is not null;
+  if action='test' and setup.state<>'active' then
+    update public.notice_agents set state=case when not blocked and excess>=minimum_days then 'tested' else 'failed' end,
+      updated_at=clock_timestamp() where source_run=source returning * into setup;
+    return to_jsonb(setup)||jsonb_build_object('sample',finding);
+  end if;
+  if blocked or excess<setup.minimum_days then raise exception 'condition_failed'; end if;
+  if action='enable' and setup.state='tested' then
+    update public.notice_agents set state='active',updated_at=clock_timestamp() where source_run=source returning * into setup;
+    return to_jsonb(setup);
+  end if;
+  if action='run' and setup.state='active' then
+    perform pg_advisory_xact_lock(hashtextextended((p_data->>'request_id'),19));
+    if exists(select 1 from public.agent_runs r where r.actor_id=p_actor and r.project_id=p_project
+      and r.request_id=(p_data->>'request_id')::uuid and not exists(
+        select 1 from public.notice_agent_launches l where l.run_id=r.id
+          and l.source_run=source and l.revision=expected)) then raise exception 'request_conflict'; end if;
+    result := public.contract_notice_run(p_project,p_actor,(original.input->>'product_id')::uuid,
+      (original.input->>'version_id')::uuid,null,'delegate',jsonb_build_object(
+        'request_id',p_data->>'request_id','goal','check_notice_ceiling','finding',finding,'snapshot',original.input->'snapshot')
+        || case when procedure_config is not null then jsonb_build_object('team',procedure_config->'team')
+           when original.input#>>'{handoff,critic}' is null then '{}'::jsonb
+           else jsonb_build_object('team',jsonb_build_object(
+             'drafting',original.input#>'{handoff,drafting}','critic',original.input#>'{handoff,critic}',
+             'max_passes',original.input#>'{handoff,max_passes}')) end);
+    started := (result->>'id')::uuid;
+    if not exists(select 1 from public.notice_agent_launches l where l.run_id=started
+      and l.source_run=source and l.revision=expected) then
+      if result->>'status' is distinct from 'queued' or jsonb_array_length(result->'events')<>1 then
+        raise exception 'request_conflict';
+      end if;
+      insert into public.notice_agent_launches(run_id,source_run,revision,minimum_days)
+        values(started,source,expected,setup.minimum_days);
+    end if;
+    return to_jsonb(setup)||jsonb_build_object('run_id',started);
+  end if;
+  raise exception 'invalid_transition';
+end;
+$$;
+revoke all on function public.private_notice_agents(uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.private_notice_agents(uuid,uuid,jsonb) to service_role;
+
+-- Migration date: 2026-12-22
+-- A personal installation is unique within its origin workspace. No document,
+-- role, provider secret or execution permission travels with a definition.
+create table if not exists public.agent_installations (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid not null references auth.users(id) on delete cascade,
+  org_id uuid references public.organizations(id) on delete cascade,
+  builder_draft jsonb,
+  resource text not null check (resource in ('contract-notice@1','research-ai@1')),
+  installed_at timestamptz not null default clock_timestamp(),
+  removed_at timestamptz,
+  unique nulls not distinct (actor_id,org_id,resource)
+);
+create table if not exists public.agent_presets (
+  workflow jsonb,
+  id uuid primary key default gen_random_uuid(),
+  installation_id uuid not null references public.agent_installations(id) on delete cascade,
+  name text not null check (length(name) between 3 and 80),
+  minimum_days integer not null check (minimum_days between 0 and 999),
+  revision integer not null check (revision>0),
+  created_at timestamptz not null default clock_timestamp(),
+  unique (installation_id,revision)
+);
+create table if not exists public.agent_preset_copies (
+  source_run uuid primary key references public.notice_agents(source_run) on delete cascade,
+  preset_id uuid not null references public.agent_presets(id) on delete cascade,
+  created_at timestamptz not null default clock_timestamp()
+);
+alter table public.agent_installations enable row level security;
+alter table public.agent_presets enable row level security;
+alter table public.agent_preset_copies enable row level security;
+revoke all on public.agent_installations,public.agent_presets,public.agent_preset_copies
+  from public,anon,authenticated,service_role;
+
+create or replace function public.agent_library(p_actor uuid,p_org uuid,p_memo uuid,p_data jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  op text := p_data->>'action';
+  resource_key text := p_data->>'resource';
+  installation public.agent_installations%rowtype;
+  preset public.agent_presets%rowtype;
+  active_revision integer;
+  candidate jsonb := p_data->'input';
+  trial jsonb := candidate->'sample';
+  choices jsonb := candidate#>'{workflow,team}';
+  outcome jsonb;
+  excess integer;
+  source_id uuid;
+  matter_id uuid;
+  email_address text;
+  memo_allowed boolean := false;
+  overview jsonb;
+  contract constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
+    "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
+  memo constant jsonb := '{"workflow":"research-ai@1","agent":"research@2","policy":"ontario-local@1","provider":"ollama","model":"qwen2.5:3b","max_output_tokens":112}';
+begin
+  select email into strict email_address from auth.users where id=p_actor;
+  if p_org is not null then
+    perform 1 from public.org_members m join public.organizations o on o.id=m.org_id
+      where m.org_id=p_org and m.user_id=p_actor and o.deleted_at is null and o.kind<>'personal'
+      for share of m,o;
+    if not found then raise no_data_found; end if;
+    if p_memo is not null then memo_allowed := public.routing_editor(p_memo,p_org,p_actor); end if;
+  end if;
+  if resource_key='research-ai@1' and not memo_allowed then raise no_data_found; end if;
+
+  if op='install' then
+    insert into public.agent_installations as i(actor_id,org_id,resource) values(p_actor,p_org,resource_key)
+    on conflict(actor_id,org_id,resource) do update
+      set removed_at=null,installed_at=excluded.installed_at where i.removed_at is not null;
+  elsif op='remove' then
+    update public.agent_installations set removed_at=clock_timestamp()
+      where actor_id=p_actor and org_id is not distinct from p_org
+        and resource=resource_key and removed_at is null;
+  elsif op in ('draft','test','discard','save','restore','copy') then
+    select * into strict installation from public.agent_installations
+      where actor_id=p_actor and org_id is not distinct from p_org
+        and resource='contract-notice@1' and removed_at is null for update;
+    select coalesce(max(revision),0) into active_revision from public.agent_presets
+      where installation_id=installation.id;
+    if active_revision is distinct from (p_data->>'revision')::integer then raise exception 'stale_preset'; end if;
+    -- The installation lock serializes tests, edits, activation and restore.
+    -- Issue a new ID on every edit or test. Only the stored tested input can become a version.
+    if installation.builder_draft->>'id' is distinct from p_data->>'draft_id' then
+      raise exception 'stale_draft';
+    end if;
+    if op in ('draft','test') then
+      if jsonb_typeof(candidate) is distinct from 'object' or choices is null or trial is null
+        or (candidate - array['name','minimum_days','sample','workflow']) <> '{}'::jsonb
+        or ((candidate->'workflow') - array['instructions','team']) <> '{}'::jsonb
+        or (choices - array['drafting','critic','max_passes','comparison']) <> '{}'::jsonb
+        or (trial - array['original','amended','ceiling','missing_schedule']) <> '{}'::jsonb
+        or coalesce(length(candidate->>'name'),0) not between 3 and 80
+        or coalesce(length(candidate#>>'{workflow,instructions}'),501)>500
+        or coalesce(candidate->>'minimum_days','') !~ '^[0-9]{1,3}$'
+        or coalesce(choices->>'drafting','') not in ('findings-drafting@1','work-product-drafting@1')
+        or coalesce(choices->>'critic','') not in ('terms-critic@1','completeness-critic@1')
+        or coalesce(choices->>'max_passes','') !~ '^[1-5]$'
+        or (choices ? 'comparison' and choices->>'comparison' is distinct from 'notice-change@1')
+        or coalesce(trial->>'original','') !~ '^[1-9][0-9]{0,2}$'
+        or coalesce(trial->>'amended','') !~ '^[1-9][0-9]{0,2}$'
+        or coalesce(trial->>'ceiling','') !~ '^[1-9][0-9]{0,2}$'
+        or jsonb_typeof(trial->'missing_schedule') is distinct from 'boolean' then
+        raise exception 'invalid_builder_input';
+      end if;
+      if op='test' then
+        excess := greatest(0,(trial->>'amended')::integer - (trial->>'ceiling')::integer);
+        outcome := jsonb_build_object('excess',excess,
+          'delta',case when choices ? 'comparison' then (trial->>'amended')::integer - (trial->>'original')::integer end,
+          'status',case
+            when choices->>'critic'='completeness-critic@1' and (trial->>'missing_schedule')::boolean then 'missing_schedule'
+            when excess<(candidate->>'minimum_days')::integer then 'below_minimum'
+            else 'passed' end);
+      end if;
+      update public.agent_installations set builder_draft=candidate ||
+        jsonb_build_object('id',gen_random_uuid(),'result',outcome) where id=installation.id;
+    elsif op in ('save','discard') then
+      if installation.builder_draft is null then raise exception 'missing_draft'; end if;
+      if op='save' then
+        candidate := installation.builder_draft;
+        if candidate#>>'{result,status}' is distinct from 'passed' then raise exception 'test_required'; end if;
+        insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
+          values(installation.id,candidate->>'name',(candidate->>'minimum_days')::integer,active_revision+1,candidate->'workflow');
+      end if;
+      update public.agent_installations set builder_draft=null where id=installation.id;
+    else
+      select * into strict preset from public.agent_presets
+        where id=(p_data->>'preset_id')::uuid and installation_id=installation.id;
+      if op='restore' then
+        insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
+          values(installation.id,preset.name,preset.minimum_days,active_revision+1,preset.workflow);
+      else
+        if preset.revision<>active_revision then raise exception 'stale_preset'; end if;
+        source_id := (p_data->>'source_run')::uuid;
+        select project_id into strict matter_id from public.agent_runs where id=source_id
+          and actor_id=p_actor and org_id is not distinct from p_org and definition=contract;
+        -- This RPC rechecks edit rights, version, actor and completion. Revision zero
+        -- refuses to overwrite an existing setup. The new draft needs a real test.
+        perform public.private_notice_agents(matter_id,p_actor,jsonb_build_object(
+          'action','save','source_run',source_id,'revision',0,'task',preset.name,'minimum_days',preset.minimum_days));
+        insert into public.agent_preset_copies(source_run,preset_id) values(source_id,preset.id);
+      end if;
+    end if;
+  elsif op<>'list' then raise exception 'invalid_action';
+  end if;
+
+  -- Apply the same role and exact definition checks as matter_agent_runs.
+  -- Select only navigation metadata, never excerpts, checkpoint tokens or prompts.
+  with visible as (
+    select r.id,r.project_id,p.name as matter,r.created_at,r.status,r.review_until,
+      r.checkpoint is not null and r.status='review' and r.review_until>statement_timestamp() as pending,
+      case when r.definition=contract then 'contract' else 'memo' end as agent,
+      case when r.definition=contract then r.input->>'product_id' end as product_id,
+      case when r.definition=contract then r.input->>'version_id' end as version_id
+    from public.agent_runs r join public.projects p on p.id=r.project_id
+    where r.actor_id=p_actor and r.org_id is not distinct from p_org and p.org_id is not distinct from p_org
+      and (r.definition=contract or (memo_allowed and r.project_id=p_memo and r.definition=memo))
+      and public.project_access_role(p.id,p.user_id,p.org_id,p_actor::text,email_address) in ('owner','editor')
+  )
+  select jsonb_build_object(
+    'recent',array(select to_jsonb(v) from visible v order by created_at desc,id desc limit 10),
+    'pending',array(select to_jsonb(v) from visible v where pending order by review_until,id limit 10),
+    'pending_count',(select count(*) from visible where pending),
+    'sources',array(select to_jsonb(v) from visible v where agent='contract' and status='completed'
+      and not exists(select 1 from public.notice_agents n where n.source_run=v.id)
+      and not exists(select 1 from public.notice_agent_launches l where l.run_id=v.id)
+      order by created_at desc,id desc limit 25)
+  ) into overview;
+  return overview || jsonb_build_object(
+    'memo_project',case when memo_allowed then p_memo end,
+    'installed',array(select resource from public.agent_installations
+      where actor_id=p_actor and org_id is not distinct from p_org and removed_at is null
+        and (resource='contract-notice@1' or memo_allowed) order by resource),
+    'draft',(select builder_draft from public.agent_installations i where i.actor_id=p_actor
+      and i.org_id is not distinct from p_org and i.resource='contract-notice@1' and i.removed_at is null),
+    'versions',array(select jsonb_build_object('id',v.id,'name',v.name,'minimum_days',v.minimum_days,'revision',v.revision,'workflow',v.workflow)
+      from public.agent_presets v join public.agent_installations i on i.id=v.installation_id
+      where i.actor_id=p_actor and i.org_id is not distinct from p_org and i.removed_at is null
+        and i.resource='contract-notice@1' order by v.revision desc limit 20),
+    'copied_to',matter_id
+  );
+end;
+$$;
+revoke all on function public.agent_library(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.agent_library(uuid,uuid,uuid,jsonb) to service_role;
+
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
   ('20260421_01_docx_editing.sql'),
@@ -14045,5 +15541,18 @@ insert into public.schema_migrations (filename) values
   ('20261215_04_research_memo_successors.sql'),
   ('20261217_01_work_product_notice_evidence.sql'),
   ('20261217_02_work_product_reviews.sql'),
-  ('20261217_03_work_product_approved_exports.sql')
+  ('20261217_03_work_product_approved_exports.sql'),
+  ('20261219_01_governed_research_runs.sql'),
+  ('20261219_02_agent_filing_checkpoints.sql'),
+  ('20261220_01_contract_notice_runs.sql'),
+  ('20261220_02_notice_intake.sql'),
+  ('20261220_03_assistant_routing.sql'),
+  ('20261221_01_assistant_matter_memory.sql'),
+  ('20261221_02_live_research_memo.sql'),
+  ('20261221_03_research_memo_folio.sql'),
+  ('20261221_04_matter_agent_runs.sql'),
+  ('20261221_05_private_notice_agents.sql'),
+  ('20261222_01_agent_library.sql'),
+  ('20261223_01_notice_review_teams.sql'),
+  ('20261223_02_agent_builder.sql')
 on conflict (filename) do nothing;

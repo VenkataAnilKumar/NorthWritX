@@ -189,3 +189,16 @@ describe("matter drafts", () => {
         await act(async () => { pending.resolve({ ...read(2), idempotent: false }); await saving; });
     });
 });
+
+it("loads the linked Folio draft once in Strict Mode and keeps a changed origin blocked after saving", async () => {
+    const { result } = renderHook(() => useMatterDrafts("a", true, "draft"), { wrapper: StrictMode });
+    await waitFor(() => expect(result.current.fields.body).toBe("Text 1"));
+    expect(api.readWorkProduct).toHaveBeenCalledTimes(1);
+    expect(api.readWorkProduct).toHaveBeenCalledWith("a", "draft", undefined);
+    act(() => result.current.setFields(old => ({ ...old, body: "Edited" })));
+    vi.mocked(api.saveWorkProduct).mockResolvedValue({ ...read(2), idempotent: false, evidence_status: "changed_or_unavailable" });
+    await act(async () => { await result.current.save(); });
+    expect(result.current.selected?.evidence_status).toBe("changed_or_unavailable");
+    await act(async () => { await result.current.exportSelected(); });
+    expect(api.exportWorkProduct).not.toHaveBeenCalled();
+});

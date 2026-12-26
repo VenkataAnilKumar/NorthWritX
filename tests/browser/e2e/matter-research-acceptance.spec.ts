@@ -111,6 +111,27 @@ test("matter research opens an exact historical passage after reload", async ({ 
     await page.getByRole("button", { name: "Newer memos" }).click();
     await expect(page.getByRole("link", { name: question, exact: true })).toHaveCount(1);
 
+    await page.getByLabel("Research question").fill("How is consent established in the 2025 exercise?");
+    await dateField.fill("2025-06-01");
+    await page.getByRole("button", { name: "Find passage" }).click();
+    const contents = "Synthetic parties agreed to email.";
+    await page.getByLabel("Finding").fill(contents);
+    await research.getByRole("button", { name: "Start source check" }).click();
+    await research.getByRole("button", { name: "Approve and save memo" }).click();
+    const panel = research.getByRole("region", { name: "Test filing" });
+    await panel.getByRole("button", { name: "Review test filing" }).click();
+    await expect(panel.getByText("File memo · Revision 1")).toBeVisible();
+    await expect(panel.getByText("Isolated test archive")).toBeVisible();
+    await expect(panel.getByText("Synthetic review team")).toBeVisible();
+    await expect(panel.locator("pre")).toContainText(contents);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await panel.getByRole("button", { name: "Approve test filing" }).click();
+    await expect(panel.getByText("Test filing confirmed.")).toBeVisible({ timeout: 20000 });
+    const receipt = await panel.getByText(/^Receipt · /).innerText();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(panel.getByText(receipt, { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Approve test filing" })).toHaveCount(0);
+
     await page.goto(`/projects/${fixture.unavailableMatterId}/research`, { waitUntil: "domcontentloaded" });
     await expect(research.getByRole("status")).toHaveText("Research is unavailable for this Matter.");
     await expect(page.getByRole("button", { name: "Research", exact: true })).toHaveCount(0);
@@ -251,6 +272,36 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
     await research.getByRole("link", { name: "Open predecessor memo" }).click();
     await expect(page).toHaveURL(memoUrl);
     await expect(citeCheck.getByText(context, { exact: true })).toBeVisible();
+    const runStarted = performance.now();
+    await page.goto(`/projects/${fixture.matterId}/assistant/chat`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: "Check sources for a research memo" }).click();
+    const runQuestion = "Which provision addresses consent to email?";
+    await page.getByLabel("Research question").fill(runQuestion);
+    await page.getByLabel("As-of date").fill("2026-11-25");
+    await openProvisions.click();
+    await page.getByLabel("Finding").fill("Examine section 3.");
+    await research.getByRole("button", { name: "Start source check" }).click();
+    await expect(page).toHaveURL(/run=[0-9a-f-]+/);
+    const runUrl = page.url();
+    await expect(research.getByText("Ready for review")).toBeVisible({ timeout: 20000 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
+    await research.getByRole("link", { name: "Back to research" }).click();
+    await research.getByRole("link", { name: runQuestion }).click();
+    await expect(page).toHaveURL(runUrl);
+    await research.getByRole("button", { name: "Revise finding" }).click();
+    const revised = "See section 3(1) for the consent requirement.";
+    await research.getByLabel("Revised finding").fill(revised);
+    await research.getByRole("button", { name: "Check revision" }).click();
+    await expect(research.getByText(revised, { exact: true })).toBeVisible();
+    await research.getByRole("button", { name: "Approve and save memo" }).click({ timeout: 20000 });
+    await expect(research.getByText("Memo saved", { exact: true })).toBeVisible();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await research.getByText("Run history", { exact: true }).click();
+    await expect(research.getByText(/Revision 2 · Approved and saved/)).toBeVisible();
+    await research.getByRole("link", { name: "Open saved memo" }).click();
+    await expect(research.getByText(revised, { exact: true })).toBeVisible();
+    await expect(research.getByText(notice, { exact: true })).toHaveCount(5);
     if (process.env.NORTHWRIT_BROWSER_REPORT) {
         const platform = await page.evaluate(() => navigator.platform);
         await fs.writeFile(process.env.NORTHWRIT_BROWSER_REPORT, JSON.stringify({
@@ -260,7 +311,8 @@ test("Ontario research saves and reopens an attributed statute memo", async ({ p
                 scope_and_save_ms: Math.round(memoSaved - scopeStarted),
                 citecheck_save_and_reopen_ms: Math.round(citationsStarted - memoSaved),
                 exact_citations_ms: Math.round(citationsReopened - citationsStarted),
-                stale_request_and_successor_ms: Math.round(performance.now() - citationsReopened),
+                stale_request_and_successor_ms: Math.round(runStarted - citationsReopened),
+                source_check_ms: Math.round(performance.now() - runStarted),
             },
         }), { mode: 0o600 });
     }

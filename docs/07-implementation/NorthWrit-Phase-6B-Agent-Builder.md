@@ -1,0 +1,42 @@
+# Phase 6B · Private Contract Review builder
+
+## Requirements and research
+
+[AG05 and AG09](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance) cover authoring, testing and version control. A lawyer reviewing supplier amendments needs to distinguish the increase from the original term from the excess above a playbook ceiling. They also need a way to preserve a reminder for counsel without circulating it to Matter readers.
+
+On December 23, 2026 we reviewed [Legora Skills](https://legora.com/product/skills), [Harvey Agents](https://www.harvey.ai/platform/agents), [Clio](https://www.clio.com/features/legal-ai-software/) and [Filevine](https://www.filevine.com/). Legora describes reusable working methods. Harvey presents task-specific legal workflows. Clio and Filevine connect work to matters and team procedures. NorthWrit adopts a reusable procedure with explicit inputs and a separate test in the destination Matter. The earlier preset stored a label and a threshold. Its browser calculation could not establish which revision the user had tested.
+
+## Design
+
+The [user guide](../guides/user-guide.md#install-and-reuse-a-starter) follows LexHub → My Agents → Agent Builder → Matter → Build Agent. Each installation holds one private draft. A lawyer can leave and reopen it, test it with synthetic numbers, then save a passing version. A failed test stays available for correction. Discarding an edit restores the last stored values. Discarding the stored draft returns to the saved version.
+
+| Step | Decision and check |
+| --- | --- |
+| Compare notice periods | Original 30 days and amendment 47 days give a signed change of +17. The optional `notice-change@1` calculation also supports decreases. |
+| Apply the ceiling | A ceiling of 45 gives an excess of 2. A minimum of 3 stops this example. A minimum of 2 permits preparation. |
+| Select the report | Choose findings only or proposed wording when above the ceiling. Choose how to treat a reviewer-reported missing schedule and limit attempts to one through five. |
+| Review privately | Read the private instructions, evidence and report. Only an explicit save shares the report. Folio approval remains separate. |
+
+The sample checks the arithmetic, threshold and reported schedule policy. It uses no Matter documents, model tokens or external accounts. The [review team](NorthWrit-Phase-6B-Review-Teams.md) checks actual citations and report text during a private run. Counsel still determines which amendment governs and whether material is missing.
+
+## Architecture and recovery
+
+- The [editor](../../apps/web/src/app/components/agents/NoticeStudio.tsx) invalidates the displayed result on edits. The [service](../../apps/api/src/modules/agent-library/agentLibrary.service.ts) accepts a closed set of steps, up to 500 characters of private guidance and numeric sample terms. Guidance is displayed as text. It cannot issue commands or grant access.
+- The [migration](../../apps/api/migrations/20261223_02_agent_builder.sql) serializes updates on the signed-in user's installation. Every draft write and test replaces the draft ID. Saving a version requires the current draft ID, expected preset revision and a passing server result. A competing write fails. Refresh and inspect the current draft before retrying. Previous saved versions can be restored as new revisions.
+- A copy references an immutable version and a completed review belonging to the same editor and workspace. It carries the workflow, instructions, name and threshold. Synthetic examples and document grants stay behind. Local name and threshold edits require another evidence test. A launch uses the copied team and the job checks its calculated change against the pinned clauses. Reviewer instructions appear in the private setup and pending review, outside the shared report.
+- Existing versions without a workflow retain the source review's team. Apply the migration and update API and workers before the web client. Older clients must refresh to save with the new draft ID. Removing the installation hides its draft and versions. Disable existing Matter copies separately to prevent new launches. Preserve the schema and compatible workers for in-flight reviews.
+
+## Verification
+
+Run each command separately from the repository root with the isolated services and a private work directory. Use synthetic data only.
+
+```sh
+node apps/api/scripts/verify-source-journey.cjs --agent-builder --work-root "$WORK" --evidence "$WORK/builder.json"
+node apps/api/scripts/verify-source-journey.cjs --agent-library-browser --schema-baseline 459e5e5 --work-root "$WORK" --evidence "$WORK/builder-web.json"
+```
+
+- The first database run exposed a JSON field selection error. Grouping the workflow lookup before subtracting allowed keys fixed validation. The [fresh database run](../../apps/api/scripts/verify-matter-agents.cjs) then passed all five checks, including rejected client results and tools, stale edits, failed samples, restoration, copy independence and a worker-generated 17-day change. The report excluded the private reminder.
+- The [Chromium workflow](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed all three connected checks after upgrading from `459e5e5`. It reopened a draft, checked a failed minimum and missing schedule, versioned a passing example, tested the copy, enabled it, opened the private result and stopped the run. It also exercised a 390-pixel viewport and the other activity entry points.
+- The targeted suites passed 91 API tests and 54 web tests. The connected run used Linux Chromium and Next.js development mode. Windows and a production web build were outside this check.
+
+This increment covers the Contract Review starter. Free-form workflow graphs, executable model instructions, external tools and firm publishing remain open. The broader Phase 6B acceptance requirements still apply.
