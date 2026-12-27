@@ -15,7 +15,7 @@ Home order — **Assistant · Matters · Library · Workflows · Agents · LexHu
 | Library | Reusable files, templates, playbooks and firm knowledge | Existing files/templates/playbooks; governed firm knowledge remains planned |
 | Workflows | Repeatable review and drafting processes | Existing saved workflows and reviews; expanded capabilities remain planned |
 | Agents | Find a Matter, choose an agent and resume private work | Overview, My Agents, Agent Builder, Teams, Runs, Approvals and Resources |
-| LexHub | Discover, evaluate and install resources | Discover, Agents and Installed for eligible NorthWrit Official starters |
+| LexHub | Discover, evaluate and install resources | Discover and Installed for eligible NorthWrit Official starters |
 
 Settings, role-restricted Administration and Account remain at the bottom. In the target design, workflows may invoke agents, and runs can be linked to the relevant matter. These interactions require implementation and acceptance. A workflow defines a repeatable process; an agent is an execution capability with its own access, lifecycle and review controls.
 
@@ -67,7 +67,7 @@ These are not all delivered today. Existing playbook, tabular review, document-v
 
 Assistant is the proposed entry point for the Master Agent. Use Agents to manage Skills, specialist configuration and run history. [Agent and workflow design](NorthWrit-Agent-Workflows.md)
 
-Today `/agents` shows private activity across accessible Matters and keeps existing Matter links. Lawyers can [save and reopen a notice workflow](../07-implementation/NorthWrit-Phase-6B-Agent-Builder.md), choose a comparison step and test synthetic terms before choosing a completed review. The Matter copy requires editor rights and a separate evidence test. The sections below describe the wider target.
+Today `/agents` shows private activity across accessible Matters and keeps existing Matter links. Lawyers can [save and reopen a notice workflow](../07-implementation/NorthWrit-Phase-6B-Agent-Builder.md), choose a comparison step and test synthetic terms before choosing a private or saved review. The Matter copy requires editor rights and a separate evidence test. The sections below describe the wider target.
 
 | Proposed tab | Primary task |
 | --- | --- |

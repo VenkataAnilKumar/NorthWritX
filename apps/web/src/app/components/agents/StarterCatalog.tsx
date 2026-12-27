@@ -40,11 +40,18 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
     const items = starters.filter(item => (!installedView || data.installed.includes(item.id)) &&
         [item.name, item.skill, item.purpose, item.scope, item.publisher, item.id,
             item.id === "contract-notice@1" ? savedPreset?.name : ""].join(" ").toLowerCase().includes(query));
+    // Activity belongs to the starter. A run may have used a different
+    // version or no preset at all.
+    const activity = mine ? items.flatMap(item => {
+        const run = data.recent.find(row => item.id === "contract-notice@1"
+            ? row.agent === "contract" : row.agent === "memo" && row.project_id === data.memo_project);
+        return run ? [{ item, run }] : [];
+    }) : [];
     const title = mine ? "My Agents" :
-        installedView ? "Installed in this workspace" : view === "discover" ? "Discover legal agents" : "Agent catalog";
+        installedView ? "Installed in this workspace" : "Discover legal agents";
     const description = mine ? "Start a private review or pick up where you left off."
         : installedView ? "Manage your personal installations. Existing Matter setups stay in place."
-        : "Inspect a skill before installing it. Installation never opens files or starts a run.";
+        : "Add a shortcut to My Agents. This won’t open files, grant access or start a run.";
 
     return <section className="space-y-5">
         <AgentPageIntro title={title} description={description}>
@@ -61,8 +68,6 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                 const installed = data.installed.includes(item.id);
                 const contract = item.id === "contract-notice@1";
                 const Icon = item.icon;
-                const recent = mine && data.recent.find(row => contract ? row.agent === "contract"
-                    : row.agent === "memo" && row.project_id === data.memo_project);
                 const preset = contract && savedPreset;
                 return <article key={item.id} className={"agent-paper " + (installedView ? "flex flex-col" :
                     "grid items-center gap-2 @3xl:grid-cols-2 @3xl:gap-5")}>
@@ -80,13 +85,13 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                             <Settings2 className="mt-0.5 shrink-0" size={16} aria-hidden />
                             {"revision" in preset ? "Version " + preset.revision : "Private draft"} · {preset.name}
                         </p>}
-                        {(contract || installedView) && <StarterDetails item={item} expanded={view === "agents"} />}
+                        {(contract || installedView) && <StarterDetails item={item} expanded={false} />}
                         <div className="mt-auto flex flex-wrap items-center gap-4">
                             {mine ? <>
                                 <StarterLinks item={item} installed={installed} />
                             </> : !installed ?
-                                <PillButtonUI tone="black" className="agent-action" disabled={busy} onClick={() => void change({ action: "install", resource: item.id })}>
-                                    <Plus size={16} aria-hidden />Install {item.name}
+                                <PillButtonUI tone="black" className="agent-action" aria-label={"Add to My Agents · " + item.name} disabled={busy} onClick={() => void change({ action: "install", resource: item.id })}>
+                                    <Plus size={16} aria-hidden />Add to My Agents
                                 </PillButtonUI>
                                 : <>
                                     <Link className={link} href="/agents?view=mine"><Check size={16} aria-hidden /> Open My Agents</Link>
@@ -104,20 +109,24 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                                 </>}
                         </div>
                     </div>
-                    {recent && <Link href={runPath(recent)} prefetch={false} className="agent-last-run">
-                        <Clock3 size={16} aria-hidden />
-                        <span className="min-w-0 flex-1">
-                            <span className="block text-xs text-muted-foreground">Latest run · {recent.matter}</span>
-                            {activityLabel(recent)}
-                        </span>
-                        <ArrowRight size={16} aria-hidden />
-                    </Link>}
                     {!installedView && <div className="min-w-0 p-2">
                         {contract ? <NoticeExample /> : <div className="p-3"><StarterDetails item={item} expanded /></div>}
                     </div>}
                 </article>;
             })}
         </div>
+        {activity.length > 0 && <section aria-label="Recent activity" className="space-y-2">
+            <h3 className="font-serif text-2xl">Recent activity</h3>
+            {activity.map(({ item, run }) =>
+                <Link key={item.id} href={runPath(run)} prefetch={false} className="agent-last-run">
+                    <Clock3 size={16} aria-hidden />
+                    <span className="min-w-0 flex-1">
+                        <span className="block font-medium">Latest {item.name} · {run.matter}</span>
+                        {activityLabel(run)}
+                    </span>
+                    <ArrowRight size={16} aria-hidden />
+                </Link>)}
+        </section>}
         {mine && data.installed.length > 0 && <Link className={link} href="/lexhub?view=installed">Manage installations in LexHub <ArrowUpRight size={15} aria-hidden /></Link>}
     </section>;
 }

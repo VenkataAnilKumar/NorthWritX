@@ -19,7 +19,7 @@ import { NoticeStudio } from "./NoticeStudio";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
     runs: "Runs", approvals: "Approvals", resources: "Resources" };
-const lexhub = { discover: "Discover", agents: "Agents", installed: "Installed" };
+const lexhub = { discover: "Discover", installed: "Installed" };
 export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     const { accountId, workspaceId: workspace } = useWorkspace();
     return <div className="agent-shell flex h-full min-h-0 flex-1 flex-col overflow-hidden">

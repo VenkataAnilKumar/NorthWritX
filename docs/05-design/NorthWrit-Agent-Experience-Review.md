@@ -1,6 +1,8 @@
 # NorthWrit agent experience review
 
-27 December 2026 · Phase 6B · Reviewed revision `1c20e27` · Recommendations only
+27 December 2026 · Phase 6B · Reviewed revision `1c20e27` · Findings at the reviewed revision
+
+**Follow-up.** The [Phase 6B implementation](../07-implementation/NorthWrit-Phase-6B-Agent-Builder.md) addresses these six findings. Private reuse now starts from inspected evidence in a review awaiting a decision. It still requires a prepared review. The findings below describe the original behavior.
 
 **Pause new Agent Builder sections.** A lawyer should be able to answer one question confidently. Does the amendment exceed the client's notice limit, by how much, and where can I verify it? NorthWrit already has a useful answer. The front door promises a wider review and the return path can suggest the wrong history.
 

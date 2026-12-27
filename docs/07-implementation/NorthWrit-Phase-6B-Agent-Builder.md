@@ -23,6 +23,8 @@ The sample checks the arithmetic, threshold and reported schedule policy. It use
 
 ## Notice task preview
 
+Manual controls are available immediately. **Describe changes** opens the optional text editor. A valid proposal replaces the editable rule controls until **Apply changes** or **Cancel preview**. The original settings remain available in the comparison.
+
 **AG05 · December 27, 2026.** A reviewer can [describe a notice review](../guides/user-guide.md#describe-a-notice-review) without retyping the settings into several fields. The [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#task-interpretation) records the supported wording. We checked [Clio](https://www.clio.com/features/legal-ai-software/) and [Harvey Agents](https://www.harvey.ai/platform/agents) for describing a task and reviewing its configuration, [Legora](https://legora.com/product/skills) for reusable methods and [Filevine](https://www.filevine.com/lois/) for repeatable team procedures. NorthWrit limits this first increment to the existing rule-based notice review.
 
 The [local parser](../../apps/web/src/app/lib/noticeProposal.ts) matches complete sentences and rejects ambiguous, unsupported or conflicting instructions. The [preview](../../apps/web/src/app/components/agents/NoticeTask.tsx) pairs each proposed change with its wording and labels manual adjustments. The confirmation leaves the reviewer, attempt limit, sample inputs and private guidance unchanged. Focus moves to the proposal, back to the request on cancellation and to the preset name on application.
@@ -40,10 +42,20 @@ The task text stays in component state. Preview and application make no API call
 
 - The [editor](../../apps/web/src/app/components/agents/NoticeStudio.tsx) invalidates the displayed result on edits. The [service](../../apps/api/src/modules/agent-library/agentLibrary.service.ts) accepts a closed set of steps, up to 500 characters of private guidance and numeric sample terms. Guidance is displayed as text. It cannot issue commands or grant access.
 - The [migration](../../apps/api/migrations/20261223_02_agent_builder.sql) serializes updates on the signed-in user's installation. Every draft write and test replaces the draft ID. Saving a version requires the current draft ID, expected preset revision and a passing server result. A competing write fails. Refresh and inspect the current draft before retrying. Previous saved versions can be restored as new revisions.
-- A copy requires the latest saved version and an eligible completed original Contract Review in the destination Matter belonging to the same editor and workspace. The picker shows up to 25 recent reviews without an existing setup. A new Matter needs its first completed review before copying. It carries the workflow, instructions, name and threshold. Synthetic examples and document grants stay behind. Local name and threshold edits require another evidence test. A launch uses the copied team and the job checks its calculated change against the pinned clauses. Reviewer instructions appear in the private setup and pending review, outside the shared report.
+- A copy requires the latest saved version and an eligible original Contract Review in the same workspace and Matter as the evidence. [Copy eligibility](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#copying-into-a-matter) includes unexpired private reviews. The lawyer can reuse evidence without sharing the first report. The copy carries the workflow, instructions, name and threshold. Synthetic examples and document grants stay behind. Local name and threshold edits require another evidence test. A launch uses the copied team and the job checks its calculated change against the pinned clauses. Reviewer instructions appear in the private setup and pending review, outside the shared report.
 - Existing versions without a workflow retain the source review's team. Apply the migration and update API and workers before the web client. Older clients must refresh to save with the new draft ID. Removing the installation hides its draft and versions. Disable existing Matter copies separately to prevent new launches. Preserve the schema and compatible workers for in-flight reviews.
 
 ## Verification
+
+### Agent experience refinement · December 27, 2026
+
+The [six review findings](../05-design/NorthWrit-Agent-Experience-Review.md) were exercised with synthetic data on Linux, starting from `a9a5e43` with the local changes applied. The [database checks](../../apps/api/scripts/verify-matter-agents.cjs) passed on a fresh schema and an upgrade from `459e5e5` (six checks each). A private copy left the source report unshared. Incorrect checkpoints, another account, duplicate copy and an expired source failed. Retrying reset the setup to draft. Cancellation removed the source from the setup list.
+
+The [signed-in Chromium journey](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed on both schemas using the development web server, API and worker. It exercised the unsupported audit request, mixed task, retained instructions, optional preview, private evidence inspection, cancellation, copy, activation, run and history. The final removal of a duplicate shortcut was checked in component tests and a separate browser render. This work used a rule-based comparison. Live inference, Windows and lawyer usability testing were outside this run.
+
+The focused suites passed 84 web and 47 API tests. Automated checks of eight component states at 320, 390, 1050 and 1440 pixels found no horizontal page overflow or axe violations under the tested WCAG 2.0 and 2.1 A and AA rules. Those layout checks used stubbed services.
+
+### Reproduce the database and browser checks
 
 Run each command separately from the repository root with the isolated services and a private work directory. Use synthetic data only.
 

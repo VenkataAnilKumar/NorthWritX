@@ -29,7 +29,8 @@ const command = z.discriminatedUnion("action", [
     z.object({ action: z.enum(["draft", "test"]), ...base, draft_id: z.string().uuid().nullable(), input }).strict(),
     z.object({ action: z.enum(["save", "discard"]), ...base, draft_id: z.string().uuid() }).strict(),
     z.object({ action: z.literal("restore"), ...preset }).strict(),
-    z.object({ action: z.literal("copy"), ...preset, source_run: z.string().uuid() }).strict(),
+    z.object({ action: z.literal("copy"), ...preset, source_run: z.string().uuid(),
+        private_checkpoint: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
 ]) satisfies z.ZodType<AgentLibraryAction>;
 
 export async function agentLibrary(db: Db, actor: string, workspace: string, change?: { input: unknown }):

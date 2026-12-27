@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUp, BookOpen, ChevronRight, Files, FileText, FolderOpen, ListChecks, Slash, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpen, ChevronRight, Files, FileText, FolderOpen, Slash, X } from "lucide-react";
 import type { AgentLibrary } from "@northwrit/contracts";
 import { WorkspaceGreeting, WorkspaceWaves } from "../shared/WorkspaceGreeting";
 import { MatterDirectory } from "./MatterDirectory";
@@ -10,11 +10,10 @@ import { runPath } from "./AgentActivity";
 import { activityLabel } from "./RunSummary";
 import { agentStarters } from "./starters";
 
-const prompts = [
-    { label: "Compare agreements", icon: Files, task: "Compare the notice periods in the agreement and amendment." },
-    { label: "Check against a playbook", icon: BookOpen, task: "Check the amended notice period against the playbook limit." },
-    { label: "Review a notice clause", icon: ListChecks, task: "Review the notice clause and identify any excess over the limit." },
-];
+// Only infer a complete, supported request. A shared noun such as
+// "agreement" is not consent to narrow a different task to a notice check.
+const noticeRequest = /^(?:please )?(?:compare|review|check) (?:the )?(?:amended )?notice(?: (?:periods?|clauses?))?(?: against (?:the |my )?playbook(?: limit)?| in (?:the )?agreement and (?:the )?amendment)?[.?]?$/i;
+const disclosureRequest = /\b(?:e-?mail|send|share|forward|publish|notify|deliver)\b/i;
 
 type Matter = { id: string; name: string };
 type Panel = "context" | "skills" | "plan" | null;
@@ -34,13 +33,12 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
     const source = data?.sources.find(row => row.id === sourceId && row.project_id === matter?.id);
     const path = matter ? "/projects/" + encodeURIComponent(matter.id) : "";
     const skills = agentStarters(path, !!data?.memo_project && data.memo_project === matter?.id);
-    const normalized = task.toLowerCase();
-    // Saved evidence belongs to Contract Review. Resolve every other explicit
-    // choice against the skills still available for the selected Matter.
+    const request = task.trim().replace(/\s+/g, " ");
     const selection = skills.find(item => item.id === selectedSkill);
-    const skill = sourceId ? skills[0] : selectedSkill ? selection : skills.find(item => normalized.includes(item.skill.toLowerCase()) ||
-        normalized.includes(item.name.toLowerCase())) ??
-        (/\b(notice|playbook|agreement|amendment)\b/.test(normalized) ? skills[0] : undefined);
+    const match = skills.find(item => item.skill.toLowerCase() === request.toLowerCase()
+        || (item.id === "research-ai@1" && item.name.toLowerCase() === request.toLowerCase()));
+    const skill = sourceId ? skills[0] : selection ?? match ?? (noticeRequest.test(request) ? skills[0] : undefined);
+    const mixed = disclosureRequest.test(request) && /\bnotice\b/i.test(request);
 
     function selectTask(value: string) {
         setTask(value);
@@ -54,9 +52,9 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
         const draft = task.replace(contextTrigger, "$1");
         selectTask(run && !draft.trim() ? skills[0].skill : draft);
     }
-    function chooseSkill(item: typeof skills[number]) {
-        const draft = task.replace(skillTrigger, "$1");
-        const keepDraft = draft.trim() && !skills.some(skill => skill.skill === draft.trim());
+    function chooseSkill(item: typeof skills[number], fromPicker = true) {
+        const draft = fromPicker ? task.replace(skillTrigger, "$1") : task;
+        const keepDraft = draft.trim();
         setSelectedSkill(keepDraft ? item.id : undefined);
         if (item.id !== "contract-notice@1") setSourceId(undefined);
         selectTask(keepDraft ? draft : item.skill);
@@ -98,6 +96,7 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
                         onChange={event => {
                             const value = event.target.value;
                             setTask(value);
+                            setSelectedSkill(undefined);
                             setPanel(contextTrigger.test(value) ? "context" : skillTrigger.test(value) ? "skills" : null);
                         }} />
                     <span className="sr-only" id={hintId}>Type @ for sources or / for skills. Press Down Arrow to enter the options, or Escape to close.</span>
@@ -153,8 +152,14 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
                     </>}
                     {panel === "plan" && <div role="status" className="space-y-2">
                         {sourceId && !source ? <p>This saved review is unavailable. Choose a current source.</p>
-                            : skill && matter ? <>
+                            : mixed && !selection ? <>
+                                <p>This skill can compare notice periods. It cannot send or share a report.</p>
+                                <button type="button" className="agent-action" onClick={() => chooseSkill(skills[0], false)}>
+                                    Compare notice periods only
+                                </button>
+                            </> : skill && matter ? <>
                                 <h3 className="font-medium">{skill.name} · {matter.name}</h3>
+                                {skill.id === "contract-notice@1" && <p>This checks notice periods against a playbook limit. It cannot contact the supplier.</p>}
                                 <p>{source ? "Open the saved evidence in Agent Builder and test it before enabling a private run." : skill.inputs}</p>
                                 <p>{skill.output}</p>
                                 <p className="text-xs text-muted-foreground">Your text helps select a fixed skill locally. No instructions or documents have been sent.</p>
@@ -162,24 +167,21 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
                                     ? path + "/agents?view=builder&source=" + encodeURIComponent(source.id) : skill.href}>
                                     {source ? "Open saved setup" : "Continue to " + skill.name}<ArrowRight size={15} aria-hidden />
                                 </Link>
-                            </> : <p>No matching skill. Choose a skill above or <Link className="underline" href="/assistant">open Assistant</Link> for a different task.</p>}
+                            </> : <p>No matching skill. Choose a specific skill or <Link className="underline" href="/assistant">open Assistant</Link> for a different task.</p>}
                     </div>}
                 </div>}
-                <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-                    {prompts.map(({ label, task, icon: Icon }) => <button key={label} type="button" className="agent-chip" onClick={() => {
-                        setSelectedSkill(undefined);
-                        selectTask(task);
-                    }}>
-                        <Icon size={17} aria-hidden />{label}
-                    </button>)}
-                </div>
+                {!selection && !sourceId && !(panel === "plan" && (skill || mixed)) && <div className="mt-6 flex justify-center">
+                    <button type="button" className="agent-chip" onClick={() => chooseSkill(skills[0], false)}>
+                        <Files size={17} aria-hidden />Compare notice periods
+                    </button>
+                </div>}
             </div>
         </div>
         <div className="mx-auto mt-[clamp(30px,6vh,74px)] max-w-[862px] px-5 pb-8 sm:px-[25px]">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-[26px] leading-tight">Recent work</h2>
                 <Link className="flex items-center gap-2 text-[13px] font-medium text-[var(--workspace-accent)] hover:underline" href="/agents?view=runs">
-                    View all runs <ArrowRight size={16} aria-hidden />
+                    Recent runs <ArrowRight size={16} aria-hidden />
                 </Link>
             </div>
             {!data ? <p className="text-muted-foreground">Recent work appears when the workspace is available.</p> :

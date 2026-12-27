@@ -350,7 +350,7 @@ alter role supabase_auth_admin set search_path=auth;`);
     if (builderOnly) {
         await startWorker();
         const contractStarter = await require('./verify-matter-agents.cjs').prepareAgents({
-            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser, sql,
+            a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser, teamBrowser, sql,
         });
         if (libraryBrowser) await check(teamBrowser ? 'Configure, check and share a team report in Chromium' : 'LexHub installation, versioned setup and private Matter handoff in Chromium', async () => {
             await call(a, '/user/onboarding', {});

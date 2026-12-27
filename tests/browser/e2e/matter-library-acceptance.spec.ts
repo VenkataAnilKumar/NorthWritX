@@ -47,6 +47,22 @@ test("install, configure and run a private notice preset through LexHub", async 
     await button("Review task").click();
     await expect(link("Continue to Contract Review")).toHaveAttribute("href", /\/drafts\?intake=notice$/);
     await button("Close task options").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const auditTask = "Check the audit rights in the agreement.";
+    await taskBox.fill(auditTask);
+    await button("Review task").click();
+    await expect(link("Continue to Contract Review")).toHaveCount(0);
+    await expect(link("open Assistant")).toHaveAttribute("href", "/assistant");
+    await button("Compare notice periods").press("Enter");
+    await expect(taskBox).toHaveValue(auditTask);
+    await expect(taskBox).toBeFocused();
+    await taskBox.fill("Compare the notice periods and email the supplier.");
+    await button("Review task").click();
+    await expect(link("Continue to Contract Review")).toHaveCount(0);
+    await button("Compare notice periods only").click();
+    await button("Review task").click();
+    await expect(link("Continue to Contract Review")).toHaveAttribute("href", /drafts\?intake=notice$/);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(main.locator(`a[href="/projects/${fixture.matterId}/agents?view=catalog"]`)).toBeVisible();
     await button("New task").click();
     await expect(taskBox).toHaveValue("");
@@ -66,7 +82,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     const hub = primary.getByRole("button", { name: "LexHub" });
     await hub.focus();
     await hub.press("Enter");
-    await expect(button("Install Contract Review")).toBeVisible({ timeout: 60000 });
+    await expect(button("Add to My Agents · Contract Review")).toBeVisible({ timeout: 60000 });
     await expect(hub).toHaveAttribute("aria-current", "page");
     await expect(page).toHaveTitle("LexHub | NorthWrit");
     await expect(main.getByText("NorthWrit", { exact: true })).toBeVisible();
@@ -83,7 +99,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     await search.fill("unavailable");
     await button("Clear search").click();
     await expect(search).toBeFocused();
-    await button("Install Contract Review").click();
+    await button("Add to My Agents · Contract Review").click();
     await link("Open My Agents").click();
     await link("Configure preset").click();
     await main.getByLabel("Preset name").fill("Supplier notice");
@@ -101,6 +117,8 @@ test("install, configure and run a private notice preset through LexHub", async 
     });
     const task = main.getByRole("textbox", { name: "Describe a notice review" });
     const minimum = main.getByLabel("Minimum days above the ceiling");
+    await expect(task).toBeHidden();
+    await button("Describe changes").click();
     await task.fill("Show findings only. Email the supplier.");
     await button("Review setup").click();
     await expect(main.getByRole("heading", { name: "Clarify your request" })).toBeFocused();
@@ -112,7 +130,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     await button("Use example").click();
     await button("Review setup").press("Enter");
     await expect(main.getByRole("heading", { name: "Proposed settings" })).toBeFocused();
-    await expect(minimum).toHaveValue("1");
+    await expect(minimum).toHaveCount(0);
     expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.keyboard.press("Tab");
     await expect(button("Apply changes")).toBeFocused();
@@ -134,13 +152,14 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(main.getByLabel("Review specialist")).toHaveValue("completeness-critic@1");
     await button("Test example").click();
     await expect(button("Save private version")).toBeEnabled();
+    await button("Describe changes").click();
     await task.fill("At least 4 days above the playbook limit.");
     await button("Review setup").click();
     const proposed = main.getByLabel("Proposed minimum days above the limit");
     await expect(proposed).toHaveValue("4");
     await proposed.fill("3");
     await expect(main.getByText("Manually adjusted")).toBeVisible();
-    await expect(minimum).toHaveValue("2");
+    await expect(minimum).toHaveCount(0);
     await button("Apply changes").click();
     await expect(minimum).toHaveValue("3");
     await expect(button("Save private version")).toBeDisabled();
@@ -169,13 +188,21 @@ test("install, configure and run a private notice preset through LexHub", async 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(main.getByText("NorthWrit", { exact: true })).toBeInViewport();
     expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await main.getByLabel("Completed review without a setup").selectOption({ index: 1 });
+    const source = main.getByLabel("Review without a setup");
+    await source.selectOption({ index: 1 });
+    await expect(main.getByText("The notice period is 30 days.", { exact: true })).toBeVisible();
+    await expect(main.getByText(/The report stays private/)).toBeVisible();
+    await button("Cancel copy").click();
+    await expect(source).toHaveValue("");
+    await source.selectOption({ index: 1 });
     await button("Copy to Matter draft").click();
     await expect(page).toHaveURL(url => url.pathname === "/projects/" + fixture.matterId + "/agents"
         && url.searchParams.has("source"), { timeout: 30000 });
     await expect(main.getByLabel("Agent name")).toHaveValue("Supplier notice", { timeout: 30000 });
     await expect(button("Enable for me")).toBeDisabled();
     await expect(main.getByText("Copied workflow · Version 1")).toBeVisible();
+    const original = await link("Inspect private review").getAttribute("href");
+    expect(original).toBeTruthy();
     await button("Test setup").click();
     await button("Enable for me").click();
     await button("Run privately").click();
@@ -186,6 +213,11 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(main.getByText(/Attempt 1 of 2/)).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 950 });
     const run = page.url();
+    // The copy and the new run left both sharing decisions pending.
+    await page.goto(original!, { waitUntil: "domcontentloaded" });
+    await expect(button("Save report to Matter")).toBeVisible();
+    await button("Stop run").click();
+    await expect(main.getByText(/Stopped · Attempt/)).toBeVisible();
     const matterNav = main.getByRole("navigation", { name: "Agents", exact: true });
     await matterNav.getByRole("link", { name: "Approvals" }).click();
     await main.getByRole("link", { name: /Review sharing/ }).click();
@@ -260,7 +292,8 @@ test("install, configure and run a private notice preset through LexHub", async 
         await expect(dialog.getByText("No decisions waiting for you.")).toBeVisible();
         await dialog.getByRole("button", { name: "Runs", exact: true }).click();
         const stopped = dialog.getByRole("link", { name: /Stopped.*Open run/ });
-        await expect(stopped).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
+        await expect(stopped).toHaveCount(2);
+        await expect(stopped.first()).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
         await expect(button("Agent activity")).toBeFocused();
@@ -271,7 +304,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     await nav.getByRole("link", { name: "My Agents", exact: true }).click();
     await expect(main.getByText("Version 1 · Supplier notice")).toBeVisible({ timeout: 30000 });
     await main.getByRole("searchbox").fill("Supplier notice");
-    const latest = main.getByRole("link", { name: /Latest run.*Stopped/ });
+    const latest = main.getByRole("link", { name: /Latest Contract Review.*Stopped/ });
     await expect(latest).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
     await latest.click();
     await expect(page).toHaveURL(run, { timeout: 30000 });

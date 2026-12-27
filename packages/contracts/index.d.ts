@@ -1155,6 +1155,7 @@ export type MatterAgentPage = { items: MatterAgentRun[]; next: string | null };
 
 export type NoticeWorkflow = { instructions: string; team: NoticeTeam };
 export type NoticeAgentSource = {
+    private_until?: string | null;
     workflow?: NoticeWorkflow | null;
     preset_revision?: number | null;
     source_run: string; product_id: string; version_id: string; created_at: string;
@@ -1187,6 +1188,7 @@ export type BuilderDraft = BuilderInput & {
 export type AgentLibrary = {
     draft?: BuilderDraft | null;
     recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
+    private_sources?: LibraryRun[];
     memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; copied_to: string | null;
 };
 export type AgentLibraryAction =
@@ -1194,4 +1196,4 @@ export type AgentLibraryAction =
     | { action: "draft" | "test"; revision: number; draft_id: string | null; input: BuilderInput }
     | { action: "save" | "discard"; revision: number; draft_id: string }
     | { action: "restore"; revision: number; preset_id: string }
-    | { action: "copy"; revision: number; preset_id: string; source_run: string };
+    | { action: "copy"; revision: number; preset_id: string; source_run: string; private_checkpoint?: string };

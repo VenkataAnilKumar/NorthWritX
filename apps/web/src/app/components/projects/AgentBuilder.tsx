@@ -53,16 +53,18 @@ export function AgentBuilder({ projectId, catalog = false, sourceId }: {
     }
     const source = selection ? sources.find(row => row.source_run === selection) : sources[0];
     if (!source) return <div className="space-y-3">
-        <h2 className="text-lg font-medium">{selection ? "Review unavailable" : "Start with a saved report"}</h2>
-        <p>Complete a Contract Review and save the report to this Matter. Then you can reuse its sources and playbook rule.</p>
+        <h2 className="text-lg font-medium">{selection ? "Review unavailable" : "Start with a notice review"}</h2>
+        <p>Prepare a private Contract Review. When it is ready, <Link className="underline" href="/agents?view=builder">copy a preset in Agent Builder</Link> without sharing the report.</p>
         <Link className="underline" href={path + "/drafts?intake=notice"}>Start Contract Review</Link>
     </div>;
     return <GlassCardUI><section aria-label="Build Agent" className="space-y-4 p-5 text-sm">
         <h2 className="text-lg font-medium">Build a private Contract Review agent</h2>
-        <p>Reuse the two notice clauses and playbook rule from one saved report. NorthWrit checks the evidence before every run.
+        <p>Reuse the two notice clauses and playbook rule from the chosen review. NorthWrit checks the evidence before every run.
             Each report stays private until you save it to the Matter.</p>
+        {source.private_until && <p>Private source · Review by {new Date(source.private_until).toLocaleString()}.
+            Stopping the source review or letting it expire blocks this setup.</p>}
         <div>
-            <FieldLabel htmlFor="agent-source">Saved review</FieldLabel>
+            <FieldLabel htmlFor="agent-source">Source review</FieldLabel>
             <select className={FORM_CONTROL_GLASS_CLASS} id="agent-source" disabled={busy} value={source.source_run}
                 onChange={event => setSelection(event.target.value)}>
                 {sources.map(row => <option key={row.source_run} value={row.source_run}>
@@ -70,7 +72,7 @@ export function AgentBuilder({ projectId, catalog = false, sourceId }: {
                 </option>)}
             </select>
         </div>
-        <Link className="inline-block underline" href={reviewUrl(path, source)}>Inspect saved review</Link>
+        <Link className="inline-block underline" href={reviewUrl(path, source)}>{source.private_until ? "Inspect private review" : "Inspect saved review"}</Link>
         <Setup key={source.source_run} source={source} projectId={projectId} path={path} busy={busy} setBusy={setBusy}
             refresh={refresh} update={result => setSources(sources.map(row => row === source ? {
                 ...row, task: result.task, minimum_days: result.minimum_days, revision: result.revision, state: result.state,

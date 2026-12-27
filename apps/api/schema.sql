@@ -15057,24 +15057,44 @@ begin
     (select email from auth.users where id=p_actor)), '') not in ('owner','editor') then raise no_data_found; end if;
   if action='list' then
     return (select coalesce(jsonb_agg(row_data order by created_at desc),'[]'::jsonb)
-      from (select r.id as source_run,r.created_at,a.revision,a.task,a.minimum_days,a.state,v.workflow,v.revision as preset_revision,
+      from (select r.id as source_run,r.created_at,
+          case when r.status='review' then r.review_until end as private_until,a.revision,a.task,a.minimum_days,a.state,v.workflow,v.revision as preset_revision,
           r.input->>'product_id' as product_id,r.input->>'version_id' as version_id
         from public.agent_runs r left join public.notice_agents a on a.source_run=r.id
         left join public.agent_preset_copies c on c.source_run=a.source_run
         left join public.agent_presets v on v.id=c.preset_id
         where r.project_id=p_project and r.actor_id=p_actor and r.org_id is not distinct from matter.org_id
-          and r.definition=contract and r.status='completed'
+          and r.definition=contract and (r.status='completed' or
+            (r.status='review' and r.review_until>statement_timestamp() and c.source_run is not null))
           and not exists(select 1 from public.notice_agent_launches l where l.run_id=r.id)
         order by (a.source_run is not null) desc,r.created_at desc limit 50) row_data);
   end if;
 
   select * into strict original from public.agent_runs r where r.id=source and r.actor_id=p_actor
     and r.project_id=p_project and r.org_id is not distinct from matter.org_id and r.definition=contract
-    and r.status='completed' and not exists(select 1 from public.notice_agent_launches l where l.run_id=r.id)
+    and r.status in ('completed','review') and not exists(select 1 from public.notice_agent_launches l where l.run_id=r.id)
     for update;
   select * into setup from public.notice_agents where source_run=source for update;
   if expected is distinct from coalesce(setup.revision,0) then raise exception 'stale_setup'; end if;
-  if action='save' then
+  -- A private source can only enter through an explicit library copy with a
+  -- checkpoint from the actor's full review. Listing never grants that right.
+  if original.status='review' then
+    if original.review_until is null or original.review_until<=clock_timestamp()
+      or original.prepared_report is null or original.checkpoint is null
+      or original.checkpoint is distinct from public.notice_run_checkpoint(original)
+      then raise exception 'stale_review'; end if;
+    if setup.source_run is null then
+      if action<>'copy' or original.checkpoint is distinct from p_data->>'private_checkpoint'
+        then raise exception 'review_required'; end if;
+    elsif not exists(select 1 from public.agent_preset_copies where source_run=source) then
+      raise no_data_found;
+    end if;
+  elsif p_data->>'private_checkpoint' is not null then
+    raise exception 'review_changed';
+  end if;
+  if action='copy' and (expected is distinct from 0 or not public.notice_run_evidence_current(original))
+    then raise exception 'stale_source'; end if;
+  if action in ('save','copy') then
     insert into public.notice_agents(source_run,revision,task,minimum_days,state)
       values(source,expected+1,p_data->>'task',(p_data->>'minimum_days')::integer,'draft')
       on conflict(source_run) do update set revision=excluded.revision,task=excluded.task,
@@ -15273,10 +15293,11 @@ begin
         source_id := (p_data->>'source_run')::uuid;
         select project_id into strict matter_id from public.agent_runs where id=source_id
           and actor_id=p_actor and org_id is not distinct from p_org and definition=contract;
-        -- This RPC rechecks edit rights, version, actor and completion. Revision zero
+        -- Recheck the actor, edit rights, review state and evidence. Revision zero
         -- refuses to overwrite an existing setup. The new draft needs a real test.
         perform public.private_notice_agents(matter_id,p_actor,jsonb_build_object(
-          'action','save','source_run',source_id,'revision',0,'task',preset.name,'minimum_days',preset.minimum_days));
+          'action','copy','source_run',source_id,'private_checkpoint',p_data->>'private_checkpoint',
+          'revision',0,'task',preset.name,'minimum_days',preset.minimum_days));
         insert into public.agent_preset_copies(source_run,preset_id) values(source_id,preset.id);
       end if;
     end if;
@@ -15300,6 +15321,10 @@ begin
     'recent',array(select to_jsonb(v) from visible v order by created_at desc,id desc limit 10),
     'pending',array(select to_jsonb(v) from visible v where pending order by review_until,id limit 10),
     'pending_count',(select count(*) from visible where pending),
+    'private_sources',array(select to_jsonb(v) from visible v where agent='contract' and pending
+      and not exists(select 1 from public.notice_agents n where n.source_run=v.id)
+      and not exists(select 1 from public.notice_agent_launches l where l.run_id=v.id)
+      order by created_at desc,id desc limit 25),
     'sources',array(select to_jsonb(v) from visible v where agent='contract' and status='completed'
       and not exists(select 1 from public.notice_agents n where n.source_run=v.id)
       and not exists(select 1 from public.notice_agent_launches l where l.run_id=v.id)
@@ -15322,6 +15347,21 @@ end;
 $$;
 revoke all on function public.agent_library(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.agent_library(uuid,uuid,uuid,jsonb) to service_role;
+
+-- Retrying an expired review must never reactivate an earlier passing test.
+create or replace function public.invalidate_notice_setup()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  update public.notice_agents set state='draft',revision=revision+1,updated_at=clock_timestamp()
+    where source_run=new.id;
+  return new;
+end;
+$$;
+revoke all on function public.invalidate_notice_setup() from public,anon,authenticated,service_role;
+drop trigger if exists invalidate_notice_setup on public.agent_runs;
+create trigger invalidate_notice_setup after update of revision on public.agent_runs
+  for each row when (old.revision is distinct from new.revision and old.definition->>'workflow'='contract-notice@1')
+  execute function public.invalidate_notice_setup();
 
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
@@ -15554,5 +15594,6 @@ insert into public.schema_migrations (filename) values
   ('20261221_05_private_notice_agents.sql'),
   ('20261222_01_agent_library.sql'),
   ('20261223_01_notice_review_teams.sql'),
-  ('20261223_02_agent_builder.sql')
+  ('20261223_02_agent_builder.sql'),
+  ('20261227_01_private_review_reuse.sql')
 on conflict (filename) do nothing;
