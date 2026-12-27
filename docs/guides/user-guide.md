@@ -15,6 +15,8 @@ Select **Agents** below **Workflows**. **Overview** shows the task box, your thr
 3. Select the up arrow (**Review task**) to check the proposed procedure and inputs. NorthWrit matches your wording locally to a fixed procedure. Use **Assistant** for an open-ended question.
 4. Follow the link to check the evidence or test a saved setup. Starting a private run and sharing its result each require a separate decision. **New task** clears the composer.
 
+**Keyboard shortcuts.** At the end of a task, type a space followed by `@` or `/`. Press **Down Arrow** to move to the first saved review, Matter search or available skill. Use **Tab** to move between options and **Enter** to select a button. **Escape** returns to the task without changing your text. A selected saved review stays attached as you edit. Use **Remove saved review** to detach it while keeping your task and Matter.
+
 ### Choose a Contract Review team
 
 1. Open **Agents → Teams**. Choose **Findings Drafting** for a cited comparison or **Work Product Drafting** to include suggested wording when the amendment exceeds the notice ceiling.

@@ -36,7 +36,11 @@ test("install, configure and run a private notice preset through LexHub", async 
     expect(await main.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.setViewportSize({ width: 1440, height: 900 });
     await taskBox.fill("/");
-    await main.getByText("Notice period comparison", { exact: true }).click();
+    await taskBox.press("ArrowDown");
+    const noticeSkill = main.getByRole("button", { name: /Notice period comparison/ });
+    await expect(noticeSkill).toBeFocused();
+    await noticeSkill.press("Enter");
+    await expect(taskBox).toBeFocused();
     await expect(taskBox).toHaveValue("Notice period comparison");
     await main.getByRole("button", { name: "Choose a Matter" }).click();
     await button("Use this Matter").first().click();

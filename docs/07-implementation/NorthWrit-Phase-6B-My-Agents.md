@@ -29,6 +29,14 @@ The directory uses existing workspace pagination and role checks. Selecting a Ma
 
 The final sidebar accessibility and spacing changes were checked separately. All 127 targeted tests, web and browser type checks and scoped web lint passed. Isolated Chromium renders with synthetic state showed no page overflow at 320, 390, 1024 or 1440 pixels. Automated accessibility scans found no violations in those overview states, including dark mode at 1440 pixels. Windows and live inference were outside this check.
 
+### Keyboard access and draft retention · AG02
+
+A reviewer should be able to add a skill or reuse a saved review without retyping a task or sending it to a service. [Legora Skills](https://legora.com/product/skills) informed the two shortcuts. The [W3C keyboard guidance](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) informed Down Arrow and Escape. NorthWrit keeps native multiline editing, a search field and buttons. Only an unmodified Down Arrow at the end of the task enters the open picker.
+
+The task, selected skill and review identifier stay in memory. Recheck skill availability for the chosen Matter. A saved review always opens its own Contract Review setup. Removing a selection closes its previous proposal. No new API, storage or model call is needed.
+
+On December 27, 17 Agents page tests passed, including draft retention, saved-review removal and focus restoration. Isolated Chromium checks at 390 and 1440 pixels used synthetic state to exercise selection, dismissal and the intake link. Automated accessibility scans reported no violations in the tested picker and proposal states. The earlier connected run used pointer selection. The new keyboard assertion still needs a connected rerun.
+
 ## Workspace installation and reuse · December 22, 2026
 
 **Requirement.** An editor who applies the same notice threshold to multiple clients needs to reuse the rule without carrying one Matter’s sources into another. The outcome is one personal installation after duplicate requests, a versioned preset and a separate, untested draft for each selected review. On December 22 we revisited [Harvey Agents](https://www.harvey.ai/platform/agents) and [Legora Skills](https://legora.com/product/skills). Task-led discovery and repeatable procedures inform the design. Clio and Filevine returned HTTP 403. The implementation uses NorthWrit components and permissions.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUp, BookOpen, ChevronRight, Files, FileText, FolderOpen, ListChecks, Slash, X } from "lucide-react";
 import type { AgentLibrary } from "@northwrit/contracts";
@@ -19,8 +19,14 @@ const prompts = [
 type Matter = { id: string; name: string };
 type Panel = "context" | "skills" | "plan" | null;
 
+const contextTrigger = /(^|\s)@$/;
+const skillTrigger = /(^|\s)\/$/;
+
 export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFocus: boolean }) {
     const input = useRef<HTMLTextAreaElement>(null);
+    const options = useRef<HTMLDivElement>(null);
+    const hintId = useId();
+    const [selectedSkill, setSelectedSkill] = useState<string>();
     const [task, setTask] = useState("");
     const [matter, setMatter] = useState<Matter>();
     const [sourceId, setSourceId] = useState<string>();
@@ -29,7 +35,10 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
     const path = matter ? "/projects/" + encodeURIComponent(matter.id) : "";
     const skills = agentStarters(path, !!data?.memo_project && data.memo_project === matter?.id);
     const normalized = task.toLowerCase();
-    const skill = skills.find(item => normalized.includes(item.skill.toLowerCase()) ||
+    // Saved evidence belongs to Contract Review. Resolve every other explicit
+    // choice against the skills still available for the selected Matter.
+    const selection = skills.find(item => item.id === selectedSkill);
+    const skill = sourceId ? skills[0] : selectedSkill ? selection : skills.find(item => normalized.includes(item.skill.toLowerCase()) ||
         normalized.includes(item.name.toLowerCase())) ??
         (/\b(notice|playbook|agreement|amendment)\b/.test(normalized) ? skills[0] : undefined);
 
@@ -41,7 +50,16 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
     function choose(context: Matter, run?: string) {
         setMatter(context);
         setSourceId(run);
-        selectTask(run ? skills[0].skill : task.replace(/@$/, ""));
+        if (run || (matter && matter.id !== context.id)) setSelectedSkill(undefined);
+        const draft = task.replace(contextTrigger, "$1");
+        selectTask(run && !draft.trim() ? skills[0].skill : draft);
+    }
+    function chooseSkill(item: typeof skills[number]) {
+        const draft = task.replace(skillTrigger, "$1");
+        const keepDraft = draft.trim() && !skills.some(skill => skill.skill === draft.trim());
+        setSelectedSkill(keepDraft ? item.id : undefined);
+        if (item.id !== "contract-notice@1") setSourceId(undefined);
+        selectTask(keepDraft ? draft : item.skill);
     }
     function toggle(next: Panel) {
         setPanel(current => current === next ? null : next);
@@ -52,6 +70,7 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
             <WorkspaceGreeting />
             <p className="mb-8 mt-3 text-base text-[var(--workspace-secondary)]">What would you like your agent to work on?</p>
             <div className="mx-auto max-w-[812px]" onKeyDown={event => {
+                if (event.nativeEvent.isComposing) return;
                 if (event.key === "Escape" && panel) {
                     setPanel(null);
                     input.current?.focus();
@@ -59,17 +78,29 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
             }}>
                 <form className="workspace-composer agent-command" onSubmit={event => {
                     event.preventDefault();
-                    setPanel(!task.trim() ? "skills" : !matter ? "context" : "plan");
+                    setPanel(!task.trim() && !sourceId && !selectedSkill ? "skills" : !matter ? "context" : "plan");
                 }}>
                     <textarea ref={input} autoFocus={autoFocus} value={task} maxLength={500} rows={2}
                         className="block w-full bg-transparent outline-none placeholder:text-muted-foreground"
                         placeholder="Describe your task. Use @ for sources or / for skills…"
-                        aria-label="Describe your task" onChange={event => {
+                        aria-label="Describe your task" aria-describedby={hintId}
+                        onKeyDown={event => {
+                            const field = event.currentTarget;
+                            if (event.key !== "ArrowDown" || event.nativeEvent.isComposing ||
+                                event.shiftKey || event.ctrlKey || event.metaKey || event.altKey ||
+                                field.selectionStart !== task.length || field.selectionEnd !== task.length) return;
+                            const option = options.current?.querySelector<HTMLElement>("[data-task-option], input[type=search]");
+                            if (option) {
+                                event.preventDefault();
+                                option.focus();
+                            }
+                        }}
+                        onChange={event => {
                             const value = event.target.value;
                             setTask(value);
-                            if (sourceId) setSourceId(undefined);
-                            setPanel(/(^|\s)@$/.test(value) ? "context" : /(^|\s)\/$/.test(value) ? "skills" : null);
+                            setPanel(contextTrigger.test(value) ? "context" : skillTrigger.test(value) ? "skills" : null);
                         }} />
+                    <span className="sr-only" id={hintId}>Type @ for sources or / for skills. Press Down Arrow to enter the options, or Escape to close.</span>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                         <button type="button" className="agent-chip max-w-full" aria-expanded={panel === "context"} onClick={() => toggle("context")}>
                             <FolderOpen size={16} aria-hidden /><span className="min-w-0">{matter?.name || "Choose a Matter"}</span>
@@ -81,19 +112,30 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
                             <ArrowUp size={20} aria-hidden />
                         </button>
                     </div>
+                    {selection && !sourceId && <div className="mt-2 flex items-center gap-2 text-xs">
+                        Skill · {selection.skill}
+                        <button type="button" aria-label="Remove selected skill" onClick={() => {
+                            setSelectedSkill(undefined);
+                            selectTask(task);
+                        }}><X size={16} aria-hidden /></button>
+                    </div>}
                     {source && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                        Saved review · {new Date(source.created_at).toLocaleString()}
-                        <button type="button" aria-label="Remove saved review" onClick={() => setSourceId(undefined)}><X size={16} /></button>
+                        Saved Contract Review · {new Date(source.created_at).toLocaleString()}
+                        <button type="button" aria-label="Remove saved review" onClick={() => {
+                            setSourceId(undefined);
+                            setSelectedSkill(undefined);
+                            selectTask(task);
+                        }}><X size={16} aria-hidden /></button>
                     </div>}
                 </form>
-                {panel && <div className="mt-4 space-y-3 rounded-2xl border border-border bg-app-surface p-4 text-left">
+                {panel && <div ref={options} className="mt-4 space-y-3 rounded-2xl border border-border bg-app-surface p-4 text-left">
                     <button type="button" className="float-right p-1" aria-label="Close task options" onClick={() => selectTask(task)}>
                         <X size={16} aria-hidden />
                     </button>
                     {panel === "context" && <>
                         {!!data?.sources.length && <div className="space-y-2">
                             <h3 className="font-medium">Reuse a saved review</h3>
-                            {data.sources.map(row => <button type="button" key={row.id}
+                            {data.sources.map(row => <button type="button" data-task-option key={row.id}
                                 className="block w-full rounded-lg p-2 text-left hover:bg-app-surface-active"
                                 onClick={() => choose({ id: row.project_id, name: row.matter }, row.id)}>
                                 {row.matter} · {new Date(row.created_at).toLocaleString()}
@@ -103,9 +145,9 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
                     </>}
                     {panel === "skills" && <>
                         <h3 className="font-medium">Available skills</h3>
-                        {skills.map(item => <button type="button" key={item.id}
+                        {skills.map(item => <button type="button" data-task-option key={item.id}
                             className="block w-full rounded-lg p-2 text-left hover:bg-app-surface-active"
-                            onClick={() => { setSourceId(undefined); selectTask(task.endsWith("/") ? task.slice(0, -1) + item.skill : item.skill); }}>
+                            onClick={() => chooseSkill(item)}>
                             <strong>{item.skill}</strong><span className="block text-muted-foreground">{item.purpose}</span>
                         </button>)}
                     </>}
@@ -124,7 +166,10 @@ export function AgentOverview({ data, autoFocus }: { data?: AgentLibrary; autoFo
                     </div>}
                 </div>}
                 <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-                    {prompts.map(({ label, task, icon: Icon }) => <button key={label} type="button" className="agent-chip" onClick={() => selectTask(task)}>
+                    {prompts.map(({ label, task, icon: Icon }) => <button key={label} type="button" className="agent-chip" onClick={() => {
+                        setSelectedSkill(undefined);
+                        selectTask(task);
+                    }}>
                         <Icon size={17} aria-hidden />{label}
                     </button>)}
                 </div>
