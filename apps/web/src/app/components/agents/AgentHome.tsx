@@ -10,10 +10,10 @@ import { AgentOverview } from "./AgentOverview";
 import { useWorkspace } from "@/app/contexts/WorkspaceContext";
 import { changeAgentLibrary } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
-import { Activity } from "./AgentActivity";
+import { ActivityWorkspace } from "./ActivityWorkspace";
 import { useAgentLibrary } from "./useAgentLibrary";
 import { MatterDirectory } from "./MatterDirectory";
-import { StarterCatalog } from "./StarterCatalog";
+import { SkillResources, StarterCatalog } from "./StarterCatalog";
 import { ContractTeam } from "./NoticeTeam";
 import { NoticeStudio } from "./NoticeStudio";
 
@@ -57,6 +57,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const { data, setData, error, setError, refresh: reload } =
         useAgentLibrary(workspace, !busy && (view === "runs" || view === "approvals"));
     const [message, setMessage] = useState("");
+    const sectionNav = useRef<HTMLElement>(null);
     const active = useRef(false);
     const lock = useRef(false);
 
@@ -64,6 +65,23 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
         active.current = true;
         return () => { active.current = false; };
     }, []);
+
+    // A deep link or a narrower window can put the current section off screen.
+    useEffect(() => {
+        const nav = sectionNav.current;
+        if (!nav) return;
+        const revealSection = () => {
+            if (nav.scrollWidth <= nav.clientWidth) return;
+            const selected = nav.querySelector('[aria-current="page"]');
+            selected?.scrollIntoView({ block: "nearest", inline: "center" });
+        };
+        if (typeof ResizeObserver === "undefined") return revealSection();
+        const observer = new ResizeObserver(revealSection);
+        observer.observe(nav);
+        // Fonts and the pending count can move a link without resizing the bar.
+        nav.querySelectorAll("a").forEach(link => observer.observe(link));
+        return () => observer.disconnect();
+    }, [view]);
 
     function refresh() {
         if (lock.current) return;
@@ -98,7 +116,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     }
 
     const overview = view === "overview";
-    const catalogView = catalog || view === "mine" || view === "resources";
+    const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
     return <>
         <header className="agent-header">
@@ -106,7 +124,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 {catalog ? <Blocks size={18} aria-hidden /> : <Bot size={18} aria-hidden />}
                 <h1 className="text-base font-semibold">{catalog ? "LexHub" : "Agents"}</h1>
             </div>
-            <nav className="ms-auto" aria-label={catalog ? "LexHub sections" : "Agents sections"}>
+            <nav ref={sectionNav} className="ms-auto" aria-label={catalog ? "LexHub sections" : "Agents sections"}>
                 {Object.entries(sections).map(([key, label]) => <Link key={key} href={path + "?view=" + key}
                     aria-description={key === "approvals" && data ? data.pending_count + " pending" : undefined}
                     aria-current={view === key ? "page" : undefined}>
@@ -126,13 +144,14 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             {message && <p className="mx-5 mb-3" role="status">{message}</p>}
             {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
                 <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-                    {intake ? <MatterDirectory contract /> : !data ? !error && <Loading panels={catalogView || view === "builder"} />
-                        : catalogView
-                        ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
+                    {intake ? <MatterDirectory contract />
                         : view === "teams" ? <ContractTeam />
-                        : view === "builder"
-                        ? <NoticeStudio key={data.draft?.id ?? data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />
-                        : <Activity data={data} pending={view === "approvals"} refresh={refresh} />}
+                        : view === "runs" || view === "approvals"
+                        ? <ActivityWorkspace data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
+                        : !data ? !error && <Loading panels />
+                        : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
+                        : view === "resources" ? <SkillResources data={data} />
+                        : <NoticeStudio key={data.draft?.id ?? data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />}
                 </div>}
         </div>
         <footer className="flex shrink-0 items-center justify-between border-t border-border px-5 py-2 text-xs text-muted-foreground">

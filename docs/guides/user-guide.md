@@ -17,17 +17,23 @@ Select **Agents** below **Workflows**. **Overview** shows the task box, your thr
 
 **Keyboard shortcuts.** At the end of a task, type a space followed by `@` or `/`. Press **Down Arrow** to move to the first saved review, Matter search or available skill. Use **Tab** to move between options and **Enter** to select a button. **Escape** returns to the task without changing your text. A selected saved review stays attached as you edit. Use **Remove saved review** to detach it while keeping your task and Matter.
 
+### Inspect a skill
+
+Open **Agents → Resources** and use **Search skills and procedures**. Try `pinned excerpts` to find **Notice period comparison**. Read **What you need**, **How it works** and **Private result**. Open the sample amendment to check why an increase of 17 days puts the term 2 days over the limit. The example uses sample clauses and reads no Matter files. Select **Choose a Matter** to continue with your own evidence.
+
 ### Choose a Contract Review team
 
 1. Open **Agents → Teams**. Choose **Findings Drafting** for a cited comparison or **Work Product Drafting** to include suggested wording when the amendment exceeds the notice ceiling.
 2. Select **Term Review** to flag a missing schedule you report, or **Completeness Review** to stop until you can address the gap. Both check the selected clauses, citations and calculation. Neither detects missing documents automatically.
-3. Set **Maximum preparation attempts** from one to five, including the first attempt. Choose a Matter you can edit and open a draft with the agreement and amendment attached.
+3. Set **Maximum preparation attempts** from one to five, including the first attempt. Check **Review sequence** as you change specialists. The final decision stays with you. Choose a Matter you can edit and open a draft with the agreement and amendment attached.
 4. Select **Review contract notice**, choose your playbook rule and paste both notice sentences. Select **Preview notice finding**, check the evidence and team, then **Confirm and prepare privately**.
 5. Select **Open review in Agents**. Expand **Assistant handoff** for specialist versions and **Review history** for the result. Read the cited sources before sharing. These checks cannot determine which amendment governs.
 
 If preparation is interrupted, use **Retry preparation** while attempts remain. If the report is withheld, check the inputs and start a new review. Saving to the Matter and submitting for Folio approval are separate decisions.
 
 ### Resume a private review
+
+In **Agents → Runs**, search your ten most recent runs by Matter, agent or status. **Needs review** narrows those ten. For pending decisions outside that list, open **Approvals**. It shows up to ten decisions in deadline order and counts all pending decisions. Search filters only the displayed list. Select **Review decision** to see the evidence in its Matter. You decide whether to share the result there. Use **Browse full history by Matter** to find older work.
 
 On the Assistant start screen or the Workflows list, select **Agent activity**. Choose **Runs** for recent work or **Approvals** for decisions awaiting your review. Select a row to open that run in its Matter. You can also open it from **Agents** or **Matter → Agents**. Opening the list never starts a job or shares a report.
 

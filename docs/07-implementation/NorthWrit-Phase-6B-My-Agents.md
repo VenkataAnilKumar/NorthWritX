@@ -49,6 +49,24 @@ On December 27, 17 Agents page tests passed, including draft retention, saved-re
 
 The [connected Chromium scenario](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed on Linux with Node 22 and the development web server. It installed Contract Review, restored a private draft after reload, tested the rule, saved a version, copied it to a Matter, ran privately and inspected evidence. After stopping the review it found the preset by name in My Agents, checked the exact run URL, reopened the stopped review and removed the installation. The scenario used synthetic documents and the real API and worker. It did not exercise live inference, a production build or Windows.
 
+### Teams, Runs, Approvals and Resources · December 27, 2026
+
+**Requirement.** A reviewer needs to understand the procedure before choosing a Matter, see who checks the draft and find time-sensitive decisions even when newer runs fill the recent list.
+
+**Design.** [Legora Skills](https://legora.com/product/skills) informed the searchable procedures and [Filevine LOIS](https://www.filevine.com/lois/legal-research/) the example with source passages. [Harvey Agents](https://www.harvey.ai/platform/agents) informed the visible review sequence and [Clio](https://www.clio.com/features/legal-ai-software/) the focus on work needing attention by Matter. NorthWrit keeps the choice to share inside the Matter.
+
+**Scope.** Prioritize resuming and reviewing existing work (P0, AG02–AG03). The [Phase 6 plan](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance) also calls for skills (AS05) and team handoffs (AG10). This change covers the existing skills and Contract Review roles only. It adds no new execution authority, model calls, integrations or storage.
+
+**Implementation and limits.**
+
+- [Teams](../../apps/web/src/app/components/agents/NoticeTeam.tsx) previews the selected specialists and attempt limit. It passes the same choices to the existing Contract Review intake. Changing the preview starts no work.
+- [Runs and Approvals](../../apps/web/src/app/components/agents/ActivityWorkspace.tsx) search the authorized response locally. Runs filters the ten most recent rows. Approvals uses the separate ten earliest deadlines and the full pending count. Refresh removes stale rows and preserves the filter. Changing section, account or workspace resets the search. The Matter rechecks access when a reviewer follows a link.
+- [Resources](../../apps/web/src/app/components/agents/StarterCatalog.tsx) searches eligible starter metadata. It never indexes private presets or Matter text. The Ontario procedure requires the existing pilot grant. [The guide](../guides/user-guide.md#inspect-a-skill) walks through the sample and review steps.
+
+**Review and verification.** On narrow screens the active link could disappear after the font or approval count loaded. The navigation now observes link sizes as well as the bar. A Chromium rendering of the four views with synthetic records passed checks at 320, 390, 1050 (dark) and 1440 pixels. The active links stayed visible, the panels fit and axe reported no WCAG 2.0/2.1 A or AA violations in the tested main regions. These automated checks do not establish full accessibility conformance. All 50 focused web tests passed in a serial run, including failed refresh, workspace changes and pilot eligibility. Web and browser type checks and scoped web lint passed.
+
+The [connected Chromium test](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed against the isolated API, database and worker on Linux with Next.js in development mode. It searched Resources, checked the Teams intake link, installed a starter, configured a preset and verified that Runs and Approvals led to the same private review. Stopping the run removed the pending decision. The browser used a snapshot taken before the final mobile navigation, spacing and Teams subtitle edits. The separate layout and component checks covered those edits. This pass did not exercise Windows, a production build or live model inference.
+
 ## Workspace installation and reuse · December 22, 2026
 
 **Requirement.** An editor who applies the same notice threshold to multiple clients needs to reuse the rule without carrying one Matter’s sources into another. The outcome is one personal installation after duplicate requests, a versioned preset and a separate, untested draft for each selected review. On December 22 we revisited [Harvey Agents](https://www.harvey.ai/platform/agents) and [Legora Skills](https://legora.com/product/skills). Task-led discovery and repeatable procedures inform the design. Clio and Filevine returned HTTP 403. The implementation uses NorthWrit components and permissions.

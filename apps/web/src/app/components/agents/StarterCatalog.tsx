@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Clock3, Plus, Search, Settings2, X } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Clock3, Plus, Settings2 } from "lucide-react";
 import { PillButtonUI } from "@northwrit/ui";
-import { FormTextInput } from "@/app/components/ui/form-field";
+import { AgentSearch } from "./AgentSearch";
 import { runPath } from "./AgentActivity";
 import { AgentPageIntro } from "./AgentPageIntro";
 import { activityLabel } from "./RunSummary";
@@ -13,40 +13,43 @@ import { agentStarters, type LibraryProps } from "./starters";
 
 const link = "inline-flex items-center gap-1.5 font-medium text-[var(--workspace-accent)] hover:underline underline-offset-4";
 
+function agentStartersForWorkspace(memoProject: string | null) {
+    return agentStarters(memoProject ? "/projects/" + encodeURIComponent(memoProject) : "", !!memoProject);
+}
+
+type Starter = ReturnType<typeof agentStarters>[number];
+
+function StarterLinks({ item, installed }: { item: Starter; installed: boolean }) {
+    const contract = item.id === "contract-notice@1";
+    return <>
+        <Link className="agent-action" prefetch={false} href={contract ? "/agents?view=overview&start=contract" : item.href}>
+            {contract ? "Choose a Matter" : "Open Research Memo"}<ArrowUpRight aria-hidden size={15} />
+        </Link>
+        {contract && installed && <Link className={link} href="/agents?view=builder">Configure preset</Link>}
+    </>;
+}
+
 export function StarterCatalog({ data, view, change, busy }: LibraryProps & { view: string }) {
-    const searchInput = useRef<HTMLInputElement>(null);
     const [search, setSearch] = useState("");
     const [removing, setRemoving] = useState("");
-    const resources = view === "resources";
     const mine = view === "mine";
     const installedView = view === "installed" || mine;
-    const starters = agentStarters(data.memo_project ? "/projects/" + encodeURIComponent(data.memo_project) : "",
-        Boolean(data.memo_project));
+    const starters = agentStartersForWorkspace(data.memo_project);
     const savedPreset = mine ? data.draft ?? data.versions[0] : undefined;
     const query = search.trim().toLowerCase();
     const items = starters.filter(item => (!installedView || data.installed.includes(item.id)) &&
         [item.name, item.skill, item.purpose, item.scope, item.publisher, item.id,
             item.id === "contract-notice@1" ? savedPreset?.name : ""].join(" ").toLowerCase().includes(query));
-    const title = resources ? "Starter skills" : mine ? "My Agents" :
+    const title = mine ? "My Agents" :
         installedView ? "Installed in this workspace" : view === "discover" ? "Discover legal agents" : "Agent catalog";
-    const description = resources ? "Explore the steps and evidence behind each starter."
-        : mine ? "Start a private review or pick up where you left off."
+    const description = mine ? "Start a private review or pick up where you left off."
         : installedView ? "Manage your personal installations. Existing Matter setups stay in place."
         : "Inspect a skill before installing it. Installation never opens files or starts a run.";
 
     return <section className="space-y-5">
         <AgentPageIntro title={title} description={description}>
-            <div className="agent-search relative mx-auto">
-                <Search className="pointer-events-none absolute left-5 top-1/2 size-[18px] -translate-y-1/2" aria-hidden />
-                <FormTextInput ref={searchInput} className="pl-12 pr-12" type="search" aria-label="Search agents and skills" placeholder="Search agents and skills…"
-                    value={search} onChange={event => { setRemoving(""); setSearch(event.target.value); }} />
-                {search && <button type="button" aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 hover:bg-app-surface-active"
-                    onClick={() => {
-                        searchInput.current?.focus();
-                        setRemoving("");
-                        setSearch("");
-                    }}><X size={16} aria-hidden /></button>}
-            </div>
+            <AgentSearch label="Search agents and skills" value={search}
+                onChange={value => { setRemoving(""); setSearch(value); }} />
         </AgentPageIntro>
         {!items.length && <div role="status" className="agent-paper space-y-4 p-8 text-center">
             <p className="font-serif text-2xl">{query ? "No matching agents or skills." : "No installed agents yet."}</p>
@@ -66,7 +69,7 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                     <div className="flex min-w-0 flex-1 flex-col gap-4 p-5 @xl:p-7">
                         <div className="flex items-center gap-3">
                             <span className="agent-file shrink-0" data-memo={!contract}><Icon size={21} aria-hidden /></span>
-                            <div className="min-w-0"><h3 className="font-serif text-[26px] font-medium leading-tight">{resources ? item.skill : item.name}</h3>
+                            <div className="min-w-0"><h3 className="font-serif text-[26px] font-medium leading-tight">{item.name}</h3>
                                 <p className="text-xs text-muted-foreground">{item.publisher} · {item.id}</p></div>
                         </div>
                         <div className="space-y-2 leading-relaxed">
@@ -77,13 +80,10 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                             <Settings2 className="mt-0.5 shrink-0" size={16} aria-hidden />
                             {"revision" in preset ? "Version " + preset.revision : "Private draft"} · {preset.name}
                         </p>}
-                        {(contract || installedView) && <StarterDetails item={item} expanded={view === "agents" || resources} />}
+                        {(contract || installedView) && <StarterDetails item={item} expanded={view === "agents"} />}
                         <div className="mt-auto flex flex-wrap items-center gap-4">
-                            {mine || resources ? <>
-                                <Link className="agent-action" href={contract ? "/agents?view=overview&start=contract" : item.href}>
-                                    {contract ? "Choose a Matter" : "Open Research Memo"}<ArrowUpRight aria-hidden size={15} />
-                                </Link>
-                                {contract && installed && <Link className={link} href="/agents?view=builder">Configure preset</Link>}
+                            {mine ? <>
+                                <StarterLinks item={item} installed={installed} />
                             </> : !installed ?
                                 <PillButtonUI tone="black" className="agent-action" disabled={busy} onClick={() => void change({ action: "install", resource: item.id })}>
                                     <Plus size={16} aria-hidden />Install {item.name}
@@ -122,7 +122,7 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
     </section>;
 }
 
-function StarterDetails({ item, expanded }: { item: ReturnType<typeof agentStarters>[number]; expanded: boolean }) {
+function StarterDetails({ item, expanded }: { item: Starter; expanded: boolean }) {
     return <details open={expanded} className="group">
         <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-[var(--workspace-accent)] [&::-webkit-details-marker]:hidden">
             How it works and what it needs
@@ -136,4 +136,56 @@ function StarterDetails({ item, expanded }: { item: ReturnType<typeof agentStart
             <p>Included · AGPL-3.0-only</p>
         </div>
     </details>;
+}
+
+export function SkillResources({ data }: Pick<LibraryProps, "data">) {
+    const [search, setSearch] = useState("");
+    const query = search.trim().toLowerCase();
+    const items = agentStartersForWorkspace(data.memo_project).filter(item =>
+        [item.name, item.skill, item.purpose, item.inputs, item.method, item.output, item.scope, item.publisher, item.id]
+            .join(" ").toLowerCase().includes(query));
+
+    return <section className="space-y-5">
+        <AgentPageIntro title="Resources" description="Explore the skills available to you and the evidence each review needs.">
+            <AgentSearch label="Search skills and procedures" value={search} onChange={setSearch} />
+        </AgentPageIntro>
+        {!items.length && <p className="agent-paper p-7 text-center" role="status">
+            No matching skills. Try a different term or clear the search.
+        </p>}
+        {items.map(item => {
+            const contract = item.id === "contract-notice@1";
+            const Icon = item.icon;
+            return <article key={item.id} className="agent-paper space-y-5 p-5 @xl:p-7">
+                <header className="flex items-center gap-3">
+                    <span className="agent-file shrink-0" data-memo={!contract}><Icon size={21} aria-hidden /></span>
+                    <div className="min-w-0">
+                        <p className="text-xs font-medium text-[var(--workspace-accent)]">{item.name}</p>
+                        <h3 className="font-serif text-[27px] leading-tight">{item.skill}</h3>
+                    </div>
+                </header>
+                <div className="grid items-start gap-6 @3xl:grid-cols-2">
+                    <div className="space-y-4">
+                        <p>{item.purpose}</p>
+                        <dl className="agent-procedure">
+                            <div><dt>What you need</dt><dd>{item.inputs}</dd></div>
+                            <div><dt>How it works</dt><dd>{item.method}</dd></div>
+                            <div><dt>Private result</dt><dd>{item.output}</dd></div>
+                        </dl>
+                        <div className="flex flex-wrap items-center gap-4">
+                            <StarterLinks item={item} installed={data.installed.includes(item.id)} />
+                        </div>
+                    </div>
+                    {contract ? <NoticeExample /> : <section className="agent-example space-y-3 rounded-2xl p-5">
+                        <h4 className="font-serif text-2xl">Ontario pilot</h4>
+                        <p>Only the designated reviewer can open the pilot Matter. Inspect all six claims in CiteCheck before sharing the memo.</p>
+                        <p>{item.scope}</p>
+                    </section>}
+                </div>
+                <footer className="flex flex-wrap justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
+                    <span>{item.publisher} · {item.id} · AGPL-3.0-only</span>
+                    {contract && <span>Requires Matter edit access · Rule-based · No external calls</span>}
+                </footer>
+            </article>;
+        })}
+    </section>;
 }

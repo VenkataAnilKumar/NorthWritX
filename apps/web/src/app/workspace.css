@@ -316,6 +316,12 @@
     box-shadow: var(--workspace-shadow);
 }
 .agent-search input::-webkit-search-cancel-button { display: none; }
+@container (max-width: 380px) {
+    .agent-search > svg { left: 12px; }
+    .agent-search input[type=search] { padding-inline-start: 38px; }
+    .agent-search input[type=search]:placeholder-shown { padding-inline-end: 12px; }
+    .agent-search input[type=search]::placeholder { font-size: 13px; }
+}
 .agent-paper {
     min-width: 0;
     border-radius: 22px;
@@ -386,3 +392,75 @@
 @media (forced-colors: active) {
     .agent-paper, .agent-example, .agent-last-run { background: Canvas; color: CanvasText; border-color: ButtonText; }
 }
+
+/* The activity dialog keeps its compact layout. Full pages have room for deadlines and actions. */
+.agent-activity { container-type: inline-size; }
+.agent-activity footer, .agent-run { border-top: 1px solid var(--workspace-edge); }
+.agent-activity .agent-chip[aria-pressed=true] {
+    color: var(--workspace-accent);
+    border-color: var(--workspace-accent);
+    background: var(--workspace-selection);
+}
+.agent-run {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) minmax(0, .62fr) 136px;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 28px;
+}
+.agent-run:hover { background: color-mix(in srgb, var(--workspace-selection) 40%, transparent); }
+.agent-run > :last-child { justify-self: end; }
+.agent-run-state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--workspace-secondary);
+}
+.agent-run-state svg { flex-shrink: 0; }
+.agent-run-state[data-pending=true] { color: #925012; font-weight: 500; }
+.dark .agent-run-state[data-pending=true] { color: #f5c78a; }
+@container (max-width: 720px) {
+    .agent-run {
+        grid-template-columns: 38px minmax(0, 1fr);
+        gap: 8px 12px;
+        padding: 18px 20px;
+    }
+    .agent-run .agent-file { align-self: start; }
+    .agent-run-state, .agent-run > :last-child { grid-column: 2; justify-self: start; }
+}
+.agent-sequence li {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 14px;
+    position: relative;
+}
+.agent-sequence li:not(:last-child) { padding-bottom: 18px; }
+.agent-sequence li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: 34px auto 0 16px;
+    border-inline-start: 1px solid var(--workspace-edge);
+}
+.agent-sequence li > span {
+    display: grid;
+    place-items: center;
+    height: 34px;
+    border-radius: 50%;
+    color: var(--workspace-accent);
+    background: var(--workspace-selection);
+}
+.agent-sequence li:last-child > span { color: white; background: var(--workspace-primary); }
+.agent-team-matters h2 { font: 500 26px/1.15 var(--font-eb-garamond); }
+.agent-team-matters section[aria-label] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.agent-team-matters h3 { margin: 0; }
+.agent-team-matters a { color: var(--workspace-accent); }
+.agent-procedure > div { border-top: 1px solid var(--workspace-edge); padding-block: 12px; }
+.agent-procedure dt { margin-bottom: 4px; color: var(--workspace-accent); font-weight: 600; }
+.agent-procedure dd { line-height: 1.55; }
