@@ -185,7 +185,14 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                     input.sample.missing_schedule = false;
                     const passed = (await change({ ...trial, draft_id: missing.id })).draft;
                     assert.deepEqual(passed.result, { status: "passed", excess: 3, delta: 18 });
-                    const edited = (await change({ ...draft, draft_id: passed.id })).draft;
+                    // A task description is editor-only. Only the confirmed, structured settings may be tested.
+                    const task = "Flag supplier notice periods at least four days above the playbook limit.";
+                    await change({ ...trial, draft_id: passed.id, input: { ...input, task } }, 400);
+                    await change({ ...draft, draft_id: passed.id, proposal: { minimum_days: 4 } }, 400);
+                    assert.deepEqual((await call(a, library)).draft, passed);
+                    const edited = (await change({ ...draft, draft_id: passed.id, input: { ...input, minimum_days: 4 } })).draft;
+                    assert.equal(edited.minimum_days, 4);
+                    assert.equal(edited.result, null);
                     await change(version(passed.id), 409);
                     await change(version(edited.id), 409);
                     await change({ action: "discard", revision: 0, draft_id: edited.id });

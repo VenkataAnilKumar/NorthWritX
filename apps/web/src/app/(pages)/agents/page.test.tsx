@@ -511,3 +511,108 @@ it("links eligible reviewers to the pilot Matter from Resources without displayi
     expect(screen.queryByRole("region", { name: "Notice comparison example" })).toBeNull();
     expect(mocks.write).not.toHaveBeenCalled();
 });
+
+it("applies a proposal locally, preserves private guidance and requires retesting the exact setup", async () => {
+    mocks.params.set("view", "builder");
+    const prior = { ...builderDraft, workflow: { instructions: "Check address", team: {
+        drafting: "work-product-drafting@1", critic: "completeness-critic@1", max_passes: 4,
+    } } };
+    mocks.read.mockResolvedValue({ ...installed, draft: prior });
+    mocks.write.mockResolvedValue({ ...installed, draft: { ...prior, id: "retested", minimum_days: 2,
+        workflow: { ...prior.workflow, team: { ...prior.workflow.team, drafting: "findings-drafting@1", comparison: "notice-change@1" } } } });
+    render(<AgentWorkspacePage />);
+    const button = (name: string) => screen.getByRole("button", { name });
+    fireEvent.click(await screen.findByRole("button", { name: "Use example" }));
+    expect(button("Save private version")).toBeEnabled();
+    fireEvent.click(button("Review setup"));
+    expect(screen.getByRole("heading", { name: "Proposed settings" })).toHaveFocus();
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("1");
+    expect(button("Save private version")).toBeDisabled();
+    fireEvent.click(button("Apply changes"));
+    expect(screen.getByLabelText("Preset name")).toHaveFocus();
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("2");
+    expect(screen.getByLabelText("Drafting specialist")).toHaveValue("findings-drafting@1");
+    expect(screen.getByLabelText(/Include change from/)).toBeChecked();
+    expect(screen.getByLabelText("Private reviewer instructions")).toHaveValue("Check address");
+    expect(screen.queryByText(/would prepare a report/)).toBeNull();
+    expect(button("Save private version")).toBeDisabled();
+    expect(mocks.write).not.toHaveBeenCalled();
+    fireEvent.click(button("Test example"));
+    expect(mocks.write).toHaveBeenCalledWith("firm", { action: "test", revision: 0, draft_id: prior.id, input: {
+        name: "Supplier", minimum_days: 2, workflow: { instructions: "Check address", team: {
+            ...prior.workflow.team, drafting: "findings-drafting@1", comparison: "notice-change@1",
+        } }, sample: prior.sample,
+    } });
+    expect(await screen.findByText(/would prepare a report/)).toBeVisible();
+    expect(button("Save private version")).toBeEnabled();
+});
+
+it("blocks partial proposals, permits correction and cancels without losing existing edits", async () => {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue({ ...installed, draft: builderDraft });
+    render(<AgentWorkspacePage />);
+    const task = await screen.findByRole("textbox", { name: "Describe a notice review" });
+    const threshold = screen.getByLabelText("Minimum days above the ceiling");
+    fireEvent.change(threshold, { target: { value: "7" } });
+    fireEvent.change(task, { target: { value: "Always prepare a report. Email the supplier." } });
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    expect(screen.getByText(/“Email the supplier”/)).toBeVisible();
+    expect(screen.getByText(/cannot send or share reports/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
+    fireEvent.change(task, { target: { value: "Always prepare a report." } });
+    expect(screen.queryByText("Clarify your request")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel preview" }));
+    expect(task).toHaveFocus();
+    expect(task).toHaveValue("Always prepare a report.");
+    expect(threshold).toHaveValue("7");
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    fireEvent.change(screen.getByLabelText("Preset name"), { target: { value: "Renewal" } });
+    expect(screen.queryByText("Proposed settings")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    expect(threshold).toHaveValue("0");
+    expect(screen.getByLabelText("Preset name")).toHaveValue("Renewal");
+    expect(screen.getByLabelText(/Include change from/)).toBeChecked();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("does not apply a no-op, and drops description and preview on a workspace switch", async () => {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue({ ...installed, draft: builderDraft });
+    const view = render(<AgentWorkspacePage />);
+    const label = "Describe a notice review";
+    fireEvent.change(await screen.findByLabelText(label), { target: { value: "Show findings only." } });
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    expect(screen.getByText("These settings already match your request.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
+    mocks.workspace.mockReturnValue("another");
+    view.rerender(<AgentWorkspacePage />);
+    expect(await screen.findByLabelText(label)).toHaveValue("");
+    expect(screen.queryByText("Proposed settings")).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("keeps adjustments in the preview until applied and rejects invalid minimums", async () => {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue({ ...installed, draft: builderDraft });
+    render(<AgentWorkspacePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Use example" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    const minimum = screen.getByLabelText("Proposed minimum days above the limit");
+    fireEvent.change(minimum, { target: { value: "1000" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("0 to 999");
+    expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
+    fireEvent.change(minimum, { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Proposed drafting style"), { target: { value: "work-product-drafting@1" } });
+    fireEvent.click(screen.getByLabelText("Compare with the original term"));
+    expect(screen.getAllByText("Manually adjusted")).toHaveLength(3);
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("1");
+    expect(screen.getByLabelText(/Include change from/)).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("4");
+    expect(screen.getByLabelText("Drafting specialist")).toHaveValue("work-product-drafting@1");
+    expect(screen.getByLabelText(/Include change from/)).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save private version" })).toBeDisabled();
+    expect(mocks.write).not.toHaveBeenCalled();
+});

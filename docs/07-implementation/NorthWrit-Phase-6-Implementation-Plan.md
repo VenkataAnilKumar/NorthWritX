@@ -110,7 +110,7 @@ Record the result independently of contract review. Broader Canadian Research sp
 
 **Current scope.** [Agents](NorthWrit-Phase-6B-My-Agents.md) shows the editor’s private runs and pending decisions across accessible Matters and retains the Matter directory. LexHub supports personal installation of Contract Review and the eligible Ontario Research Memo. [Agent Builder](NorthWrit-Phase-6B-Agent-Builder.md) saves a private notice draft, tests synthetic terms on the server and versions the selected checks, roles and reviewer instructions. Each Matter copy requires a separate evidence test. [Teams](NorthWrit-Phase-6B-Review-Teams.md) lets the editor choose a drafting role, a rule-based check and an attempt limit for a guided notice review. Resources explains each available skill. [Agent activity](NorthWrit-Phase-6B-My-Agents.md#return-to-a-review-from-assistant-or-workflows) opens private runs from the Assistant start screen and Workflows list. Pending Contract Reviews show the selected clauses and rule in place. General step editing, model and tool selection, arbitrary team composition, administrator-managed Skills, firm publishing and cross-reviewer approvals remain open.
 
-The [Advanced Agent Builder feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md) links each proposed control to current NorthWrit code, reference implementations and acceptance tests. Start with a reviewable task description for the private notice preset.
+The [Advanced Agent Builder feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md) links each proposed control to current NorthWrit code, reference implementations and acceptance tests. The first increment adds an [editable notice proposal](NorthWrit-Phase-6B-Agent-Builder.md#notice-task-preview) to the existing private preset.
 
 **Workspace design.** Open **Agents → Runs** on the shared history. Show the step list, selected work product and supporting passage together. On narrow screens, restore the selected finding and keyboard focus after source inspection. Provide accessible progress updates, empty states, actionable errors and recovery after reconnect. Preserve current Skills links when moving reusable skills into Resources. Use LexHub for discovery, Workflows for installed workflow definitions and Library → Knowledge for authorized sources.
 
@@ -129,7 +129,7 @@ Require a run record, reviewer and outcome for each row. The fixed contract demo
 
 ### Advanced Agent Builder delivery order
 
-**Proposed 6B work.** Use the [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#builder-navigation) for the nine internal sections. Deliver a working task before adding another section. Keep the existing private preset available throughout. The following gates are open until the listed evidence is recorded.
+**6B delivery status.** Use the [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#builder-navigation) for the nine internal sections. Deliver a working task before adding another section. Keep the existing private preset available throughout. The first step supports three notice settings. Applying changes invalidates the previous test. Two-tab comparison and reapplication remain open in step 2. Later gates still require separate evidence.
 
 | Order | Owner and outcome | Evidence required |
 | --- | --- | --- |

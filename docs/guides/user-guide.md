@@ -46,13 +46,25 @@ Choose **Refresh activity** to check for changes. The list also refreshes when y
 1. Open **LexHub → Discover**. Search for **Contract Review** and expand **How it works and what it needs**. Open each sample clause to compare the agreement, amendment and playbook limit. The Ontario Research Memo is available only to the configured pilot reviewer.
 2. Select **Install Contract Review** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
 3. Choose **Configure preset** or open **Agents → Agent Builder**. Name your workflow and add any private reviewer instructions. For example, “Confirm the notice address before sharing.” Only the reviewer sees this reminder. Leave out confidential details.
-4. Set the minimum excess, choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace. The heading shows **Private draft** when the save succeeds. **Unsaved changes** means you still need to save or test your edits.
+4. [Describe the review](#describe-a-notice-review) or set the minimum excess manually. Choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace. The heading shows **Private draft** when the save succeeds. **Unsaved changes** means you still need to save or test your edits.
 5. Select **Test example**. This saves the draft and its synthetic result. With an original of 30 days, an amendment of 47 and a ceiling of 45, the notice period increased by 17 days but exceeds the ceiling by only 2. A minimum of 3 stops preparation. Set it to 2 and test again. **Completeness Review** also stops if you mark a schedule missing.
 6. After a passing test, select **Save private version**. Editing any field requires another test. Choose a completed review without a setup and select **Copy to Matter draft**. If none is available, complete and save a review first.
 7. Inspect the copied workflow, select **Test setup** against the Matter evidence, then **Enable for me**. Select **Run privately** and check the clauses and reviewer instructions before sharing. The private instructions stay out of the report.
 8. To go back, discard unsaved changes or the private draft and restore a previous version as a new one. **LexHub → Installed → Remove** hides the starter and draft history until reinstallation. Existing Matter copies stay separate. To stop a copy, select **Disable** in the Matter.
 
 Owners and editors can use agents. Viewers can open the Matter and need editor access to run an agent. **Build Agent** reuses the sources and rule of one saved notice report. [Test the threshold](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#build-a-private-agent) before enabling it for yourself.
+
+### Describe a notice review
+
+In **Agents → Agent Builder**, open the installed **Contract Review** starter. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
+
+> Flag supplier notice periods at least two days above the playbook limit. Show findings only. Include the change from the original.
+
+1. Select **Review setup**. Compare the proposed minimum, drafting style and comparison with your current choices. Settings you omit stay unchanged. Use digits from 1 through 999 or spell out one through ten. “Always prepare a report” removes the minimum. “Suggest wording” requests proposed language when the limit is exceeded.
+2. Adjust the proposed fields directly if needed. **Apply changes** updates the editable form. **Cancel preview** preserves the form and returns to your description. Changing the description or form clears the preview.
+3. Name the preset and check the reviewer, attempt limit and private notes. Select **Test example** again after applying changes. Saving a private version and enabling it for a Matter are separate steps.
+
+The description stays in this editor and disappears when you leave. Only structured settings go into your private draft. This step uses local rules and makes no model call. If the request mixes supported settings with an action such as emailing a report, the entire proposal is blocked. Correct the wording or use the manual controls.
 
 ## Sign in and select a workspace
 
