@@ -127,6 +127,54 @@ The proposed 6B engineering scope requires the following demonstrations on synth
 
 Require a run record, reviewer and outcome for each row. The fixed contract demonstration alone cannot close Studio or team acceptance. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
 
+### Advanced Agent Builder delivery order
+
+**Proposed 6B work.** Use the [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#builder-navigation) for the nine internal sections. Deliver a working task before adding another section. Keep the existing private preset available throughout. The following gates are open until the listed evidence is recorded.
+
+| Order | Owner and outcome | Evidence required |
+| --- | --- | --- |
+| 1. Describe and review · AG05 | Web and product implement the [notice interpretation rules](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#task-interpretation). Confirm structured changes locally before using the current API. | The sample request proposes a two-day threshold, findings only and original-term comparison. Ambiguous, conflicting and mixed unsupported requests cause zero changes or sends. Verify keyboard navigation, focus recovery and a narrow viewport. |
+| 2. Protect tested drafts · AG05, AG09 | Web and API preserve [unsaved edits](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#applying-changes-and-recovering-edits) and enforce draft identity. | Apply a suggestion to a passing draft. Verify the old pass disappears and save stays blocked until retest. In two tabs, reject a stale save, compare changes and reapply without losing either draft. Repeat with a dropped response and an account switch. |
+| 3. Reuse a private version · AG04, AG09 | Matter engineering enforces the [completed review prerequisite](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#copying-into-a-matter). | Start with an empty Matter, inspect the prerequisite and cancel without sharing. Complete a separate authorized review, copy once, test and explicitly enable. Deny stale evidence, another actor and duplicate copy. |
+| 4. Constrain execution · AS05, AG03, AG10 | Security and runtime enforce the permission rules below at the API and worker. | Exercise allowed and denied operations. Revoke a Skill, model route or source after queueing. No unauthorized read, send, approval or fallback may succeed. |
+| 5. Evaluate and release · AG05, AG09 | Product, legal and operations compare versions and exercise the lifecycle below. | Capture failures and usage, reject an untested release, suspend a queued job, roll back, retire a version and verify the audit trail. Firm distribution stays in 6D. |
+
+For steps 1–3 extend the [workspace tests](../../apps/web/src/app/%28pages%29/agents/page.test.tsx), [database exercise](../../apps/api/scripts/verify-matter-agents.cjs) and [signed-in browser journey](../../tests/browser/e2e/matter-library-acceptance.spec.ts). Repeat on fresh and upgraded schemas. For steps 4–5 use real permission changes, workers and durable records. Follow the [builder verification commands](NorthWrit-Phase-6B-Agent-Builder.md#verification). Record the build, environment, revision, reviewer, expected and actual outcome, and evidence location for each gate.
+
+#### Permissions per agent version
+
+The version declares requested capabilities. Keep secrets in the existing credential store and reference only the authorized connection. A firm administrator limits the available choices. The API and worker intersect the request with current firm policy, actor permissions, Matter membership, source grants and step requirements. Deny undeclared or missing grants. Recheck on save, test, activation, start, resume, handoff and immediately before a protected read, write, export or disclosure. A model, document or tool response cannot expand these permissions.
+
+| Capability | Allowed scope and failure behavior |
+| --- | --- |
+| Identity and evidence | Bind each run to its actor, workspace, Matter and version. Declare required source types in the template. Resolve exact document and playbook versions in the Matter. Stop on missing or changed evidence and request renewed review. |
+| Instructions and memory | Keep reviewer notes private and outside model input, shared results, logs and exports. Memory defaults off. Any later opt-in follows [Matter memory controls](NorthWrit-Phase-6A-Agent-Memory.md) for purpose, actor, Matter, retention and deletion. Never clone memory. |
+| Models and budgets | The first notice preset is rule-based. For later model-backed steps require an authorized provider, model, processing boundary and limits for attempts, elapsed time, tokens and spend. Reject disallowed routes before sending. Pause on exhaustion without switching providers. |
+| Skills, tools and handoffs | Pin the specialist and Skill version, approved operations, input fields and output type. Transfer only the permitted evidence. Installation conveys no grant. Keep external tools unavailable until the applicable 6C checks pass. |
+| Decisions | Bind a decision to the intended reviewer, operation, revision, evidence and expiry. An author cannot remove mandatory gates. Saving a version, enabling a Matter setup, sharing a report and approving a Folio each require their own authority. |
+
+#### Playground and evaluation
+
+Use the same versioned synthetic examples for comparisons. Include a passing case, a failed threshold, an absent schedule under each critic, a withdrawn source and an unsupported claim. For the notice example, verify the 17-day change only when selected, a 2-day excess, a pass at minimum 2 and a failure at 3. The rule simulation checks arithmetic and policy. Test cited excerpts and the draft through the actual Matter worker.
+
+For each attempt record the version, fixture, expected and observed result, evidence references, failed step, reason, retry count and elapsed time. For model runs capture the authorized route, token counts and measured cost. Separate zero model calls from unavailable cost. Compare versions by completion rate, source support, p50 and p95 latency and spend per completed task including retries. Scope analytics to authorized records and omit raw prompts, notes and document text.
+
+Apply the [evaluation profile](#evaluation-profile). Missing limits or measurements leave the relevant evaluation open. Require live inference for model-backed acceptance. For the rule-only example verify zero provider requests and zero model tokens. Keep independent legal evaluation pending until a qualified reviewer supplies the sample and decisions. A synthetic pass cannot approve a legal conclusion.
+
+#### Version lifecycle and audit
+
+The current notice builder saves private versions. The following states govern proposed general definitions. A private release is available only to its owner. It cannot grant Matter access or distribute a definition to a firm.
+
+| Transition | Required behavior |
+| --- | --- |
+| Draft → Tested | A passing server test binds the exact draft, dependencies and policy version. A failed test retains the editable draft and failure reason. Changes invalidate the pass. |
+| Tested → Published privately | The owner explicitly confirms release. Recheck tests, permissions and limits atomically. Create an immutable revision. Matter copies still require separate evidence tests and activation. |
+| Published → Suspended | The owner or authorized administrator pauses new starts and queued work. Pause active work before its next protected step. Record the reason. Only the owner or authorized administrator may resume a suspended version after fresh validation and access checks. |
+| Published or Suspended → Retired | Prevent new starts for that version. Preserve prior decisions and history. Retirement alone does not change pinned runs. Revoked authority always blocks further protected work. Suspended work cannot resume through retirement. |
+| Clone or roll back | Clone settings into a new draft without credentials, grants, source contents, memory or approvals. For rollback, validate the selected historical settings and issue a new revision for future starts. Preserve existing run references. |
+
+Record actor, scope, prior and resulting version, transition, timestamp, reason, test reference and outcome for successful and denied changes. Verify replay cannot duplicate a release. Check that historical evidence remains subject to current access and retention rules.
+
 ### LexHub delivery checks
 
 [LexHub](../05-design/NorthWrit-LexHub.md) follows Agents in Home. Discover, Agents and Installed support the first NorthWrit Official starters. Preserve direct Matter links and add Firm Private resources only with tested audience restrictions. Reuse the current 23 allocations and the pilot register. Each selected integration needs its own evidence.
@@ -134,7 +182,7 @@ Require a run record, reviewer and outcome for each row. The fixed contract demo
 | Order and owner | Deliverable | Acceptance evidence |
 | --- | --- | --- |
 | 6B · API and workspace | Register immutable starter versions, audience, installation and assignment references. Open LexHub after Agents with Discover, Agents and Installed for eligible starters. Support workspace-wide authoring with synthetic samples. | Find a permitted starter and install twice with one result. Verify the installed version opens in My Agents. Test keyboard and narrow-screen navigation, workspace changes, empty results and denied direct links. Cloning cannot transfer a Matter, credentials or source grants. |
-| 6C · Integration and security | Expose separate **Connectors** and **Plugins** catalogs for selected tools. Reuse connector setup, add plugin controls and allow scoped assignment in **Agents → Resources** and **Agent Builder → Tools**. | Test an authorized operation in an agent and a workflow. Deny missing dependencies, broader scopes, another user's connection and revoked access after queueing. Verify an installation alone cannot read or write. For external filing apply the receipt and approval tests below. |
+| 6C · Integration and security | Expose separate **Connectors** and **Plugins** catalogs for selected tools. Reuse connector setup, add plugin controls and allow scoped assignment in **Agents → Resources** and **Agent Builder → Skills & Tools**. | Test an authorized operation in an agent and a workflow. Deny missing dependencies, broader scopes, another user's connection and revoked access after queueing. Verify an installation alone cannot read or write. For external filing apply the receipt and approval tests below. |
 | 6D · Knowledge and firm administration | Offer selected private packs through Knowledge and manage approved versions through Installed. | Test audience filtering, dependency checks, rejected packages, update, rollback and removal. Confirm existing runs keep references and lose revoked access. |
 | 6E · Operations | Recheck the permissions of installed dependencies for selected scheduled workflows. | Disable a plugin or disconnect an account after scheduling. Confirm the job stops before dispatch, gives a recovery path and records the reason. |
 

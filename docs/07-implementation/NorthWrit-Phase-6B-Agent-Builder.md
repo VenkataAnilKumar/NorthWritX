@@ -1,6 +1,6 @@
 # Phase 6B · Private Contract Review builder
 
-The [Advanced Agent Builder feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md) links each proposed control to current NorthWrit code, reference implementations and acceptance tests. Start with a reviewable task description for the private notice preset.
+The [Advanced Agent Builder feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md) links each proposed control to current NorthWrit code, reference implementations and acceptance tests. The [delivery order](NorthWrit-Phase-6-Implementation-Plan.md#advanced-agent-builder-delivery-order) separates proposed work from the existing behavior below.
 
 ## Requirements and research
 
@@ -25,7 +25,7 @@ The sample checks the arithmetic, threshold and reported schedule policy. It use
 
 - The [editor](../../apps/web/src/app/components/agents/NoticeStudio.tsx) invalidates the displayed result on edits. The [service](../../apps/api/src/modules/agent-library/agentLibrary.service.ts) accepts a closed set of steps, up to 500 characters of private guidance and numeric sample terms. Guidance is displayed as text. It cannot issue commands or grant access.
 - The [migration](../../apps/api/migrations/20261223_02_agent_builder.sql) serializes updates on the signed-in user's installation. Every draft write and test replaces the draft ID. Saving a version requires the current draft ID, expected preset revision and a passing server result. A competing write fails. Refresh and inspect the current draft before retrying. Previous saved versions can be restored as new revisions.
-- A copy references an immutable version and a completed review belonging to the same editor and workspace. It carries the workflow, instructions, name and threshold. Synthetic examples and document grants stay behind. Local name and threshold edits require another evidence test. A launch uses the copied team and the job checks its calculated change against the pinned clauses. Reviewer instructions appear in the private setup and pending review, outside the shared report.
+- A copy requires the latest saved version and an eligible completed original Contract Review in the destination Matter belonging to the same editor and workspace. The picker shows up to 25 recent reviews without an existing setup. A new Matter needs its first completed review before copying. It carries the workflow, instructions, name and threshold. Synthetic examples and document grants stay behind. Local name and threshold edits require another evidence test. A launch uses the copied team and the job checks its calculated change against the pinned clauses. Reviewer instructions appear in the private setup and pending review, outside the shared report.
 - Existing versions without a workflow retain the source review's team. Apply the migration and update API and workers before the web client. Older clients must refresh to save with the new draft ID. Removing the installation hides its draft and versions. Disable existing Matter copies separately to prevent new launches. Preserve the schema and compatible workers for in-flight reviews.
 
 ## Verification
