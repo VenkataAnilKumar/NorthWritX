@@ -1,5 +1,7 @@
 # Phase 6B · Private Contract Review builder
 
+The [Advanced Agent Builder feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md) links each proposed control to current NorthWrit code, reference implementations and acceptance tests. Start with a reviewable task description for the private notice preset.
+
 ## Requirements and research
 
 [AG05 and AG09](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance) cover authoring, testing and version control. A lawyer reviewing supplier amendments needs to distinguish the increase from the original term from the excess above a playbook ceiling. They also need a way to preserve a reminder for counsel without circulating it to Matter readers.
