@@ -62,3 +62,14 @@ it("hides private resources and reports stale updates", async () => {
         expect(await agentLibrary(db, "user", "firm")).toMatchObject({ kind });
     }
 });
+
+it("only forwards a well-formed private review checkpoint with a copy", async () => {
+    const copy = { action: "copy", revision: 1, source_run: "10000000-0000-4000-8000-000000000001",
+        preset_id: "10000000-0000-4000-8000-000000000002", private_checkpoint: "a".repeat(64) };
+    for (const input of [{ ...copy, private_checkpoint: "" }, { ...copy, action: "save" }, { ...copy, approved: true }]) {
+        expect(await agentLibrary(db, "user", "firm", { input })).toMatchObject({ kind: "validation" });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+    await agentLibrary(db, "user", "firm", { input: copy });
+    expect(rpc).toHaveBeenCalledWith("agent_library", expect.objectContaining({ p_data: copy }));
+});

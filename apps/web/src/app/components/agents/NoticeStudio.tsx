@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BuilderInput, NoticeTeam } from "@northwrit/contracts";
 import { ArrowRight, LockKeyhole, Play } from "lucide-react";
+import type { NoticeProposal } from "@/app/lib/noticeProposal";
+import { NoticeCopy } from "./NoticeCopy";
+import { NoticeTask } from "./NoticeTask";
 import { AgentPageIntro } from "./AgentPageIntro";
 import { PillButtonUI } from "@northwrit/ui";
 import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
@@ -37,13 +40,20 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
         [key, String(draft?.sample[key] ?? sampleNotice[key])])));
     const [missing, setMissing] = useState(draft?.sample.missing_schedule ?? false);
     const [edited, setEdited] = useState(false);
-    const [selected, setSelected] = useState("");
+    const [preview, setPreview] = useState<NoticeProposal>();
+    const nameInput = useRef<HTMLInputElement>(null);
+    function markEdited() {
+        setPreview(undefined);
+        setEdited(true);
+    }
+    const [describe, setDescribe] = useState(false);
     const [restore, setRestore] = useState("");
-    const source = data.sources.find(row => row.id === selected);
+    const sources = [...(data.private_sources ?? []), ...data.sources];
     const installed = data.installed.includes("contract-notice@1");
     const valid = sampleFields.every(([key]) => /^[1-9]\d{0,2}$/.test(terms[key])) && /^\d{1,3}$/.test(days);
     const base = { revision: latest?.revision ?? 0, draft_id: draft?.id ?? null };
-    const blocked = busy || !valid || name.trim().length < 3;
+    const adjusting = preview && !preview.issues.length;
+    const blocked = busy || !!preview || !valid || name.trim().length < 3;
     const dirty = edited || !!draft;
     const result = !edited && draft?.result;
     function submit(action: "draft" | "test") {
@@ -58,24 +68,38 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
     if (!installed) return <section>
         <AgentPageIntro title="Contract Review builder" description="Choose the notice checks, test a sample agreement and save a private version." />
         <div className="agent-paper mx-auto max-w-xl space-y-5 p-7 text-center">
-            <p>Install Contract Review from LexHub to create a private preset. You can inspect the sample clauses there first.</p>
-            <Link className="agent-action" href="/lexhub?view=agents">Install Contract Review <ArrowRight size={16} aria-hidden /></Link>
+            <p>Add Contract Review to My Agents in LexHub to create a private preset. You can inspect the sample clauses there first.</p>
+            <Link className="agent-action" href="/lexhub">Open LexHub <ArrowRight size={16} aria-hidden /></Link>
         </div>
     </section>;
 
     return <section className="space-y-5 [overflow-wrap:anywhere]">
-        <AgentPageIntro title="Contract Review builder" description="Test your notice rule with sample terms before using it in a Matter.">
+        <AgentPageIntro title="Contract Review builder" description="Test the rule here. To reuse it, choose a private or saved notice review in the Matter. You can keep the report private.">
             <p className="inline-flex items-center gap-2 text-[13px] font-medium" role="status">
                 <LockKeyhole size={14} aria-hidden />
                 {edited ? "Unsaved changes" : draft ? "Private draft" : latest ? "Private version " + latest.revision : "New private preset"}
             </p>
         </AgentPageIntro>
+        <div className="agent-studio">
+            <button type="button" className="agent-chip mb-2" aria-expanded={describe} disabled={busy || !!preview}
+                onClick={() => setDescribe(open => !open)}>{describe ? "Hide description" : "Describe changes"}</button>
+            <div hidden={!describe}>
+                <NoticeTask days={days} team={team} busy={busy} preview={preview} review={setPreview}
+                    apply={(nextDays, nextTeam) => {
+                        setDays(nextDays);
+                        setTeam(nextTeam);
+                        markEdited();
+                        setDescribe(false);
+                        nameInput.current?.focus();
+                    }} />
+            </div>
+        </div>
         <div className="agent-studio grid items-start gap-5 @4xl:grid-cols-2">
-            <div className="min-w-0 space-y-5" onChange={() => setEdited(true)}>
+            <div className="min-w-0 space-y-5" onChange={markEdited}>
                 <section className="agent-paper space-y-4">
                     <h3><span>1</span>Define the review</h3>
                     <div><FieldLabel htmlFor="preset-name">Preset name</FieldLabel>
-                        <FormTextInput id="preset-name" disabled={busy} maxLength={80} placeholder="Supplier notice check" value={name}
+                        <FormTextInput id="preset-name" ref={nameInput} disabled={busy} maxLength={80} placeholder="Supplier notice check" value={name}
                             onChange={event => setName(event.target.value)} />
                         <p className="mt-1 text-muted-foreground">Use 3–80 characters.</p>
                     </div>
@@ -85,7 +109,7 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                         <p className="text-muted-foreground">Shown to you at review time. These notes stay out of the shared report. Leave out client names and secrets.</p>
                     </div>
                 </section>
-                <section className="agent-paper space-y-4">
+                {!adjusting && <section className="agent-paper space-y-4">
                     <h3><span>2</span>Choose steps</h3>
                     <p>Check both pinned clauses against the playbook ceiling.</p>
                     <div><FieldLabel htmlFor="preset-min">Minimum days above the ceiling</FieldLabel>
@@ -98,12 +122,12 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                             comparison: event.target.checked ? "notice-change@1" : undefined })} />
                         Include change from the original notice period</label>
                     <NoticeTeamFields team={team} change={setTeam} disabled={busy} />
-                </section>
+                </section>}
             </div>
             <div className="min-w-0 space-y-5">
                 <section className="agent-paper space-y-4">
                     <h3><span>3</span>Test with sample terms</h3>
-                    <fieldset disabled={busy} className="agent-sample grid min-w-0 gap-3" onChange={() => setEdited(true)}>
+                    <fieldset disabled={busy} className="agent-sample grid min-w-0 gap-3" onChange={markEdited}>
                         <legend className="mb-3 text-[13px] font-medium text-[var(--workspace-accent)]">Synthetic example · no Matter data</legend>
                         {sampleFields.map(([key, label]) => <div key={key}>
                             <FieldLabel htmlFor={"sample-" + key}>{label}</FieldLabel>
@@ -134,7 +158,7 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                         : draft && !edited ? "Private draft saved. Test the example before saving a version."
                         : "Test the example before saving a version."}</p>}
                     <div className="flex flex-wrap gap-2">
-                        <PillButtonUI tone="black" className="agent-action" disabled={busy || !result || result.status !== "passed"}
+                        <PillButtonUI tone="black" className="agent-action" disabled={busy || !!preview || !result || result.status !== "passed"}
                             onClick={() => draft && void change({ action: "save", ...base, draft_id: draft.id })}>Save private version</PillButtonUI>
                         {edited ? <PillButtonUI tone="white" disabled={busy} onClick={reset}>Discard changes</PillButtonUI>
                             : draft && <PillButtonUI tone="white" disabled={busy}
@@ -143,37 +167,24 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                 </section>
                 <section className="agent-paper space-y-4">
                     <h3><span>4</span>Use a saved version</h3>
-                    {!latest ? <p>Save a version to copy its settings to a completed review. Each Matter still needs its own evidence test and sharing decision.</p> : <>
+                    {!latest ? <p>Save a version to copy its settings to a private or saved review. Each Matter still needs its own evidence test and sharing decision.</p> : <>
                         <p className="font-medium">{latest.name} · Version {latest.revision}</p>
                         <p>Minimum excess · {latest.minimum_days} days</p>
                         {latest.workflow && <p>{draftingNames[latest.workflow.team.drafting]} · {criticNames[latest.workflow.team.critic]}</p>}
-                        {data.sources.length ? <>
-                            <div><FieldLabel htmlFor="preset-source">Completed review without a setup</FieldLabel>
-                                <select id="preset-source" className={FORM_CONTROL_GLASS_CLASS + " h-10"} value={selected}
-                                    disabled={busy || dirty} onChange={event => setSelected(event.target.value)}>
-                                    <option value="">Choose a review</option>
-                                    {data.sources.map(row => <option key={row.id} value={row.id}>
-                                        {row.matter} · {new Date(row.created_at).toLocaleString()} · {row.id.slice(0, 8)}
-                                    </option>)}
-                                </select>
-                            </div>
-                            <p>Choose from your 25 latest eligible reviews. This creates an independent private draft.
-                                Editing or removing this preset leaves existing copies unchanged.</p>
-                            <PillButtonUI tone="black" className="agent-action" disabled={!source || busy || dirty}
-                                onClick={() => source && void change({ action: "copy", revision: latest.revision,
-                                    preset_id: latest.id, source_run: source.id })}>Copy to Matter draft</PillButtonUI>
-                        </> : <p>No unused saved reviews available. <Link className={link} href="/agents?view=overview&start=contract">Start a Contract Review</Link></p>}
-                        {dirty && <p>Save a new version or discard the draft before copying or restoring.</p>}
+                        {sources.length ? <NoticeCopy preset={latest} sources={sources} change={change} busy={busy || !!preview || dirty} />
+                            : <p>No eligible review yet. <Link className={link} href="/agents?view=overview&start=contract">Start a Contract Review</Link> and return here when the private report is ready. No sharing is required.</p>}
+                        {preview ? <p>Finish the preview before copying or restoring.</p>
+                            : dirty && <p>Save a new version or discard the draft before copying or restoring.</p>}
                         {data.versions.length > 1 && <>
                             <FieldLabel htmlFor="preset-history">Previous versions</FieldLabel>
-                            <select id="preset-history" disabled={busy || dirty} value={restore}
+                            <select id="preset-history" disabled={busy || !!preview || dirty} value={restore}
                                 className={FORM_CONTROL_GLASS_CLASS + " h-10"} onChange={event => setRestore(event.target.value)}>
                                 <option value="">Choose an earlier version</option>
                                 {data.versions.slice(1).map(version => <option value={version.id} key={version.id}>
                                     {version.revision} · {version.name} · {version.minimum_days} days
                                 </option>)}
                             </select>
-                            <PillButtonUI tone="white" disabled={busy || dirty || !restore}
+                            <PillButtonUI tone="white" disabled={busy || !!preview || dirty || !restore}
                                 onClick={() => void change({ action: "restore", revision: latest.revision, preset_id: restore })}>
                                 Restore as new version
                             </PillButtonUI>

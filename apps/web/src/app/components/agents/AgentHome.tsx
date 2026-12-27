@@ -19,7 +19,7 @@ import { NoticeStudio } from "./NoticeStudio";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
     runs: "Runs", approvals: "Approvals", resources: "Resources" };
-const lexhub = { discover: "Discover", agents: "Agents", installed: "Installed" };
+const lexhub = { discover: "Discover", installed: "Installed" };
 export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     const { accountId, workspaceId: workspace } = useWorkspace();
     return <div className="agent-shell flex h-full min-h-0 flex-1 flex-col overflow-hidden">
@@ -29,13 +29,13 @@ export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     </div>;
 }
 
-function Loading({ panels = false }: { panels?: boolean }) {
+function Loading({ panels = false, builder = false }: { panels?: boolean; builder?: boolean }) {
     return <div className="mx-auto w-full max-w-5xl space-y-4 p-6">
         <p className="text-sm text-muted-foreground" role="status">Loading workspace…</p>
         <div aria-hidden className="mx-auto max-w-[812px] space-y-8 py-12 motion-safe:animate-pulse">
             <div className="mx-auto h-12 w-2/3 rounded-xl bg-app-surface-active" />
             {panels ? <>
-                <div className="mx-auto h-12 max-w-xl rounded-full bg-app-surface-active" />
+                <div className={builder ? "h-64 rounded-3xl bg-app-surface-active" : "mx-auto h-12 max-w-xl rounded-full bg-app-surface-active"} />
                 <div className="grid gap-5 @3xl:grid-cols-2">
                     <div className="h-72 rounded-3xl bg-app-surface-active" />
                     <div className="h-72 rounded-3xl bg-app-surface-active" />
@@ -148,7 +148,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                         : view === "teams" ? <ContractTeam />
                         : view === "runs" || view === "approvals"
                         ? <ActivityWorkspace data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
-                        : !data ? !error && <Loading panels />
+                        : !data ? !error && <Loading panels builder={view === "builder"} />
                         : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
                         : view === "resources" ? <SkillResources data={data} />
                         : <NoticeStudio key={data.draft?.id ?? data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />}

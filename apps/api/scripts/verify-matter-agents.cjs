@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 
-exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser, sql }) {
+exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call, check, rest, docx, upload, until, builderOnly, libraryBrowser, teamBrowser, sql }) {
     const drafts = "/projects/" + matterA.id + "/work-products";
     const inbox = drafts + "/agent-runs";
     const agreement = "The notice period is 30 days.";
@@ -133,6 +133,7 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 await call(a, corrupted.url + "/decisions", { action: "save", revision: 2,
                     checkpoint: corrupted.record.checkpoint }, "POST", [409]);
             });
+            if (libraryBrowser && !teamBrowser) return;
             const first = await call(a, detail);
             await call(a, detail + "/decisions", { action: "save", revision: first.revision, checkpoint: first.checkpoint });
             if (libraryBrowser) return;
@@ -185,7 +186,14 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                     input.sample.missing_schedule = false;
                     const passed = (await change({ ...trial, draft_id: missing.id })).draft;
                     assert.deepEqual(passed.result, { status: "passed", excess: 3, delta: 18 });
-                    const edited = (await change({ ...draft, draft_id: passed.id })).draft;
+                    // A task description is editor-only. Only the confirmed, structured settings may be tested.
+                    const task = "Flag supplier notice periods at least four days above the playbook limit.";
+                    await change({ ...trial, draft_id: passed.id, input: { ...input, task } }, 400);
+                    await change({ ...draft, draft_id: passed.id, proposal: { minimum_days: 4 } }, 400);
+                    assert.deepEqual((await call(a, library)).draft, passed);
+                    const edited = (await change({ ...draft, draft_id: passed.id, input: { ...input, minimum_days: 4 } })).draft;
+                    assert.equal(edited.minimum_days, 4);
+                    assert.equal(edited.result, null);
                     await change(version(passed.id), 409);
                     await change(version(edited.id), 409);
                     await change({ action: "discard", revision: 0, draft_id: edited.id });
@@ -204,6 +212,46 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                     await change({ ...installation, action: "remove" });
                     await change(copy, 404);
                     await change(installation);
+                    await check("Private review reuse requires inspected evidence and never approves sharing", async () => {
+                        const privateRun = await call(a, path + "/notice-runs", { ...request, request_id: randomUUID() });
+                        const url = path + "/notice-runs/" + privateRun.id;
+                        const review = await until("private evidence", async () => {
+                            const row = await call(a, url);
+                            return row.status === "review" && row;
+                        });
+                        const candidate = (await call(a, library)).private_sources.find(item => item.id === review.id);
+                        assert(candidate && !("checkpoint" in candidate || "input" in candidate));
+                        const target = { ...copy, source_run: review.id };
+                        const confirmed = { ...target, private_checkpoint: review.checkpoint };
+                        await change(target, 409);
+                        await change({ ...target, private_checkpoint: "f".repeat(64) }, 409);
+                        await call(b, library, confirmed, "POST", [404]);
+                        await call(a, route, { action: "save", source_run: review.id, revision: 0, ...config }, "POST", [409]);
+                        const result = await change(confirmed);
+                        assert.equal(result.copied_to, matterA.id);
+                        assert(!result.private_sources.some(item => item.id === review.id));
+                        await change(confirmed, 409);
+                        const setup = (await call(a, route)).find(row => row.source_run === review.id);
+                        assert.equal(setup.state, "draft");
+                        assert(setup.private_until);
+                        const decide = (action, code, fields = {}) => call(a, route,
+                            { source_run: review.id, revision: 1, action, ...fields }, "POST", [code]);
+                        await decide("enable", 409);
+                        assert.equal((await decide("test", 200)).state, "failed");
+                        assert.equal((await call(a, url)).status, "review");
+                        assert.equal((await call(a, url)).report_id, null);
+                        assert.match(review.id, /^[0-9a-f-]{36}$/);
+                        sql(`update public.agent_runs set review_until=now()-interval '1 second' where id='${review.id}'`);
+                        await decide("test", 409);
+                        await call(a, url + "/decisions", { action: "retry", revision: 1 });
+                        await until("private review retried", async () => (await call(a, url)).status === "review");
+                        const reset = (await call(a, route)).find(row => row.source_run === review.id);
+                        assert.equal(reset.revision, 2);
+                        assert.equal(reset.state, "draft");
+                        await call(a, url + "/decisions", { action: "cancel", revision: 2 });
+                        assert(!(await call(a, route)).some(row => row.source_run === review.id));
+                        await decide("test", 404);
+                    });
                     assert.equal((await change(copy)).copied_to, matterA.id);
                     await change(copy, 409);
                     const copied = (await call(a, route))[0];
@@ -223,9 +271,9 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 await send("enable", 3, {}, 409);
                 assert.equal((await send("test", 3)).state, "tested");
                 assert.equal((await send("enable", 3)).state, "active");
-                const request = { request_id: randomUUID() };
-                const started = await send("run", 3, request);
-                assert.equal((await send("run", 3, request)).run_id, started.run_id);
+                const launchRequest = { request_id: randomUUID() };
+                const started = await send("run", 3, launchRequest);
+                assert.equal((await send("run", 3, launchRequest)).run_id, started.run_id);
                 const routeRun = path + "/notice-runs/" + started.run_id;
                 const result = await until("private report", async () => {
                     const r = await call(a, routeRun);

@@ -338,7 +338,7 @@
     gap: 12px;
     border-top: 1px solid var(--workspace-edge);
     padding: 15px 24px;
-    border-radius: 0 0 22px 22px;
+    border-radius: 12px;
     color: var(--workspace-accent);
     background: color-mix(in srgb, var(--workspace-selection) 25%, transparent);
 }
