@@ -150,7 +150,68 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(main.getByLabel("Private reviewer instructions")).toHaveValue(note, { timeout: 60000 });
     await expect(main.getByLabel("Include change from the original notice period")).toBeChecked();
     await expect(main.getByLabel("Review specialist")).toHaveValue("completeness-critic@1");
+
+    // Two signed-in tabs in the same browser context share one private draft.
+    const other = await page.context().newPage();
+    try {
+        await other.goto(page.url(), { waitUntil: "domcontentloaded" });
+        const second = other.getByRole("main");
+        const otherMinimum = second.getByLabel("Minimum days above the ceiling");
+        const otherNote = second.getByLabel("Private reviewer instructions");
+        const testOther = second.getByRole("button", { name: "Test example", exact: true });
+        await expect(otherMinimum).toHaveValue("2", { timeout: 60000 });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await minimum.fill("3");
+        await otherMinimum.fill("1");
+        await otherNote.fill("Confirm the recipient in the amendment.");
+        await testOther.click();
+        await expect(second.getByRole("button", { name: "Save private version" })).toBeEnabled();
+        const comparison = main.getByRole("region", { name: "Draft recovery" });
+        const stale = page.waitForResponse(r => r.url().includes("/api/agent-library?") && r.status() === 409);
+        await button("Test example").click();
+        await stale;
+        await expect(comparison.getByText("Confirm the recipient in the amendment.")).toBeVisible();
+        await expect(comparison.getByText(note)).toHaveCount(2);
+        expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        await comparison.getByRole("checkbox", { name: /Keep my minimum/ }).press("Space");
+        const before = libraryWrites;
+        await button("Reapply selected edits").press("Enter");
+        await expect(minimum).toHaveValue("3");
+        await expect(main.getByLabel("Private reviewer instructions")).toHaveValue("Confirm the recipient in the amendment.");
+        await expect(button("Save private version")).toBeDisabled();
+        expect(libraryWrites).toBe(before);
+
+        // Change the baseline again before this tab retests its reapplied edit.
+        await otherMinimum.fill("2");
+        await otherNote.fill(note);
+        await testOther.click();
+        await expect(second.getByRole("button", { name: "Save private version" })).toBeEnabled();
+        await button("Test example").click();
+        await button("Use latest").click();
+        await button("Cancel").click();
+        await expect(comparison.getByText("3", { exact: true })).toBeVisible();
+        await button("Use latest").click();
+        await button("Discard my edits").click();
+        await expect(minimum).toHaveValue("2");
+        await expect(main.getByLabel("Private reviewer instructions")).toHaveValue(note);
+    } finally {
+        await other.close();
+    }
+
+    // Commit a real test on the server, then drop its response. The client
+    // must reconcile the new draft ID without repeating the write.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const beforeLoss = libraryWrites;
+    let committed = false;
+    await page.route("**/api/agent-library?**", async route => {
+        const response = await route.fetch();
+        committed = route.request().method() === "POST" && response.ok();
+        await route.abort("failed");
+    }, { times: 1 });
     await button("Test example").click();
+    await button("Open latest settings").click();
+    expect(committed).toBe(true);
+    expect(libraryWrites).toBe(beforeLoss + 1);
     await expect(button("Save private version")).toBeEnabled();
     await button("Describe changes").click();
     await task.fill("At least 4 days above the playbook limit.");

@@ -1,14 +1,21 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { NorthWritApiError } from "@/app/lib/northwritApi";
 import LexHubPage from "../lexhub/page";
 import AgentWorkspacePage from "./page";
 
-const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), retry: vi.fn(), more: vi.fn() }));
+const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), useSearchParams: () => mocks.params }));
-vi.mock("@/app/lib/northwritApi", () => ({ loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write }));
+vi.mock("@/app/lib/northwritApi", () => ({
+    loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write,
+    NorthWritApiError: class extends Error {
+        status: number;
+        constructor({ status }: { status: number }) { super(); this.status = status; }
+    },
+}));
 vi.mock("@/app/lib/userFacingError", () => ({ userFacingApiError: () => "Workspace unavailable" }));
 vi.mock("@/app/hooks/usePaginatedProjects", () => ({ usePaginatedProjects: mocks.list }));
-vi.mock("@/app/contexts/WorkspaceContext", () => ({ useWorkspace: () => ({ workspaceId: mocks.workspace() }) }));
+vi.mock("@/app/contexts/WorkspaceContext", () => ({ useWorkspace: () => ({ workspaceId: mocks.workspace(), accountId: mocks.account() }) }));
 vi.mock("@/app/contexts/UserProfileContext", () => ({ useUserProfile: () => ({ profile: { displayName: "Avery" } }) }));
 const projects = [{ id: "a", name: "Purchase", access_role: "editor" }, { id: "b", name: "Dispute", access_role: "viewer" }];
 const empty = { recent: [], pending: [], pending_count: 0, sources: [], installed: [], versions: [], memo_project: null };
@@ -662,4 +669,181 @@ it("opens legacy catalog links in Discover without duplicating the inventory", a
     expect(nav.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
     expect(nav.queryByRole("link", { name: "Agents" })).toBeNull();
     expect(nav.getByRole("link", { name: "Installed" })).toHaveAttribute("href", "/lexhub?view=installed");
+});
+
+const apiFailure = (status: number) => new NorthWritApiError({ message: "Request failed", status });
+const draftLibrary = { ...installed, draft: builderDraft };
+async function openBuilder() {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValueOnce(draftLibrary);
+    const view = render(<AgentWorkspacePage />);
+    await screen.findByDisplayValue("Supplier");
+    return view;
+}
+const editSetting = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const clickAction = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+it("reapplies only checked edits to the latest identity and invalidates even a passing server test", async () => {
+    await openBuilder();
+    editSetting("Preset name", "Edited here");
+    editSetting("Minimum days above the ceiling", "5");
+    editSetting("Private reviewer instructions", "My reminder");
+    mocks.write.mockRejectedValueOnce(apiFailure(409));
+    const latest = { ...builderDraft, name: "Edited there", id: "other", minimum_days: 2,
+        workflow: { ...builderDraft.workflow, instructions: "Updated there" },
+        sample: { ...builderDraft.sample, original: 31 } };
+    mocks.read.mockResolvedValueOnce({ ...installed, draft: latest });
+    clickAction("Test example");
+    const comparison = within(await screen.findByRole("region", { name: "Draft recovery" }));
+    expect(await comparison.findByText("Edited there")).toBeVisible();
+    expect(comparison.getByText("Edited here")).toBeVisible();
+    expect(comparison.getByText("Supplier")).toBeVisible();
+    expect(comparison.queryByRole("checkbox", { name: /original notice/ })).toBeNull();
+    expect(comparison.getByRole("button", { name: "Reapply selected edits" })).toBeDisabled();
+    clickAction("Use latest");
+    clickAction("Cancel");
+    fireEvent.click(comparison.getByLabelText("Keep my minimum days above the ceiling"));
+    fireEvent.click(comparison.getByLabelText("Keep my private reviewer instructions"));
+    clickAction("Reapply selected edits");
+    expect(screen.getByLabelText("Preset name")).toHaveFocus();
+    expect(screen.getByLabelText("Preset name")).toHaveValue("Edited there");
+    expect(screen.getByLabelText("Original notice days")).toHaveValue("31");
+    expect(screen.getByRole("button", { name: "Save private version" })).toBeDisabled();
+    expect(screen.queryByText(/would prepare a report/)).toBeNull();
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+    mocks.write.mockRejectedValueOnce(apiFailure(409));
+    mocks.read.mockResolvedValueOnce({ ...installed, draft: { ...latest, id: "third", minimum_days: 4 } });
+    clickAction("Test example");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "test", draft_id: "other", revision: 0,
+        input: { name: latest.name, minimum_days: 5, workflow: { ...latest.workflow, instructions: "My reminder" }, sample: latest.sample } });
+    expect(await within(await screen.findByRole("region", { name: "Draft recovery" })).findByText("4")).toBeVisible();
+    expect(screen.getByLabelText("Keep my minimum days above the ceiling")).not.toBeChecked();
+    clickAction("Use latest");
+    clickAction("Discard my edits");
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("4");
+    expect(screen.getByLabelText("Private reviewer instructions")).toHaveValue("Updated there");
+    expect(mocks.write).toHaveBeenCalledTimes(2);
+});
+
+it("retries only the read after an offline write and keeps local fields when the stored draft is unchanged", async () => {
+    await openBuilder();
+    clickAction("Describe changes");
+    editSetting("Describe a notice review", "Show findings only.");
+    editSetting("Preset name", "Keep this draft");
+    mocks.write.mockRejectedValueOnce(new TypeError("network"));
+    mocks.read.mockRejectedValueOnce(new TypeError("network")).mockResolvedValueOnce(draftLibrary);
+    clickAction("Save private draft");
+    fireEvent.click(await screen.findByRole("button", { name: "Retry check" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Return to editor" }));
+    expect(screen.getByLabelText("Preset name")).toHaveValue("Keep this draft");
+    expect(screen.getByLabelText("Describe a notice review")).toHaveValue("Show findings only.");
+    expect(JSON.stringify(mocks.write.mock.calls)).not.toContain("Show findings only.");
+    expect(screen.getByRole("button", { name: "Save private version" })).toBeDisabled();
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+});
+
+it("accepts a matching stored test after a dropped response without repeating it", async () => {
+    await openBuilder();
+    editSetting("Preset name", "Recovered test");
+    mocks.write.mockRejectedValueOnce(new TypeError("network"));
+    mocks.read.mockResolvedValueOnce({ ...installed, draft: { ...builderDraft, id: "new-id", name: "Recovered test" } });
+    clickAction("Test example");
+    fireEvent.click(await screen.findByRole("button", { name: "Open latest settings" }));
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+    mocks.write.mockResolvedValueOnce(installed);
+    clickAction("Save private version");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "save", revision: 0, draft_id: "new-id" });
+    await screen.findByText("Private version saved.");
+});
+
+it.each([401, 403, 404])("removes private data on access loss (%i)", async status => {
+    await openBuilder();
+    mocks.write.mockRejectedValueOnce(apiFailure(status));
+    clickAction("Test example");
+    expect(await screen.findByRole("alert")).toHaveTextContent("unavailable");
+    expect(screen.queryByDisplayValue("Check address")).toBeNull();
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+});
+
+it.each(["revoked", "uninstalled"])("clears notes when the recovery read finds the setup %s", async reason => {
+    await openBuilder();
+    mocks.write.mockRejectedValueOnce(apiFailure(409));
+    if (reason === "revoked") mocks.read.mockRejectedValueOnce(apiFailure(403));
+    else mocks.read.mockResolvedValueOnce(empty);
+    clickAction("Test example");
+    expect(await screen.findByRole("alert")).toHaveTextContent("unavailable");
+    expect(screen.queryByDisplayValue("Check address")).toBeNull();
+});
+
+it.each(["account", "workspace"] as const)("ignores late private draft reads after an %s change", async scope => {
+    const view = await openBuilder();
+    let answer!: (data: typeof draftLibrary) => void;
+    mocks.read.mockReturnValueOnce(new Promise(resolve => { answer = resolve; })).mockResolvedValueOnce(installed);
+    mocks.write.mockRejectedValueOnce(apiFailure(409));
+    clickAction("Test example");
+    await screen.findByRole("region", { name: "Draft recovery" });
+    const signal = mocks.read.mock.calls[1][1];
+    mocks[scope].mockReturnValue("other");
+    view.rerender(<AgentWorkspacePage />);
+    expect(signal.aborted).toBe(true);
+    await act(async () => answer(draftLibrary));
+    expect(await screen.findByLabelText("Private reviewer instructions")).toHaveValue("");
+    expect(screen.queryByDisplayValue("Check address")).toBeNull();
+});
+
+it("opens the latest draft directly if only the other tab made changes", async () => {
+    await openBuilder();
+    mocks.write.mockRejectedValueOnce(apiFailure(409));
+    mocks.read.mockResolvedValueOnce({ ...installed, draft: { ...builderDraft, id: "later", name: "Newer review" } });
+    clickAction("Save private version");
+    const panel = within(await screen.findByRole("region", { name: "Draft recovery" }));
+    expect(await panel.findByText("Newer review")).toBeVisible();
+    expect(panel.queryByRole("checkbox")).toBeNull();
+    expect(panel.queryByRole("button", { name: "Use latest" })).toBeNull();
+    clickAction("Open latest settings");
+    expect(screen.getByLabelText("Preset name")).toHaveValue("Newer review");
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+});
+
+it("retests against the new version when the other tab has already saved the draft", async () => {
+    await openBuilder();
+    editSetting("Preset name", "Keep my title");
+    mocks.write.mockRejectedValueOnce(apiFailure(409)).mockResolvedValueOnce(draftLibrary);
+    const version = { id: "version-2", revision: 2, name: "New preset", minimum_days: 2, workflow: builderDraft.workflow };
+    mocks.read.mockResolvedValueOnce({ ...installed, versions: [version] });
+    clickAction("Save private draft");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Keep my preset name" }));
+    clickAction("Reapply selected edits");
+    expect(screen.getByRole("button", { name: "Save private version" })).toBeDisabled();
+    clickAction("Test example");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "test", draft_id: null, revision: 2,
+        input: expect.objectContaining({ name: "Keep my title", minimum_days: 2, workflow: version.workflow }) });
+    await screen.findByText("Sample test complete. Draft saved.");
+});
+
+it("keeps validation failures editable without fetching or replacing the form", async () => {
+    await openBuilder();
+    editSetting("Preset name", "Still editing");
+    mocks.write.mockRejectedValueOnce(apiFailure(400));
+    clickAction("Save private draft");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByLabelText("Preset name")).toHaveValue("Still editing");
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+    editSetting("Preset name", "Revised");
+    expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("does not start recovery for a late write failure after switching accounts", async () => {
+    const view = await openBuilder();
+    let fail!: (error: Error) => void;
+    mocks.write.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    clickAction("Test example");
+    mocks.account.mockReturnValue("other");
+    mocks.read.mockResolvedValueOnce(installed);
+    view.rerender(<AgentWorkspacePage />);
+    await screen.findByLabelText("Private reviewer instructions");
+    await act(async () => fail(apiFailure(409)));
+    expect(screen.getByLabelText("Private reviewer instructions")).toHaveValue("");
+    expect(screen.queryByRole("region", { name: "Draft recovery" })).toBeNull();
+    expect(mocks.read).toHaveBeenCalledTimes(2);
 });

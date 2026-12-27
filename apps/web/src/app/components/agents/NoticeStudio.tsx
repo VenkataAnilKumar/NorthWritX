@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import type { BuilderInput, NoticeTeam } from "@northwrit/contracts";
+import { useEffect, useRef, useState } from "react";
+import type { AgentLibrary, AgentLibraryAction, BuilderInput, NoticeTeam } from "@northwrit/contracts";
 import { ArrowRight, LockKeyhole, Play } from "lucide-react";
 import type { NoticeProposal } from "@/app/lib/noticeProposal";
 import { NoticeCopy } from "./NoticeCopy";
@@ -14,35 +14,63 @@ import { TABLE_CHECKBOX_CLASS } from "../shared/TablePrimitive";
 import { ModalTextarea } from "../modals/ModalTextarea";
 import { NoticeTeamFields, criticNames, draftingNames } from "./NoticeTeam";
 import { daysLabel, NoticeComparison } from "./NoticeComparison";
-import { sampleNotice, type LibraryProps } from "./starters";
+import { NorthWritApiError } from "@/app/lib/northwritApi";
+import { userFacingApiError } from "@/app/lib/userFacingError";
+import { NoticeDraftRecovery, lostLibraryAccess, noticeFields } from "./NoticeDraftRecovery";
 
 const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 const sampleFields = [
     ["original", "Original notice days"], ["amended", "Amended notice days"], ["ceiling", "Playbook ceiling"],
 ] as const;
 
-export function NoticeStudio(props: LibraryProps) {
+type StudioProps = {
+    workspace: string;
+    data: AgentLibrary;
+    busy: boolean;
+    change: (action: AgentLibraryAction, recover?: (error: unknown) => void) => Promise<void>;
+    adopt: (data: AgentLibrary) => void;
+    unavailable: () => void;
+};
+
+export function NoticeStudio(props: StudioProps) {
     const [reset, setReset] = useState(0);
     return <Editor key={reset} {...props} reset={() => setReset(n => n + 1)} />;
 }
 
-function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => void }) {
+function Editor({ data, busy, change, reset, workspace, unavailable, adopt }: StudioProps & { reset: () => void }) {
     const latest = data.versions[0];
     const draft = data.draft;
-    const saved = draft ?? latest;
-    const [name, setName] = useState(saved?.name ?? "");
-    const [days, setDays] = useState(String(saved?.minimum_days ?? 1));
-    const [instructions, setInstructions] = useState(saved?.workflow?.instructions ?? "");
-    const [team, setTeam] = useState<NoticeTeam>(saved?.workflow?.team ?? {
-        drafting: "work-product-drafting@1", critic: "terms-critic@1", max_passes: 3,
-    });
-    const [terms, setTerms] = useState(() => Object.fromEntries(sampleFields.map(([key]) =>
-        [key, String(draft?.sample[key] ?? sampleNotice[key])])));
-    const [missing, setMissing] = useState(draft?.sample.missing_schedule ?? false);
+    const [fields, setFields] = useState(() => noticeFields(data));
+    const { name, instructions, days, missing, drafting, critic, max_passes, comparison } = fields;
+    const team: NoticeTeam = { drafting, critic, max_passes, comparison: comparison ? "notice-change@1" : undefined };
+    const [recovering, setRecovering] = useState(false);
+    const [validation, setValidation] = useState("");
+    function write(action: AgentLibraryAction) {
+        setValidation("");
+        void change(action, error => {
+            if (lostLibraryAccess(error)) unavailable();
+            else if (error instanceof NorthWritApiError && error.status === 400) {
+                setValidation(userFacingApiError(error, "Check your settings and try again."));
+            } else setRecovering(true);
+        });
+    }
     const [edited, setEdited] = useState(false);
     const [preview, setPreview] = useState<NoticeProposal>();
     const nameInput = useRef<HTMLInputElement>(null);
-    function markEdited() {
+    const returnFocus = useRef(false);
+    useEffect(() => {
+        if (!recovering && returnFocus.current) {
+            nameInput.current?.focus();
+            returnFocus.current = false;
+        }
+    }, [recovering]);
+    function resume() {
+        returnFocus.current = true;
+        setRecovering(false);
+    }
+    function edit(changes: Partial<typeof fields>) {
+        setFields(current => ({ ...current, ...changes }));
+        setValidation("");
         setPreview(undefined);
         setEdited(true);
     }
@@ -50,7 +78,7 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
     const [restore, setRestore] = useState("");
     const sources = [...(data.private_sources ?? []), ...data.sources];
     const installed = data.installed.includes("contract-notice@1");
-    const valid = sampleFields.every(([key]) => /^[1-9]\d{0,2}$/.test(terms[key])) && /^\d{1,3}$/.test(days);
+    const valid = sampleFields.every(([key]) => /^[1-9]\d{0,2}$/.test(fields[key])) && /^\d{1,3}$/.test(days);
     const base = { revision: latest?.revision ?? 0, draft_id: draft?.id ?? null };
     const adjusting = preview && !preview.issues.length;
     const blocked = busy || !!preview || !valid || name.trim().length < 3;
@@ -59,10 +87,10 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
     function submit(action: "draft" | "test") {
         const input: BuilderInput = {
             name: name.trim(), minimum_days: Number(days), workflow: { instructions: instructions.trim(), team },
-            sample: { original: Number(terms.original), amended: Number(terms.amended), ceiling: Number(terms.ceiling),
+            sample: { original: Number(fields.original), amended: Number(fields.amended), ceiling: Number(fields.ceiling),
                 missing_schedule: missing },
         };
-        void change({ action, ...base, input });
+        write({ action, ...base, input });
     }
 
     if (!installed) return <section>
@@ -73,7 +101,18 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
         </div>
     </section>;
 
-    return <section className="space-y-5 [overflow-wrap:anywhere]">
+    const recovery = recovering && <NoticeDraftRecovery workspace={workspace} base={data} local={fields}
+        unavailable={unavailable} resume={resume} resolve={(latestData, reapplied) => {
+            adopt(latestData);
+            setFields(reapplied ?? noticeFields(latestData));
+            setEdited(!!reapplied);
+            setRestore("");
+            resume();
+        }} />;
+
+    // Keep the editor mounted so the private task description survives a failed save.
+    return <>{recovery}<section hidden={recovering} className="space-y-5 [overflow-wrap:anywhere]">
+        {validation && <p role="alert">{validation}</p>}
         <AgentPageIntro title="Contract Review builder" description="Test the rule here. To reuse it, choose a private or saved notice review in the Matter. You can keep the report private.">
             <p className="inline-flex items-center gap-2 text-[13px] font-medium" role="status">
                 <LockKeyhole size={14} aria-hidden />
@@ -86,26 +125,24 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
             <div hidden={!describe}>
                 <NoticeTask days={days} team={team} busy={busy} preview={preview} review={setPreview}
                     apply={(nextDays, nextTeam) => {
-                        setDays(nextDays);
-                        setTeam(nextTeam);
-                        markEdited();
+                        edit({ days: nextDays, ...nextTeam, comparison: !!nextTeam.comparison });
                         setDescribe(false);
                         nameInput.current?.focus();
                     }} />
             </div>
         </div>
         <div className="agent-studio grid items-start gap-5 @4xl:grid-cols-2">
-            <div className="min-w-0 space-y-5" onChange={markEdited}>
+            <div className="min-w-0 space-y-5">
                 <section className="agent-paper space-y-4">
                     <h3><span>1</span>Define the review</h3>
                     <div><FieldLabel htmlFor="preset-name">Preset name</FieldLabel>
                         <FormTextInput id="preset-name" ref={nameInput} disabled={busy} maxLength={80} placeholder="Supplier notice check" value={name}
-                            onChange={event => setName(event.target.value)} />
+                            onChange={event => edit({ name: event.target.value })} />
                         <p className="mt-1 text-muted-foreground">Use 3–80 characters.</p>
                     </div>
                     <div><FieldLabel htmlFor="preset-guide">Private reviewer instructions</FieldLabel>
                         <ModalTextarea id="preset-guide" disabled={busy} maxLength={500} value={instructions}
-                            placeholder="Confirm the notice address before sharing." onChange={event => setInstructions(event.target.value)} />
+                            placeholder="Confirm the notice address before sharing." onChange={event => edit({ instructions: event.target.value })} />
                         <p className="text-muted-foreground">Shown to you at review time. These notes stay out of the shared report. Leave out client names and secrets.</p>
                     </div>
                 </section>
@@ -114,28 +151,27 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                     <p>Check both pinned clauses against the playbook ceiling.</p>
                     <div><FieldLabel htmlFor="preset-min">Minimum days above the ceiling</FieldLabel>
                         <FormTextInput id="preset-min" inputMode="numeric" disabled={busy} maxLength={3} value={days}
-                            onChange={event => setDays(event.target.value)} />
+                            onChange={event => edit({ days: event.target.value })} />
                         <p className="mt-1 text-muted-foreground">Use 0 to always prepare a report. Use 1 for any excess.</p>
                     </div>
                     <label className="flex items-center gap-2"><input type="checkbox" className={TABLE_CHECKBOX_CLASS}
-                        checked={!!team.comparison} disabled={busy} onChange={event => setTeam({ ...team,
-                            comparison: event.target.checked ? "notice-change@1" : undefined })} />
+                        checked={comparison} disabled={busy} onChange={event => edit({ comparison: event.target.checked })} />
                         Include change from the original notice period</label>
-                    <NoticeTeamFields team={team} change={setTeam} disabled={busy} />
+                    <NoticeTeamFields team={team} change={next => edit({ ...next, comparison: !!next.comparison })} disabled={busy} />
                 </section>}
             </div>
             <div className="min-w-0 space-y-5">
                 <section className="agent-paper space-y-4">
                     <h3><span>3</span>Test with sample terms</h3>
-                    <fieldset disabled={busy} className="agent-sample grid min-w-0 gap-3" onChange={markEdited}>
+                    <fieldset disabled={busy} className="agent-sample grid min-w-0 gap-3">
                         <legend className="mb-3 text-[13px] font-medium text-[var(--workspace-accent)]">Synthetic example · no Matter data</legend>
                         {sampleFields.map(([key, label]) => <div key={key}>
                             <FieldLabel htmlFor={"sample-" + key}>{label}</FieldLabel>
-                            <FormTextInput id={"sample-" + key} inputMode="numeric" maxLength={3} value={terms[key]}
-                                onChange={event => setTerms({ ...terms, [key]: event.target.value })} />
+                            <FormTextInput id={"sample-" + key} inputMode="numeric" maxLength={3} value={fields[key]}
+                                onChange={event => edit({ [key]: event.target.value })} />
                         </div>)}
                         <label className="col-span-full flex items-center gap-2"><input type="checkbox" className={TABLE_CHECKBOX_CLASS}
-                            checked={missing} onChange={event => setMissing(event.target.checked)} />A schedule is missing</label>
+                            checked={missing} onChange={event => edit({ missing: event.target.checked })} />A schedule is missing</label>
                     </fieldset>
                     {!valid && <p role="alert">Use 1–999 whole days for each sample term and 0–999 for the minimum.</p>}
                     <div className="flex flex-wrap gap-2">
@@ -159,10 +195,10 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                         : "Test the example before saving a version."}</p>}
                     <div className="flex flex-wrap gap-2">
                         <PillButtonUI tone="black" className="agent-action" disabled={busy || !!preview || !result || result.status !== "passed"}
-                            onClick={() => draft && void change({ action: "save", ...base, draft_id: draft.id })}>Save private version</PillButtonUI>
+                            onClick={() => draft && write({ action: "save", ...base, draft_id: draft.id })}>Save private version</PillButtonUI>
                         {edited ? <PillButtonUI tone="white" disabled={busy} onClick={reset}>Discard changes</PillButtonUI>
                             : draft && <PillButtonUI tone="white" disabled={busy}
-                            onClick={() => void change({ action: "discard", ...base, draft_id: draft.id })}>Discard private draft</PillButtonUI>}
+                            onClick={() => write({ action: "discard", ...base, draft_id: draft.id })}>Discard private draft</PillButtonUI>}
                     </div>
                 </section>
                 <section className="agent-paper space-y-4">
@@ -185,7 +221,7 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                                 </option>)}
                             </select>
                             <PillButtonUI tone="white" disabled={busy || !!preview || dirty || !restore}
-                                onClick={() => void change({ action: "restore", revision: latest.revision, preset_id: restore })}>
+                                onClick={() => write({ action: "restore", revision: latest.revision, preset_id: restore })}>
                                 Restore as new version
                             </PillButtonUI>
                         </>}
@@ -193,5 +229,5 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                 </section>
             </div>
         </div>
-    </section>;
+    </section></>;
 }

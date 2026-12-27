@@ -66,6 +66,14 @@ In **Agents → Agent Builder**, open the installed **Contract Review** starter.
 
 The description stays in this editor and disappears when you leave. Only structured settings go into your private draft. This step uses local rules and makes no model call. If the request mixes supported settings with an action such as emailing a report, the entire proposal is blocked. Correct the wording or use the manual controls.
 
+### Recover a private notice draft
+
+If a save is interrupted, **keep the editor tab open**. Agent Builder checks the saved settings. If you are offline, reconnect and choose **Retry check**. This checks the draft without sending the save again.
+
+If another tab changed the draft, compare **Original**, **This tab** and **Latest**. For example, to keep your minimum notice period and the other tab’s reviewer instructions, select only your minimum. Choose **Reapply selected edits**, review the form and run **Test example** again. Reapplying alone saves nothing.
+
+To give up local changes, choose **Use latest** and confirm **Discard my edits**. If your edits are already saved, choose **Open latest settings**. If the saved draft has not changed, choose **Return to editor** and try again. Unsaved edits disappear when you reload, leave the editor, sign out or change workspaces.
+
 ## Sign in and select a workspace
 
 Open your instance's application URL and sign in. If registering by email, confirm the address before signing in. In the local development stack, confirmation messages appear in Mailpit. An administrator can provide the instance-specific setup and recovery instructions.

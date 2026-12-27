@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Blocks, Plus } from "lucide-react";
 import { PillButtonUI } from "@northwrit/ui";
 import type { AgentLibraryAction } from "@northwrit/contracts";
@@ -89,7 +89,13 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
         reload();
     }
 
-    async function change(action: AgentLibraryAction) {
+    const [editorKey, setEditorKey] = useState(0);
+    const unavailable = useCallback(() => {
+        setData(undefined);
+        setError("This private setup is unavailable. Check your workspace and access.");
+    }, [setData, setError]);
+
+    async function change(action: AgentLibraryAction, recover?: (error: unknown) => void) {
         if (lock.current) return;
         lock.current = true;
         setBusy(true);
@@ -99,6 +105,9 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             const result = await changeAgentLibrary(workspace, action);
             if (!active.current) return;
             setData(result);
+            // Reset after a confirmed write only. Adopting a newer baseline
+            // during recovery must leave the local editor mounted.
+            setEditorKey(n => n + 1);
             if (action.action === "copy" && result.copied_to) {
                 router.push("/projects/" + encodeURIComponent(result.copied_to) +
                     "/agents?view=builder&source=" + encodeURIComponent(action.source_run));
@@ -108,7 +117,9 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 save: "Private version saved.", restore: "Restored as a new version.",
                 copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
         } catch (cause) {
-            if (active.current) setError(userFacingApiError(cause, "Could not confirm the change. Refresh to check its status."));
+            if (!active.current) return;
+            if (recover) recover(cause);
+            else setError(userFacingApiError(cause, "Could not confirm the change. Refresh to check its status."));
         } finally {
             lock.current = false;
             if (active.current) setBusy(false);
@@ -151,7 +162,8 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                         : !data ? !error && <Loading panels builder={view === "builder"} />
                         : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
                         : view === "resources" ? <SkillResources data={data} />
-                        : <NoticeStudio key={data.draft?.id ?? data.versions[0]?.id ?? "new"} data={data} change={change} busy={busy} />}
+                        : <NoticeStudio key={editorKey} workspace={workspace} data={data} change={change} busy={busy}
+                            unavailable={unavailable} adopt={setData} />}
                 </div>}
         </div>
         <footer className="flex shrink-0 items-center justify-between border-t border-border px-5 py-2 text-xs text-muted-foreground">

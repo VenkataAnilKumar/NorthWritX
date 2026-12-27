@@ -29,7 +29,7 @@ Manual controls are available immediately. **Describe changes** opens the option
 
 The [local parser](../../apps/web/src/app/lib/noticeProposal.ts) matches complete sentences and rejects ambiguous, unsupported or conflicting instructions. The [preview](../../apps/web/src/app/components/agents/NoticeTask.tsx) pairs each proposed change with its wording and labels manual adjustments. The confirmation leaves the reviewer, attempt limit, sample inputs and private guidance unchanged. Focus moves to the proposal, back to the request on cancellation and to the preset name on application.
 
-The task text stays in component state. Preview and application make no API call. Apply uses the same edit invalidation as the manual controls. **Test example** sends the structured draft and its current identity to the existing API. Saving a version requires a new passing server result after a change. This increment introduces no new model, tool, storage or permission. Cross-tab draft comparison remains planned.
+The task text stays in component state. Preview and application make no API call. Apply uses the same edit invalidation as the manual controls. **Test example** sends the structured draft and its current identity to the existing API. Saving a version requires a new passing server result after a change. This increment introduces no new model, tool, storage or permission.
 
 ### Preview verification
 
@@ -38,14 +38,28 @@ The task text stays in component state. Preview and application make no API call
 - The [signed-in journey](../../tests/browser/e2e/matter-library-acceptance.spec.ts) blocked a mixed request, applied the example by keyboard, reopened the saved draft, adjusted a proposed threshold from four to three, retested and saved a private version. It checked that preview and application made no library writes and sampled task phrases were absent from observed POST bodies. It then copied, tested and ran the preset in a Matter. An initial run clicked Remove before Installed finished loading. The test now waits for the destination heading before confirming removal.
 - These checks used Linux Chromium, Next.js development mode and synthetic data. They cover rule-based authoring. Production, Windows, live inference and general agent authoring remain outside this result.
 
+## Private draft recovery
+
+**AG05 and AG09 · December 27, 2026.** A reviewer edits a threshold in one tab while updating private instructions in another. Refreshing the workspace used to close the editor and lose the unsaved threshold. The [recovery flow](../guides/user-guide.md#recover-a-private-notice-draft) lets the reviewer keep that one edit without overwriting the instructions.
+
+The [HTTP conflict response](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/409) identifies a disagreement with current state. [Dify’s workflow service](https://github.com/langgenius/dify/blob/476ced03e7ca35d0ba4d40beaf732e161941d066/api/services/workflow_service.py) also checks a draft identifier before accepting an update. NorthWrit retains its existing draft ID and version checks. Consistent with the explicit review steps described by Harvey and Clio, the reviewer decides which settings to keep.
+
+The [comparison](../../apps/web/src/app/components/agents/NoticeDraftRecovery.tsx) reads the latest settings separately. If the stored identity is unchanged, the reviewer can return to the same form. If a test succeeded but the response was lost, opening the matching draft restores the server result without repeating the test. Reapplied fields invalidate that result. Only editable settings can cross into the new draft. The editor keeps unsaved text in memory for the current account and workspace. Losing access or removing the installation clears the editor when detected.
+
 ## Architecture and recovery
 
 - The [editor](../../apps/web/src/app/components/agents/NoticeStudio.tsx) invalidates the displayed result on edits. The [service](../../apps/api/src/modules/agent-library/agentLibrary.service.ts) accepts a closed set of steps, up to 500 characters of private guidance and numeric sample terms. Guidance is displayed as text. It cannot issue commands or grant access.
-- The [migration](../../apps/api/migrations/20261223_02_agent_builder.sql) serializes updates on the signed-in user's installation. Every draft write and test replaces the draft ID. Saving a version requires the current draft ID, expected preset revision and a passing server result. A competing write fails. Refresh and inspect the current draft before retrying. Previous saved versions can be restored as new revisions.
+- The [migration](../../apps/api/migrations/20261223_02_agent_builder.sql) serializes updates on the signed-in user's installation. Every draft write and test replaces the draft ID. Saving a version requires the current draft ID, expected preset revision and a passing server result. A stale write fails and opens a comparison in the current editor. Previous saved versions can be restored as new revisions.
 - A copy requires the latest saved version and an eligible original Contract Review in the same workspace and Matter as the evidence. [Copy eligibility](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#copying-into-a-matter) includes unexpired private reviews. The lawyer can reuse evidence without sharing the first report. The copy carries the workflow, instructions, name and threshold. Synthetic examples and document grants stay behind. Local name and threshold edits require another evidence test. A launch uses the copied team and the job checks its calculated change against the pinned clauses. Reviewer instructions appear in the private setup and pending review, outside the shared report.
 - Existing versions without a workflow retain the source review's team. Apply the migration and update API and workers before the web client. Older clients must refresh to save with the new draft ID. Removing the installation hides its draft and versions. Disable existing Matter copies separately to prevent new launches. Preserve the schema and compatible workers for in-flight reviews.
 
 ## Verification
+
+### Draft recovery · December 27, 2026
+
+- Starting from `13745fa`, 98 focused web tests passed across seven suites. The [workspace tests](../../apps/web/src/app/%28pages%29/agents/page.test.tsx) cover partial reapplication, version changes, offline retry, loss of access and late responses after account or workspace changes. Web and browser TypeScript checks and scoped web lint passed. The separate production web build passed with one existing CSS warning about `::highlight`.
+- The [signed-in Chromium test](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed all three connected checks on a fresh database and after upgrading from `459e5e5`. Both runs used two tabs, synthetic records and the development web server on Linux. At 390 pixels a stale test returned HTTP 409. The reviewer kept a local threshold and the other tab’s note, with no write or inherited pass. A second conflict exercised cancel and confirmed discard. Dropping a successful test response produced one POST and a recoverable passing draft. The journey continued through version save, Matter setup and run. The upgraded run included the final changes for validation errors and remote-only edits. The focused tests cover those branches directly.
+- A separate component render used stubbed services. The comparison and discard confirmation passed keyboard checks at 320, 390, 1050 (dark) and 1440 pixels. There was no horizontal overflow or automated axe finding in the tested main regions under WCAG 2.0 and 2.1 A and AA rules.
 
 ### Agent experience refinement · December 27, 2026
 

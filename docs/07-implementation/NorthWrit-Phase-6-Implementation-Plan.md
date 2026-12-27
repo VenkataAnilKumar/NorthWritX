@@ -129,9 +129,9 @@ Require a run record, reviewer and outcome for each row. The fixed contract demo
 
 ### Advanced Agent Builder delivery order
 
-**Agent experience refinement.** The [review](../05-design/NorthWrit-Agent-Experience-Review.md) led to a single notice shortcut, preserved instructions, separate starter activity, optional Builder descriptions and one LexHub catalog. Private review reuse now supports step 3 without sharing a report. Continue two-tab draft recovery in step 2 before adding new sections.
+**Agent experience refinement.** The [review](../05-design/NorthWrit-Agent-Experience-Review.md) led to a single notice shortcut, preserved instructions, separate starter activity, optional Builder descriptions and one LexHub catalog. Private review reuse now supports step 3 without sharing a report.
 
-**6B delivery status.** Use the [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#builder-navigation) for the nine internal sections. Deliver a working task before adding another section. Keep the existing private preset available throughout. The first step supports three notice settings. Applying changes invalidates the previous test. Two-tab comparison and reapplication remain open in step 2. Later gates still require separate evidence.
+**6B delivery status.** Use the [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#builder-navigation) for the nine internal sections. Deliver a working task before adding another section. Keep the existing private preset available throughout. The first step supports three notice settings. Applying changes invalidates the previous test. For step 2, [private notice draft recovery](NorthWrit-Phase-6B-Agent-Builder.md#private-draft-recovery) compares two tabs, supports selective reapplication and checks for a saved draft after a dropped response. Later gates still require separate evidence.
 
 | Order | Owner and outcome | Evidence required |
 | --- | --- | --- |
