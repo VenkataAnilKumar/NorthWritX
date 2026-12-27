@@ -35,7 +35,7 @@ A reviewer should be able to add a skill or reuse a saved review without retypin
 
 The task, selected skill and review identifier stay in memory. Recheck skill availability for the chosen Matter. A saved review always opens its own Contract Review setup. Removing a selection closes its previous proposal. No new API, storage or model call is needed.
 
-On December 27, 17 Agents page tests passed, including draft retention, saved-review removal and focus restoration. Isolated Chromium checks at 390 and 1440 pixels used synthetic state to exercise selection, dismissal and the intake link. Automated accessibility scans reported no violations in the tested picker and proposal states. The earlier connected run used pointer selection. The new keyboard assertion still needs a connected rerun.
+On December 27, 17 Agents page tests passed, including draft retention, saved-review removal and focus restoration. Isolated Chromium checks at 390 and 1440 pixels used synthetic state to exercise selection, dismissal and the intake link. Automated accessibility scans reported no violations in the tested picker and proposal states. The production run used pointer selection. The connected Linux Chromium rerun on the development build passed with Down Arrow, Enter and focus restoration, followed by LexHub installation, private execution, evidence inspection and stopping the run.
 
 ## Workspace installation and reuse · December 22, 2026
 
