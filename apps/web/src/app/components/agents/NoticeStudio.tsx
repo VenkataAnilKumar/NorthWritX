@@ -8,11 +8,12 @@ import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/compo
 import { TABLE_CHECKBOX_CLASS } from "../shared/TablePrimitive";
 import { ModalTextarea } from "../modals/ModalTextarea";
 import { NoticeTeamFields, criticNames, draftingNames } from "./NoticeTeam";
-import type { LibraryProps } from "./starters";
+import { daysLabel, NoticeComparison } from "./NoticeComparison";
+import { sampleNotice, type LibraryProps } from "./starters";
 
 const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
 const sampleFields = [
-    ["original", "Original notice days", "30"], ["amended", "Amended notice days", "47"], ["ceiling", "Playbook ceiling", "45"],
+    ["original", "Original notice days"], ["amended", "Amended notice days"], ["ceiling", "Playbook ceiling"],
 ] as const;
 
 export function NoticeStudio(props: LibraryProps) {
@@ -30,8 +31,8 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
     const [team, setTeam] = useState<NoticeTeam>(saved?.workflow?.team ?? {
         drafting: "work-product-drafting@1", critic: "terms-critic@1", max_passes: 3,
     });
-    const [terms, setTerms] = useState(() => Object.fromEntries(sampleFields.map(([key, , initial]) =>
-        [key, String(draft?.sample[key] ?? initial)])));
+    const [terms, setTerms] = useState(() => Object.fromEntries(sampleFields.map(([key]) =>
+        [key, String(draft?.sample[key] ?? sampleNotice[key])])));
     const [missing, setMissing] = useState(draft?.sample.missing_schedule ?? false);
     const [edited, setEdited] = useState(false);
     const [selected, setSelected] = useState("");
@@ -105,16 +106,20 @@ function Editor({ data, busy, change, reset }: LibraryProps & { reset: () => voi
                 {!valid && <p role="alert">Use 1–999 whole days for each sample term and 0–999 for the minimum.</p>}
                 <div className="flex flex-wrap gap-2">
                     <PillButtonUI tone="white" disabled={blocked || (!edited && !!draft)} onClick={() => submit("draft")}>Save private draft</PillButtonUI>
-                    <PillButtonUI tone="white" disabled={blocked} onClick={() => submit("test")}>Test example</PillButtonUI>
+                    <PillButtonUI tone={result ? "white" : "black"} disabled={blocked} onClick={() => submit("test")}>Test example</PillButtonUI>
                 </div>
-                {result ? <div role="status" className="space-y-2 border-l-2 border-current pl-4">
-                    <p>{result.excess} {result.excess === 1 ? "day" : "days"} over the ceiling. {result.status === "passed"
-                        ? "This example would prepare a report." : result.status === "missing_schedule"
-                            ? "Completeness Review stopped at the missing schedule." : "Below the minimum. No report would be prepared."}</p>
+                {result && draft ? <div role="status" className="space-y-3 rounded-xl bg-app-surface-hover p-4">
+                    <p className="text-xs font-medium text-muted-foreground">Synthetic test · {draft.name}</p>
+                    <NoticeComparison {...draft.sample} excess={result.excess} />
                     {result.delta !== null && <p>Change from original (days) · {result.delta}</p>}
+                    <p>{draft.minimum_days ? "Minimum excess · " + daysLabel(draft.minimum_days) : "No minimum excess required"}</p>
+                    <p className="font-medium">{result.status === "passed"
+                        ? "This example would prepare a report." : result.status === "missing_schedule"
+                            ? "Completeness Review stopped at the missing schedule. Resolve the missing evidence before continuing."
+                            : "Below the minimum. No report would be prepared."}</p>
                     {result.status === "passed" && <p>{draftingNames[team.drafting]} · {criticNames[team.critic]}
                         {missing && " · Missing schedule flagged for counsel"}</p>}
-                    <p>Rule simulation · 0 model tokens · No external calls</p>
+                    <p className="text-xs text-muted-foreground">Rule simulation · 0 model tokens · No external calls</p>
                 </div> : <p>{edited ? "Unsaved changes." : draft ? "Private draft saved." : "Ready to customize."} Test the example before saving a version.</p>}
                 <div className="flex flex-wrap gap-2">
                     <PillButtonUI tone="black" disabled={busy || !result || result.status !== "passed"}

@@ -1,6 +1,6 @@
 # NorthWrit user guide
 
-Navigation updated December 23, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
+Navigation updated December 27, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
 
 ## Navigation
 
@@ -8,7 +8,12 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. **Overview** shows your installations, pending decisions and a searchable Matter directory. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+Select **Agents** below **Workflows**. **Overview** shows the task box, your three latest runs and a searchable Matter directory. **My Agents** lists your installations. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+
+1. Select **Choose a Matter** or type `@` to choose a Matter you can edit or reuse an eligible saved notice review. A saved review keeps its original Matter.
+2. Type `/` or select **Skills** to see the available procedures. The three suggested tasks all check notice periods. They require the agreement, amendment and playbook limit. The Ontario email exercise appears only for eligible users in its designated Matter.
+3. Select the up arrow (**Review task**) to check the proposed procedure and inputs. NorthWrit matches your wording locally to a fixed procedure. Use **Assistant** for an open-ended question.
+4. Follow the link to check the evidence or test a saved setup. Starting a private run and sharing its result each require a separate decision. **New task** clears the composer.
 
 ### Choose a Contract Review team
 

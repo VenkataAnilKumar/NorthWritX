@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowUpRight, Search } from "lucide-react";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { FormTextInput } from "@/app/components/ui/form-field";
+import { NoticeExample } from "./NoticeExample";
 import { agentStarters, type LibraryProps } from "./starters";
 
 const link = "inline-flex items-center gap-1 font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
@@ -20,7 +21,7 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
     const query = search.trim().toLowerCase();
     const items = starters.filter(item => (!installedView || data.installed.includes(item.id)) &&
         [item.name, item.skill, item.purpose, item.scope, item.publisher, item.id].join(" ").toLowerCase().includes(query));
-    return <section className="space-y-5">
+    return <section className="@container space-y-5">
         <header className="space-y-2">
             <h2 className="font-serif text-2xl">{resources ? "Starter skills" : mine ? "My Agents" :
                 installedView ? "Installed in this workspace" : view === "discover" ? "Discover legal agents" : "Agent catalog"}</h2>
@@ -36,57 +37,68 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
         {!items.length && <p role="status">{query ? "No matching agents or skills." : "No installed agents yet."}{" "}
             {query ? <PillButtonUI tone="white" onClick={() => setSearch("")}>Clear search</PillButtonUI>
                 : <Link href="/lexhub" className={link}>Discover agents</Link>}</p>}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={installedView ? "grid gap-4 md:grid-cols-2" : "grid grid-cols-1 gap-4"}>
             {items.map(item => {
                 const installed = data.installed.includes(item.id);
                 const contract = item.id === "contract-notice@1";
                 const Icon = item.icon;
                 return <GlassCardUI key={item.id}>
-                    <article className="flex h-full min-w-0 flex-col gap-4 p-5">
-                        <div className="flex items-center gap-3">
-                            <span className="rounded-xl bg-app-surface-active p-3"><Icon size={21} aria-hidden /></span>
-                            <div><h3 className="text-lg font-medium">{resources ? item.skill : item.name}</h3>
-                                <p className="text-xs text-muted-foreground">{item.publisher} · {item.id}</p></div>
-                        </div>
-                        <p>{resources ? item.method : item.purpose}</p>
-                        <p className="text-muted-foreground">{item.scope}</p>
-                        <details open={view === "agents"}>
-                            <summary className="cursor-pointer font-medium focus-visible:ring-2 focus-visible:ring-ring">Inputs, access and result</summary>
-                            <div className="mt-3 space-y-2 text-muted-foreground">
-                                <p>{item.inputs}</p><p>{item.output}</p>
-                                <p>{contract ? "Requires Matter edit access. No external actions." : "Restricted to the designated Ontario pilot Matter and reviewer."}</p>
-                                <p>Included · AGPL-3.0-only</p>
+                    <article className={installedView ? "h-full" : "grid gap-2 @3xl:grid-cols-2 @3xl:gap-5"}>
+                        <div className="flex h-full min-w-0 flex-col gap-4 p-5">
+                            <div className="flex items-center gap-3">
+                                <span className="rounded-xl bg-app-surface-active p-3"><Icon size={21} aria-hidden /></span>
+                                <div><h3 className="text-lg font-medium">{resources ? item.skill : item.name}</h3>
+                                    <p className="text-xs text-muted-foreground">{item.publisher} · {item.id}</p></div>
                             </div>
-                        </details>
-                        <div className="mt-auto flex flex-wrap items-center gap-4">
-                            {mine || resources ? <>
-                                <Link className={link} href={contract ? "/agents?view=overview&start=contract" : item.href}>
-                                    {contract ? "Choose a Matter" : "Open Research Memo"}<ArrowUpRight aria-hidden size={15} />
-                                </Link>
-                                {contract && installed && <Link className={link} href="/agents?view=builder">Configure preset</Link>}
-                            </> : !installed ?
-                                <PillButtonUI tone="white" disabled={busy} onClick={() => void change({ action: "install", resource: item.id })}>
-                                    Install {item.name}
-                                </PillButtonUI>
-                                : <>
-                                    <Link className={link} href="/agents?view=mine">Open My Agents</Link>
-                                    {removing !== item.id ? <PillButtonUI tone="white" disabled={busy} onClick={() => setRemoving(item.id)}>Remove</PillButtonUI> :
-                                        <div className="space-y-3">
-                                            <p>Remove this starter from My Agents? {contract && "Your preset history returns on reinstall. "}Existing Matter setups and runs are independent.</p>
-                                            <div className="flex flex-wrap gap-2">
-                                                <PillButtonUI tone="white" disabled={busy} onClick={() => {
-                                                    setRemoving("");
-                                                    void change({ action: "remove", resource: item.id });
-                                                }}>Confirm removal</PillButtonUI>
-                                                <PillButtonUI tone="white" onClick={() => setRemoving("")}>Cancel</PillButtonUI>
-                                            </div>
-                                        </div>}
-                                </>}
+                            <p>{item.purpose}</p>
+                            <p className="text-muted-foreground">{item.output}</p>
+                            {(contract || installedView) && <StarterDetails item={item} expanded={view === "agents" || resources} />}
+                            <div className="flex flex-wrap items-center gap-4">
+                                {mine || resources ? <>
+                                    <Link className={link} href={contract ? "/agents?view=overview&start=contract" : item.href}>
+                                        {contract ? "Choose a Matter" : "Open Research Memo"}<ArrowUpRight aria-hidden size={15} />
+                                    </Link>
+                                    {contract && installed && <Link className={link} href="/agents?view=builder">Configure preset</Link>}
+                                </> : !installed ?
+                                    <PillButtonUI tone="black" disabled={busy} onClick={() => void change({ action: "install", resource: item.id })}>
+                                        Install {item.name}
+                                    </PillButtonUI>
+                                    : <>
+                                        <Link className={link} href="/agents?view=mine">Open My Agents</Link>
+                                        {removing !== item.id ? <PillButtonUI tone="white" disabled={busy} onClick={() => setRemoving(item.id)}>Remove</PillButtonUI> :
+                                            <div className="space-y-3">
+                                                <p>Remove this starter from My Agents? {contract && "Your preset history returns on reinstall. "}Existing Matter setups and runs are independent.</p>
+                                                <div className="flex flex-wrap gap-2">
+                                                    <PillButtonUI tone="white" disabled={busy} onClick={() => {
+                                                        setRemoving("");
+                                                        void change({ action: "remove", resource: item.id });
+                                                    }}>Confirm removal</PillButtonUI>
+                                                    <PillButtonUI tone="white" onClick={() => setRemoving("")}>Cancel</PillButtonUI>
+                                                </div>
+                                            </div>}
+                                    </>}
+                            </div>
                         </div>
+                        {!installedView && <div className="min-w-0 p-2">
+                            {contract ? <NoticeExample /> : <div className="p-3"><StarterDetails item={item} expanded /></div>}
+                        </div>}
                     </article>
                 </GlassCardUI>;
             })}
         </div>
         {mine && <Link className={link} href="/lexhub?view=installed">Manage installations in LexHub</Link>}
     </section>;
+}
+
+function StarterDetails({ item, expanded }: { item: ReturnType<typeof agentStarters>[number]; expanded: boolean }) {
+    return <details open={expanded}>
+        <summary className="cursor-pointer font-medium focus-visible:ring-2 focus-visible:ring-ring">How it works and what it needs</summary>
+        <div className="mt-3 space-y-2 text-muted-foreground">
+            <p>{item.inputs}</p>
+            <p>{item.method}</p>
+            <p>{item.scope}</p>
+            <p>{item.id === "contract-notice@1" ? "Requires Matter edit access. No external actions." : "Restricted to the designated Ontario pilot Matter and reviewer."}</p>
+            <p>Included · AGPL-3.0-only</p>
+        </div>
+    </details>;
 }

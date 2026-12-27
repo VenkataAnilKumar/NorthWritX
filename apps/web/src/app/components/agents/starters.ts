@@ -7,6 +7,8 @@ export type LibraryProps = {
     change: (action: AgentLibraryAction) => Promise<void>;
 };
 
+export const sampleNotice = { original: 30, amended: 47, ceiling: 45 } as const;
+
 const publisher = "NorthWrit Official";
 
 export function agentStarters(path: string, research: boolean) {

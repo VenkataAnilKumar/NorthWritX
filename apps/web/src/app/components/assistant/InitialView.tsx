@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { AgentActivityButton } from "@/app/components/agents/AgentActivity";
 import { SvgAssetIcon } from "@/app/components/ui/svg-asset-icon";
 import quickActionsIcon from "../../../../public/icons/features/quick-actions.svg";
 import { MoreHorizontal } from "lucide-react";
-import { useAuth } from "@/app/contexts/AuthContext";
+import { WorkspaceGreeting, WorkspaceWaves } from "../shared/WorkspaceGreeting";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
-import { NorthWritIcon, LIQUID_GLASS_HOVER_CLASS, LIQUID_GLASS_SUBTLE_CLASS } from "@northwrit/ui";
+import { LIQUID_GLASS_HOVER_CLASS, LIQUID_GLASS_SUBTLE_CLASS } from "@northwrit/ui";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import type { Document, Message, QuickAction } from "../shared/types";
 
@@ -20,8 +20,6 @@ interface InitialViewProps {
     onEditQuickActions: () => void;
 }
 
-const ICON_SIZE = 30;
-const GAP = 12; // gap-4 = 1rem = 16px
 export function InitialView({
     showAgentActivity,
     onSubmit,
@@ -30,31 +28,11 @@ export function InitialView({
     quickActions,
     onEditQuickActions,
 }: InitialViewProps) {
-    const { user } = useAuth();
     const { profile } = useUserProfile();
-    const [loaded, setLoaded] = useState(false);
-    const [iconOffset, setIconOffset] = useState(0);
-    const [textOffset, setTextOffset] = useState(0);
-    const textRef = useRef<HTMLHeadingElement>(null);
     const localInputRef = useRef<ChatInputHandle>(null);
     const chatInputRef = inputRef ?? localInputRef;
 
-    const username =
-        profile?.displayName?.trim() || user?.email?.split("@")[0] || "there";
     const visibleQuickActions = quickActions.filter((action) => action.enabled);
-
-    useLayoutEffect(() => {
-        if (!profile || !textRef.current) return;
-        const h1Width = textRef.current.offsetWidth;
-        setIconOffset((h1Width + GAP) / 2);
-        setTextOffset((ICON_SIZE + GAP) / 2);
-    }, [profile]);
-
-    useEffect(() => {
-        if (!iconOffset) return;
-        const t = setTimeout(() => setLoaded(true), 100);
-        return () => clearTimeout(t);
-    }, [iconOffset]);
 
     function handleQuickAction(action: QuickAction) {
         const workflow = action.workflow;
@@ -78,43 +56,10 @@ export function InitialView({
     }
 
     return (
-        <div className="grid h-full w-full grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] px-6">
-            <div className="flex min-h-0 items-end justify-center pb-6">
-                <div className="relative h-10 w-full max-w-4xl px-0 xl:px-8">
-                    <div
-                        className="absolute h-[30px] w-[30px]"
-                        style={{
-                            left: "50%",
-                            top: "50%",
-                            transform: loaded
-                                ? `translate(calc(-50% - ${iconOffset}px), -50%)`
-                                : "translate(-50%, -50%)",
-                            transition:
-                                "transform 900ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-                        }}
-                    >
-                        <NorthWritIcon size={ICON_SIZE} />
-                    </div>
-                    <h1
-                        ref={textRef}
-                        className="absolute text-4xl font-serif font-light text-gray-900 whitespace-nowrap"
-                        style={{
-                            left: "50%",
-                            top: "50%",
-                            transform: loaded
-                                ? `translate(calc(-50% + ${textOffset}px), -50%)`
-                                : "translate(-50%, -50%)",
-                            opacity: loaded ? 1 : 0,
-                            transition:
-                                "transform 900ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 800ms ease-in-out 300ms",
-                        }}
-                    >
-                        Hi, {username}
-                    </h1>
-                </div>
-            </div>
-
-            <div className="w-full max-w-4xl justify-self-center px-0 xl:px-8">
+        <div className="workspace-welcome h-full w-full overflow-auto px-4 sm:px-6">
+            <WorkspaceWaves />
+            <WorkspaceGreeting assistant />
+            <div className="mx-auto mt-8 w-full max-w-4xl xl:px-8">
                 <ChatInput
                     ref={chatInputRef}
                     onSubmit={onSubmit}
@@ -124,7 +69,7 @@ export function InitialView({
                 />
             </div>
 
-            <div className="min-h-0 w-full max-w-4xl justify-self-center overflow-y-auto px-0 pt-1 pb-3 xl:px-8">
+            <div className="mx-auto w-full max-w-4xl px-0 pt-1 pb-3 xl:px-8">
                 <div className="mb-6 flex flex-col items-center gap-2 text-center">
                     <p className="py-2 text-xs text-gray-500">
                         AI can make mistakes. Answers are not legal advice.

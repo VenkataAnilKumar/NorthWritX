@@ -12,6 +12,12 @@ import {
 } from "react";
 import {
   Bot,
+  BriefcaseBusiness,
+  LibraryBig,
+  MessageSquare,
+  Workflow,
+  Landmark,
+  Settings2,
   Blocks,
   PanelLeft,
   Check,
@@ -46,11 +52,7 @@ import { SidebarHeading } from "@/app/components/shared/SidebarHeading";
 import { SidebarLogo } from "@/app/components/shared/SidebarLogo";
 import { SidebarProjectItem } from "@/app/components/shared/SidebarProjectItem";
 import {
-    ChatSkeuoIcon,
-    FolderSkeuoIcon,
-    LibrarySkeuoIcon,
     TabularReviewCompleteIcon,
-    WorkflowSkeuoIcon,
     OrganizationSkeuoIcon,
     SettingsSkeuoIcon,
     TabularReviewSkeuoIcon,
@@ -69,7 +71,6 @@ import { useViewedPlaybookRun } from "@/app/lib/playbookRunActivity";
 import { SidebarPlaybookRunItem } from "@/app/components/shared/SidebarPlaybookRunItem";
 import { notifyWorkspaceSwitched } from "@/app/hooks/useItemWorkspace";
 import {
-    LIQUID_GLASS_FLOAT_CLASS,
     LIQUID_GLASS_SELECTED_CLASS,
     LIQUID_GLASS_HOVER_CLASS,
 } from "@/app/components/ui/liquid-surface";
@@ -78,10 +79,10 @@ import {
 const WORKSPACE_HOME = "/assistant";
 
 const NAV_ITEMS = [
-    { href: "/assistant", label: "Assistant", icon: ChatSkeuoIcon },
-    { href: "/projects", label: "Matters", icon: FolderSkeuoIcon },
-    { href: "/library", label: "Library", icon: LibrarySkeuoIcon },
-    { href: "/workflows", label: "Workflows", icon: WorkflowSkeuoIcon },
+    { href: "/assistant", label: "Assistant", icon: MessageSquare },
+    { href: "/projects", label: "Matters", icon: BriefcaseBusiness },
+    { href: "/library", label: "Library", icon: LibraryBig },
+    { href: "/workflows", label: "Workflows", icon: Workflow },
     { href: "/agents", label: "Agents", icon: Bot },
     { href: "/lexhub", label: "LexHub", icon: Blocks },
 ];
@@ -481,14 +482,13 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
             <div
                 className={cn(
                     isOpen
-                        ? "w-62 h-[calc(100dvh-1rem)] md:h-[calc(100dvh-1.5rem)]"
+                        ? "w-62 md:w-[235px] h-[calc(100dvh-1rem)] md:h-[calc(100dvh-1.5rem)]"
                         : "max-md:hidden w-[46px] md:h-[calc(100dvh-1.5rem)] h-auto pointer-events-none md:pointer-events-auto",
                     // Collapsed, the ends are full semicircles. The radii are
                     // lengths, not rounded-full, so the change animates with
                     // the width.
                     isOpen ? "rounded-2xl" : "rounded-[23px]",
-                    "my-2 ml-2 mr-0 md:my-3 md:ml-3 md:mr-0 overflow-visible",
-                    LIQUID_GLASS_FLOAT_CLASS,
+                    "my-2 ml-2 mr-0 md:my-3 md:ml-0 md:mr-0 overflow-visible",
                     "workspace-sidebar absolute z-[99] flex shrink-0 flex-col transition-all duration-300 motion-reduce:transition-none md:relative",
                 )}
             >
@@ -505,7 +505,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 className="flex min-w-0 items-center gap-1.5 hover:opacity-80 transition-opacity"
                             >
                                 <span className="flex shrink-0 px-px">
-                                    <SidebarLogo
+                                    <SidebarLogo size={26}
                                         organization={activeOrganization}
                                     />
                                 </span>
@@ -550,7 +550,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                         ) : (
                             <span aria-hidden="true" className="relative flex h-[18px] w-[18px] items-center justify-center">
                                 <span className="absolute inset-0 flex items-center justify-center group-hover:invisible group-focus-visible:invisible">
-                                    <SidebarLogo
+                                    <SidebarLogo size={26}
                                         organization={activeOrganization}
                                     />
                                 </span>
@@ -577,7 +577,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                         onClick={() => router.push(href)}
                                         title={!isOpen ? label : ""}
                                         className={cn(
-                                            "w-full h-8 flex items-center gap-2 px-2 py-2 rounded-md transition-colors text-left",
+                                            "w-full h-10 flex items-center gap-3 px-2 py-2 rounded-xl transition-colors text-left",
                                             isActive
                                                 ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                                 : `text-gray-700 ${LIQUID_GLASS_HOVER_CLASS}`,
@@ -905,7 +905,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     <Link href="/settings" aria-label="Settings" title={!isOpen ? "Settings" : undefined}
                         aria-current={primaryDestination(pathname) === "/settings" ? "page" : undefined}
                         className={cn("flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium", LIQUID_GLASS_HOVER_CLASS)}>
-                        <SettingsSkeuoIcon className="h-4 w-4 shrink-0" />
+                        <Settings2 aria-hidden className="h-4 w-4 shrink-0" />
                         {isOpen && "Settings"}
                     </Link>
                     {activeOrganization && isOrgAdmin(activeOrganization.role) && (
@@ -913,14 +913,17 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                             title={!isOpen ? "Administration" : undefined}
                             aria-current={pathname.startsWith(`/organizations/${activeOrganization.id}/settings`) ? "page" : undefined}
                             className={cn("flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium", LIQUID_GLASS_HOVER_CLASS)}>
-                            <OrganizationSkeuoIcon className="h-4 w-4 shrink-0" />
+                            <Landmark aria-hidden className="h-4 w-4 shrink-0" />
                             {isOpen && "Administration"}
                         </Link>
                     )}
                 </nav>
 
-                {/* User Profile */}
-                <div className="shrink-0 p-1">
+                {/* Keep decorative initials separate from the account button’s visible name. */}
+                <div className="relative shrink-0 p-1">
+                    {user && <span aria-hidden className="pointer-events-none absolute start-[11px] top-1/2 z-10 flex -translate-y-1/2">
+                        <UserAvatar photo={profile?.profilePhoto} name={profile?.displayName} email={user.email} className="h-5.5 w-5.5 text-[10px]" />
+                    </span>}
                     {user && (
                         <Dropdown
                             open={isDropdownOpen}
@@ -929,9 +932,9 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                           <DropdownTrigger asChild>
                             <button
                                 type="button"
-                                aria-label="Account menu"
+                                aria-label={isOpen && getDisplayName() ? "Account menu, " + getDisplayName() : "Account menu"}
                                 className={cn(
-                                    "flex h-9 w-full shrink-0 items-center px-[7px] outline-none [transition:border-radius_300ms_cubic-bezier(0.4,0,0.2,1),background-color_150ms,color_150ms] focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2",
+                                    "flex h-9 w-full shrink-0 items-center ps-[29px] pe-[7px] outline-none [transition:border-radius_300ms_cubic-bezier(0.4,0,0.2,1),background-color_150ms,color_150ms] focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2",
                                     isOpen ? "rounded-xl" : "rounded-[18px]",
                                     !isOpen ? "hidden md:flex" : "",
                                     pathname.startsWith("/settings") ||
@@ -941,7 +944,6 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 )}
                                 title={!isOpen ? user.email : undefined}
                             >
-                                <UserAvatar photo={profile?.profilePhoto} name={profile?.displayName} email={user.email} className="h-5.5 w-5.5 text-[10px]" />
                                 {isOpen && (
                                     <div
                                         className={`text-left flex-1 min-w-0 pl-2 flex items-center justify-between gap-2 ${

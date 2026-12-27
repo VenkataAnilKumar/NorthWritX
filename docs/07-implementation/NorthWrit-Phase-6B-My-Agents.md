@@ -15,6 +15,20 @@ On December 21, 2026 we checked [Harvey Agents](https://www.harvey.ai/platform/a
 
 The directory uses existing workspace pagination and role checks. Selecting a Matter opens its existing Agents page. The directory fetches no report content. A separate request supplies the signed-in editor’s activity.
 
+## Intelligent Workspace · December 27, 2026
+
+**Requirement and research.** An editor should be able to start from a task or resume a private review without guessing which Matter owns the evidence. The [LexHub research notes](../05-design/NorthWrit-LexHub.md) record the product references. We used Harvey’s visible review steps, Legora’s context and skill shortcuts, Clio’s Matter selector and Filevine’s passage inspection as design inputs.
+
+**Design.** [Agents → Overview](../guides/user-guide.md#open-agents) pairs a single composer with the three most recent runs. Keep the complete Matter directory available below it, including when the activity request fails. Keep navigation to My Agents, Agent Builder, Teams, Runs, Approvals and Resources visible. Use the [shared workspace surfaces](../engineering/design-system.md#floating-workspace-surfaces) on Assistant and Agents.
+
+**Implementation and scope.** [AgentOverview](../../apps/web/src/app/components/agents/AgentOverview.tsx) matches text locally to the existing procedures. All three notice shortcuts lead to the same bounded review. The Ontario starter requires the eligible Matter. Choosing a saved review links to that review’s setup. Only identifiers travel in the link. Switching account or workspace discards unsent text and context. Private execution, evidence validation and approval remain with the existing Matter services. General task planning, document search by mention and user-authored skills remain outside this change.
+
+**Review and verification.** For AG02–05 and AS05, check that the selected Matter is editable, a source opens only its own setup, unsupported requests have a recovery path and reviewing a proposal creates no jobs. Verify keyboard access, narrow widths, reduced motion and both themes. The [connected scenario](../../tests/browser/e2e/matter-library-acceptance.spec.ts) covers sign-in, task selection, catalog installation, testing, private execution, evidence and human decisions. This flow uses a rule-based comparison and requires no model call.
+
+**Results.** On December 27, 2026 the production build and connected Linux Chromium scenario passed with synthetic accounts and two indexed contracts. The run covered installation, a versioned preset, private execution, evidence inspection, approval navigation, stopping a run and removal. The isolated parser crashed on this host with Node 24.22.1. Node 22.23.4 completed the same check with the resource limits intact.
+
+The final sidebar accessibility and spacing changes were checked separately. All 127 targeted tests, web and browser type checks and scoped web lint passed. Isolated Chromium renders with synthetic state showed no page overflow at 320, 390, 1024 or 1440 pixels. Automated accessibility scans found no violations in those overview states, including dark mode at 1440 pixels. Windows and live inference were outside this check.
+
 ## Workspace installation and reuse · December 22, 2026
 
 **Requirement.** An editor who applies the same notice threshold to multiple clients needs to reuse the rule without carrying one Matter’s sources into another. The outcome is one personal installation after duplicate requests, a versioned preset and a separate, untested draft for each selected review. On December 22 we revisited [Harvey Agents](https://www.harvey.ai/platform/agents) and [Legora Skills](https://legora.com/product/skills). Task-led discovery and repeatable procedures inform the design. Clio and Filevine returned HTTP 403. The implementation uses NorthWrit components and permissions.

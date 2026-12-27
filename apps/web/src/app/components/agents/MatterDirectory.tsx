@@ -10,7 +10,9 @@ import { usePaginatedProjects } from "@/app/hooks/usePaginatedProjects";
 import { agentViews } from "@/app/lib/navigation";
 import { can, roleFrom } from "@/app/lib/permissions";
 
-export function MatterDirectory({ contract = false, team }: { contract?: boolean; team?: string }) {
+export function MatterDirectory({ contract = false, team, onPick }: {
+    contract?: boolean; team?: string; onPick?: (matter: { id: string; name: string }) => void;
+}) {
     const [search, setSearch] = useState("");
     const query = useDebouncedValue(search.trim(), 250);
     const { projects, loading, error, retry, hasMore, loadMore, loadingMore, loadMoreError } =
@@ -20,7 +22,7 @@ export function MatterDirectory({ contract = false, team }: { contract?: boolean
         <div className="space-y-4 text-sm">
             <header className="space-y-2">
                 <h2 className="text-xl font-medium">Choose a Matter</h2>
-                <p className="text-muted-foreground">{contract ? "Choose a saved draft in the selected Matter to start a notice review." : "Open your agents, resume a run or review a decision. Each Matter has its own evidence and private runs."}</p>
+                <p className="text-muted-foreground">{onPick ? "Select an editable Matter. You will confirm the documents before running a review." : contract ? "Choose a saved draft in the selected Matter to start a notice review." : "Open your agents, resume a run or review a decision. Each Matter has its own evidence and private runs."}</p>
             </header>
             <div className="relative">
                 <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
@@ -44,7 +46,9 @@ export function MatterDirectory({ contract = false, team }: { contract?: boolean
                                 </h3>
                                 {can(roleFrom(project), "content.edit")
                                     ? <div className="flex flex-wrap gap-2">
-                                        {contract ? <Link className="font-medium underline focus-visible:ring-2 focus-visible:ring-ring"
+                                        {onPick ? <PillButtonUI tone="white" type="button" onClick={() => onPick({ id: project.id, name: project.name })}>
+                                            Use this Matter
+                                        </PillButtonUI> : contract ? <Link className="font-medium underline focus-visible:ring-2 focus-visible:ring-ring"
                                             href={path + "/drafts?intake=notice" + (team ? "&team=" + encodeURIComponent(team) : "")}>Start Contract Review</Link> : (["catalog", "runs", "skills", "approvals", "builder"] as const).map(key =>
                                             <Link key={key} prefetch={false}
                                                 href={path + "/agents" + (key === "runs" ? "" : "?view=" + key)}

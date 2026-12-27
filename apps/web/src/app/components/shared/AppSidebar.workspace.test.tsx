@@ -100,7 +100,7 @@ const heading = () =>
   document.querySelector('[data-slot="sidebar-heading"]') as HTMLElement;
 
 const openAccountMenu = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole("button", { name: "Account menu" }));
+  user.click(screen.getByRole("button", { name: "Account menu, Alice" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -229,7 +229,7 @@ describe("AppSidebar workspace switcher", () => {
 
     expect(screen.queryByText(/Workspace:/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Account menu" }),
+      screen.getByRole("button", { name: "Account menu, Alice" }),
     ).not.toHaveTextContent("Acme LLP");
   });
 
@@ -439,7 +439,7 @@ describe("AppSidebar workspace switcher", () => {
 
     // The collapsed sidebar has no heading to name the workspace in.
     expect(document.querySelector('[data-slot="sidebar-heading"]')).toBeNull();
-    await openAccountMenu(user);
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
     expect(
       screen.getByRole("menuitemradio", { name: "Acme LLP" }),
     ).toBeVisible();

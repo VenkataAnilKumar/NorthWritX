@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NoticeEvidence } from "../agents/NoticeComparison";
 import { criticNames, draftingNames } from "../agents/NoticeTeam";
 import { useEffect, useRef, useState } from "react";
 import type { NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
@@ -117,7 +118,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                 query: { notice: run.id, product: productId, version: versionId },
             }}>Open review in Agents</Link>}
             {run.handoff && <details>
-                <summary className="cursor-pointer">Assistant handoff</summary>
+                <summary className="cursor-pointer font-medium focus-visible:ring-2 focus-visible:ring-ring">Assistant handoff</summary>
                 <ol className="mt-2 space-y-1 [overflow-wrap:anywhere]">
                     <li>Master Agent · {run.handoff.coordinator} · Notice ceiling check</li>
                     <li>Evidence Review · {run.handoff.evidence} · Verified both pinned excerpts</li>
@@ -132,39 +133,37 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                 <p>{criticNames[run.handoff.critic]} checked this draft against the selected evidence. Your decision is still required.</p>}
             {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
             {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
-                {run.reviewer_instructions && <aside className="space-y-1 [overflow-wrap:anywhere]">
-                    <h5 className="font-medium">Private reviewer instructions</h5>
-                    <p className="whitespace-pre-wrap">{run.reviewer_instructions}</p>
-                </aside>}
-                <div className="flex flex-wrap gap-3">
-                    {[run.finding.original, run.finding.amendment].map(({ source }) =>
-                        <a key={source.version_id} className="underline [overflow-wrap:anywhere]" target="_blank" rel="noreferrer"
-                            href={getDocumentFileUrl(source.document_id, source.version_id)}>
-                            {source.filename} · v{source.version_number ?? "?"}
-                        </a>)}
+                <div className="@container">
+                    <div className="grid items-start gap-4 @3xl:grid-cols-2">
+                        <section aria-label="Selected evidence" className="min-w-0 space-y-3">
+                            <NoticeEvidence key={run.id} finding={run.finding} />
+                            <div className="flex flex-wrap gap-3">
+                                {[run.finding.original, run.finding.amendment].map(({ source }) =>
+                                    <a key={source.version_id} className="underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring [overflow-wrap:anywhere]"
+                                        target="_blank" rel="noreferrer" href={getDocumentFileUrl(source.document_id, source.version_id)}>
+                                        {source.filename} · v{source.version_number ?? "?"}
+                                    </a>)}
+                            </div>
+                        </section>
+                        <section aria-label="Private report" className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+                            <h5 className="font-serif text-2xl">Private report</h5>
+                            {run.reviewer_instructions && <aside className="space-y-1 rounded-xl bg-app-surface-hover p-3">
+                                <h6 className="font-medium">Private reviewer instructions</h6>
+                                <p className="whitespace-pre-wrap">{run.reviewer_instructions}</p>
+                            </aside>}
+                            <div className="whitespace-pre-wrap">{run.report}</div>
+                        </section>
+                    </div>
                 </div>
-                <details key={run.id} className="rounded-xl bg-app-surface p-3 [overflow-wrap:anywhere]">
-                    <summary className="cursor-pointer font-medium focus-visible:ring-2 focus-visible:ring-ring">
-                        Inspect clauses and playbook rule
-                    </summary>
-                    <dl className="mt-3 space-y-3">
-                        {[run.finding.original, run.finding.amendment].map(({ source, excerpt }, index) =>
-                            <div key={source.version_id}>
-                                <dt className="font-medium">{index === 0 ? "Agreement" : "Amendment"} · {source.filename}
-                                    {source.version_number != null && ` · v${source.version_number}`}</dt>
-                                <dd className="mt-1 whitespace-pre-wrap">{excerpt}</dd>
-                            </div>)}
-                        <div>
-                            <dt className="font-medium">{run.finding.rule.playbook_name} · {run.finding.rule.name}</dt>
-                            <dd className="mt-1 whitespace-pre-wrap">{run.finding.rule.criteria}</dd>
-                        </div>
-                    </dl>
-                </details>
-                <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{run.report}</div>
-                <p>Review by {new Date(run.review_until!).toLocaleString()}. Saving shares this draft with Matter readers. Submit it separately for Folio approval.</p>
-                <PillButtonUI tone="black" disabled={blocked} onClick={() => void decide({
-                    action: "save", revision: run.revision, checkpoint: run.checkpoint!,
-                })}>Save report to Matter</PillButtonUI>
+                <section aria-label="Sharing decision" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-app-surface-hover p-4">
+                    <div className="min-w-0 space-y-1">
+                        <p className="font-medium">Review by {new Date(run.review_until!).toLocaleString()}</p>
+                        <p>Saving shares this draft with Matter readers. Submit it separately for Folio approval.</p>
+                    </div>
+                    <PillButtonUI tone="black" disabled={blocked} onClick={() => void decide({
+                        action: "save", revision: run.revision, checkpoint: run.checkpoint!,
+                    })}>Save report to Matter</PillButtonUI>
+                </section>
             </>}
             {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope && !rejection &&
                 (run.revision < limit ? <PillButtonUI tone="white" disabled={blocked}
@@ -173,9 +172,11 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
             {run.report_id && <PillButtonUI tone="white" disabled={blocked}
                 onClick={() => onOpenReport(run.report_id!)}>Open saved report</PillButtonUI>}
             <details>
-                <summary className="cursor-pointer">Review history</summary>
-                <ol>{run.events.map((entry, index) => <li key={index}>
-                    {historyLabels[entry.event]} · {new Date(entry.at).toLocaleString()}
+                <summary className="cursor-pointer font-medium focus-visible:ring-2 focus-visible:ring-ring">Review history</summary>
+                <ol className="mt-2 divide-y divide-border">{run.events.map((entry, index) => <li key={index}
+                    className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
+                    <span>{historyLabels[entry.event]}</span>
+                    <span className="text-muted-foreground">Attempt {entry.revision} · <time dateTime={entry.at}>{new Date(entry.at).toLocaleString()}</time></span>
                 </li>)}</ol>
             </details>
         </>}
