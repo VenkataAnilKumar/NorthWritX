@@ -1,6 +1,6 @@
 # NorthWrit LexHub
 
-**Phase 6B · December 26, 2026.** LexHub is the sixth Home destination after Agents. It lets a lawyer inspect a starter and save it for personal use in the selected workspace. The wider catalog below remains a design target.
+**Phase 6B · December 27, 2026.** LexHub is the sixth Home destination after Agents. It lets a lawyer inspect a starter and save it for personal use in the selected workspace. The wider catalog below remains a design target.
 
 ## What exists today
 
@@ -9,6 +9,10 @@ The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) open
 [Agents](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows installed starters, private activity and the Matter directory. Agent Builder saves a versioned notice preset. Copying the settings into a completed review creates a private draft that requires fresh testing. Removal hides the preset history until reinstall and leaves existing copies alone.
 
 [Settings → Connectors](../../apps/web/src/app/%28pages%29/settings/connectors/page.tsx) already offers discovery, account setup and tool controls for services such as Google Drive, Gmail, Google Calendar, CourtListener and custom MCP servers. Availability depends on configuration. [Connections are private](../engineering/connectors.md#workspace-availability) to the person and workspace. Existing write approval settings vary by connector. LexHub integration listings, Settings → Plugins and agent-specific tool assignment remain planned.
+
+### Where private work appears
+
+**LexHub → Installed** manages personal installations. Search uses the starter’s public description, skill, publisher and version. **Agents → My Agents** adds the current private preset name and a link to the latest matching run when available. Only the personal view searches preset names. See the [workspace behavior and limits](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#from-discovery-to-a-private-review--december-27-2026).
 
 ## Inspect a skill before installation
 

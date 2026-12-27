@@ -279,3 +279,110 @@
     .agent-recent > :last-child svg { margin-inline-start: auto; }
     .agent-recent > :last-child { width: 100%; }
 }
+
+/* Discovery, installed agents and the private preset editor. */
+.agent-intro {
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: clamp(12px, 3vh, 32px) 0 18px;
+    text-align: center;
+}
+.agent-intro .workspace-waves {
+    inset: -28px auto auto 50%;
+    translate: -50% 0;
+    width: 100cqw;
+    height: calc(100% + 64px);
+    opacity: .6;
+    mask-image: linear-gradient(transparent, black 33%, black 57%, transparent);
+}
+.agent-intro h2 {
+    font-size: clamp(34px, 3.4vw, 50px);
+    font-weight: 500;
+    line-height: 1.06;
+    letter-spacing: -.03em;
+}
+.agent-intro p { max-width: 560px; color: var(--workspace-secondary); }
+.agent-search { width: min(100%, 580px); margin-top: 14px; color: var(--workspace-accent); }
+.agent-search input[type=search] {
+    background: var(--workspace-solid);
+    color: var(--workspace-ink);
+    font-size: 15px;
+    border: 1px solid var(--workspace-edge);
+    border-radius: 28px;
+    height: 52px;
+    box-shadow: var(--workspace-shadow);
+}
+.agent-search input::-webkit-search-cancel-button { display: none; }
+.agent-paper {
+    min-width: 0;
+    border-radius: 22px;
+    background: var(--app-surface);
+    border: 1px solid var(--workspace-edge);
+    box-shadow: 0 8px 28px color-mix(in srgb, var(--workspace-edge) 32%, transparent);
+}
+.agent-paper .text-muted-foreground { color: var(--workspace-secondary); }
+.agent-paper .agent-action { white-space: normal; min-height: 38px; height: auto; }
+.agent-paper .agent-action:disabled { opacity: .52; cursor: not-allowed; }
+.agent-last-run {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid var(--workspace-edge);
+    padding: 15px 24px;
+    border-radius: 0 0 22px 22px;
+    color: var(--workspace-accent);
+    background: color-mix(in srgb, var(--workspace-selection) 25%, transparent);
+}
+.agent-last-run:hover { background: var(--workspace-selection); }
+.agent-example { background: color-mix(in srgb, var(--workspace-selection) 60%, var(--workspace-reading)); }
+.agent-example h4, .agent-example summary svg { color: var(--workspace-accent); }
+.agent-example summary:hover { background: var(--workspace-selection); }
+.agent-studio .agent-paper { container-type: inline-size; padding: clamp(16px, 2vw, 26px); }
+.agent-studio h3 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--font-eb-garamond), serif;
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.15;
+    margin-bottom: 20px;
+}
+.agent-studio h3 span {
+    background: var(--workspace-selection);
+    color: var(--workspace-accent);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    font: 600 13px var(--font-inter), sans-serif;
+}
+.agent-studio :is(input:not([type=checkbox]), select, textarea) {
+    background: var(--workspace-reading);
+    color: var(--workspace-ink);
+    border: 1px solid var(--workspace-edge);
+    margin-block-start: 4px;
+    width: 100%;
+    min-width: 0;
+}
+.agent-studio select { min-height: 40px; }
+.agent-studio .text-muted-foreground { font-size: 13px; line-height: 1.5; }
+.agent-shell .agent-studio input::placeholder, .agent-shell .agent-studio textarea::placeholder,
+.agent-shell .agent-search input::placeholder { color: var(--workspace-secondary); opacity: 1; }
+.agent-studio :is(input, select, textarea):focus-visible,
+.agent-search input[type=search]:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+@container (min-width: 355px) {
+    .agent-sample { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .agent-sample > div { display: flex; flex-direction: column; justify-content: space-between; }
+}
+@container (max-width: 460px) {
+    .agent-studio fieldset > .grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+    .agent-paper, .agent-example, .agent-last-run { background: Canvas; color: CanvasText; border-color: ButtonText; }
+}

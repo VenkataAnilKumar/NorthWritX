@@ -29,12 +29,18 @@ export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     </div>;
 }
 
-function Loading() {
+function Loading({ panels = false }: { panels?: boolean }) {
     return <div className="mx-auto w-full max-w-5xl space-y-4 p-6">
         <p className="text-sm text-muted-foreground" role="status">Loading workspace…</p>
         <div aria-hidden className="mx-auto max-w-[812px] space-y-8 py-12 motion-safe:animate-pulse">
             <div className="mx-auto h-12 w-2/3 rounded-xl bg-app-surface-active" />
-            <div className="h-36 rounded-3xl bg-app-surface-active" />
+            {panels ? <>
+                <div className="mx-auto h-12 max-w-xl rounded-full bg-app-surface-active" />
+                <div className="grid gap-5 @3xl:grid-cols-2">
+                    <div className="h-72 rounded-3xl bg-app-surface-active" />
+                    <div className="h-72 rounded-3xl bg-app-surface-active" />
+                </div>
+            </> : <div className="h-36 rounded-3xl bg-app-surface-active" />}
         </div>
     </div>;
 }
@@ -92,6 +98,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     }
 
     const overview = view === "overview";
+    const catalogView = catalog || view === "mine" || view === "resources";
     const intake = overview && params.get("start") === "contract";
     return <>
         <header className="agent-header">
@@ -114,13 +121,13 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     setTaskKey(n => n + 1);
                 }}><Plus size={16} aria-hidden /> New task</button>}
         </header>
-        <div key={view} className="min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
+        <div key={view} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
             {error && <div className="mx-5 mb-3" role="alert">{error} <PillButtonUI tone="white" disabled={busy} onClick={refresh}>Refresh</PillButtonUI></div>}
             {message && <p className="mx-5 mb-3" role="status">{message}</p>}
             {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
                 <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-                    {intake ? <MatterDirectory contract /> : !data ? !error && <Loading />
-                        : catalog || view === "mine" || view === "resources"
+                    {intake ? <MatterDirectory contract /> : !data ? !error && <Loading panels={catalogView || view === "builder"} />
+                        : catalogView
                         ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
                         : view === "teams" ? <ContractTeam />
                         : view === "builder"

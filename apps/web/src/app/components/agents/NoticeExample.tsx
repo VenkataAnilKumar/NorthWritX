@@ -22,9 +22,9 @@ function Passage({ icon: Icon, label, days, before, after }: {
 }
 
 export function NoticeExample() {
-    return <section aria-label="Notice comparison example" className="min-w-0 rounded-xl bg-app-surface-hover p-4 sm:p-5">
+    return <section aria-label="Notice comparison example" className="agent-example min-w-0 rounded-[17px] p-4 sm:p-6">
         <p className="mb-2 text-xs font-medium text-muted-foreground">Synthetic example · No Matter data</p>
-        <h4 className="font-serif text-2xl leading-tight">Notice exceeds the limit by {amended - ceiling} days</h4>
+        <h4 className="font-serif text-[27px] leading-tight">Notice exceeds the limit by {amended - ceiling} days</h4>
         <p className="mt-2 mb-4 text-muted-foreground">The amendment adds {amended - original} days to the original notice period.</p>
         <Passage icon={FileText} label="Agreement §8.2" days={original}
             before="Either party may terminate this agreement by giving at least" after="’ written notice." />

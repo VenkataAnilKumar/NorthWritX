@@ -8,7 +8,7 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. **Overview** shows the task box, your three latest runs and a searchable Matter directory. **My Agents** lists your installations. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+Select **Agents** below **Workflows**. **Overview** shows the task box, your three latest runs and a searchable Matter directory. **My Agents** lists your installations. Search by starter, skill or current Contract Review preset name. **Latest run** opens the matching review in its Matter when one appears in your ten most recent runs. For older work, open the Matter’s run history. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
 
 1. Select **Choose a Matter** or type `@` to choose a Matter you can edit or reuse an eligible saved notice review. A saved review keeps its original Matter.
 2. Type `/` or select **Skills** to see the available procedures. The three suggested tasks all check notice periods. They require the agreement, amendment and playbook limit. The Ontario email exercise appears only for eligible users in its designated Matter.
@@ -37,10 +37,10 @@ Choose **Refresh activity** to check for changes. The list also refreshes when y
 
 ### Install and reuse a starter
 
-1. Open **LexHub → Discover**. Search for **Contract Review** and expand **Inputs, access and result**. The Ontario Research Memo is available only to the configured pilot reviewer.
+1. Open **LexHub → Discover**. Search for **Contract Review** and expand **How it works and what it needs**. Open each sample clause to compare the agreement, amendment and playbook limit. The Ontario Research Memo is available only to the configured pilot reviewer.
 2. Select **Install Contract Review** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
 3. Choose **Configure preset** or open **Agents → Agent Builder**. Name your workflow and add any private reviewer instructions. For example, “Confirm the notice address before sharing.” Only the reviewer sees this reminder. Leave out confidential details.
-4. Set the minimum excess, choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace.
+4. Set the minimum excess, choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace. The heading shows **Private draft** when the save succeeds. **Unsaved changes** means you still need to save or test your edits.
 5. Select **Test example**. This saves the draft and its synthetic result. With an original of 30 days, an amendment of 47 and a ceiling of 45, the notice period increased by 17 days but exceeds the ceiling by only 2. A minimum of 3 stops preparation. Set it to 2 and test again. **Completeness Review** also stops if you mark a schedule missing.
 6. After a passing test, select **Save private version**. Editing any field requires another test. Choose a completed review without a setup and select **Copy to Matter draft**. If none is available, complete and save a review first.
 7. Inspect the copied workflow, select **Test setup** against the Matter evidence, then **Enable for me**. Select **Run privately** and check the clauses and reviewer instructions before sharing. The private instructions stay out of the report.

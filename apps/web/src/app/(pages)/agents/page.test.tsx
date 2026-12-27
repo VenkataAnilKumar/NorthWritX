@@ -353,3 +353,57 @@ it("keeps the typed task and the chosen saved review together until explicit rem
     expect(screen.queryByRole("link", { name: "Open saved setup" })).toBeNull();
     expect(mocks.write).not.toHaveBeenCalled();
 });
+
+it("shows the current private preset and restores the latest matching run for each installed agent", async () => {
+    mocks.params.set("view", "mine");
+    const review = { id: "r/1", agent: "contract", project_id: "a", matter: "Purchase", status: "review",
+        pending: true, product_id: "draft", version_id: "v2" };
+    const memo = { id: "m", agent: "memo", project_id: "pilot", matter: "Email", status: "completed" };
+    mocks.read.mockResolvedValue({ ...empty, installed: ["contract-notice@1", "research-ai@1"], memo_project: "pilot",
+        draft: builderDraft, versions: [{ name: "Previous", revision: 1 }],
+        recent: [{ ...memo, project_id: "old", matter: "Old pilot" }, review, memo, { ...review, id: "earlier" }] });
+    render(<AgentWorkspacePage />);
+    const search = await screen.findByRole("searchbox");
+    expect(screen.getByText("Private draft · Supplier")).toBeVisible();
+    expect(screen.queryByText(/Old pilot|Previous/)).toBeNull();
+    expect(screen.getByRole("link", { name: /Latest run.*Purchase.*Awaiting your review/ })).toHaveAttribute("href",
+        "/projects/a/agents?notice=r%2F1&product=draft&version=v2");
+    expect(screen.getByRole("link", { name: /Latest run.*Email.*Memo approved/ })).toHaveAttribute("href",
+        "/projects/pilot/agents?run=m");
+    fireEvent.change(search, { target: { value: "SUPPLIER" } });
+    expect(screen.getByText("Contract Review")).toBeVisible();
+    expect(screen.queryByText("Research Memo")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveFocus();
+    expect(screen.getByText("Research Memo")).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("keeps private activity and preset searches out of LexHub and cancels stale removal prompts", async () => {
+    mocks.params.set("view", "installed");
+    mocks.read.mockResolvedValue({ ...installed, draft: builderDraft, recent: [{ agent: "contract", matter: "Purchase" }] });
+    render(<LexHubPage />);
+    const search = await screen.findByRole("searchbox");
+    expect(screen.queryByText(/Purchase|Supplier/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.getByRole("button", { name: "Confirm removal" })).toBeVisible();
+    fireEvent.change(search, { target: { value: "Supplier" } });
+    expect(screen.getByText(/No matching agents/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.queryByRole("button", { name: "Confirm removal" })).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("distinguishes an unsaved edit from a private version and restores it on discard", async () => {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue({ ...installed, versions: [{ name: "Renewals", revision: 3, minimum_days: 1 }] });
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Private version 3")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Preset name"), { target: { value: "R" } });
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Test example" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByLabelText("Preset name")).toHaveValue("Renewals");
+    expect(screen.getByText("Private version 3")).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+});

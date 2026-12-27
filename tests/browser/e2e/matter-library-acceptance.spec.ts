@@ -69,6 +69,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     const search = main.getByRole("searchbox");
     await search.fill("unavailable");
     await button("Clear search").click();
+    await expect(search).toBeFocused();
     await button("Install Contract Review").click();
     await link("Open My Agents").click();
     await link("Configure preset").click();
@@ -79,6 +80,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     await main.getByLabel("Drafting specialist").selectOption("findings-drafting@1");
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
     await main.getByLabel("Maximum preparation attempts").selectOption("2");
+    await expect(main.getByText("Unsaved changes", { exact: true })).toBeVisible();
     await button("Save private draft").click();
     await expect(main.getByText(/Private draft saved.*Test the example/)).toBeVisible({ timeout: 30000 });
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -199,6 +201,14 @@ test("install, configure and run a private notice preset through LexHub", async 
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
     await nav.getByRole("link", { name: "Approvals", exact: true }).click();
     await expect(main.getByText("No decisions waiting for you.")).toBeVisible();
+    await nav.getByRole("link", { name: "My Agents", exact: true }).click();
+    await expect(main.getByText("Version 1 · Supplier notice")).toBeVisible({ timeout: 30000 });
+    await main.getByRole("searchbox").fill("Supplier notice");
+    const latest = main.getByRole("link", { name: /Latest run.*Stopped/ });
+    await expect(latest).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
+    await latest.click();
+    await expect(page).toHaveURL(run, { timeout: 30000 });
+    await expect(main.getByText(/Stopped · Attempt/)).toBeVisible();
     await hub.click();
     await link("Installed").click();
     await button("Remove").click();
