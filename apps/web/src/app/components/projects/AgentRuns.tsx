@@ -6,6 +6,7 @@ import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import type { MatterAgentPage, MatterAgentRun } from "@northwrit/contracts";
 import { listMatterAgentRuns } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
+import { runLink, RunSummary } from "../agents/RunSummary";
 import { memoEvents } from "./MemoAgent";
 
 function description(run: MatterAgentRun) {
@@ -70,18 +71,9 @@ export function AgentRuns({ projectId, approvals }: { projectId: string; approva
                     const query = run.agent === "contract"
                         ? { notice: run.id, product: run.product_id, version: run.version_id }
                         : { run: run.id };
-                    const deadline = run.status === "review" && run.review_until;
                     return <li key={run.id}>
-                        <Link href={{ pathname: path, query }}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-app-surface p-4 hover:bg-app-surface-hover focus-visible:ring-2 focus-visible:ring-ring">
-                            <span className="min-w-0 space-y-1">
-                                <span className="block font-medium">{run.agent === "memo" ? "Research Memo" : "Contract Review"} · {description(run)}</span>
-                                <span className="block text-muted-foreground">
-                                    {run.agent === "memo" ? "Revision" : "Attempt"} {run.revision} · Started {new Date(run.created_at).toLocaleString()}
-                                </span>
-                                {deadline && <span className="block">Review by {new Date(deadline).toLocaleString()}</span>}
-                            </span>
-                            <span className="underline underline-offset-4">{approvals ? decision(run) : "Open run"}</span>
+                        <Link href={{ pathname: path, query }} prefetch={false} className={runLink}>
+                            <RunSummary run={run} description={description(run)} action={approvals ? decision(run) : "Open run"} />
                         </Link>
                     </li>;
                 })}</ul>}

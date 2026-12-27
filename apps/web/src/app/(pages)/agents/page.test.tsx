@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import LexHubPage from "../lexhub/page";
 import AgentWorkspacePage from "./page";
@@ -9,7 +9,7 @@ vi.mock("@/app/lib/northwritApi", () => ({ loadAgentLibrary: mocks.read, changeA
 vi.mock("@/app/lib/userFacingError", () => ({ userFacingApiError: () => "Workspace unavailable" }));
 vi.mock("@/app/hooks/usePaginatedProjects", () => ({ usePaginatedProjects: mocks.list }));
 vi.mock("@/app/contexts/WorkspaceContext", () => ({ useWorkspace: () => ({ workspaceId: mocks.workspace() }) }));
-vi.mock("@/app/components/shared/PageHeader", () => ({ PageHeader: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("@/app/contexts/UserProfileContext", () => ({ useUserProfile: () => ({ profile: { displayName: "Avery" } }) }));
 const projects = [{ id: "a", name: "Purchase", access_role: "editor" }, { id: "b", name: "Dispute", access_role: "viewer" }];
 const empty = { recent: [], pending: [], pending_count: 0, sources: [], installed: [], versions: [], memo_project: null };
 const installed = { ...empty, installed: ["contract-notice@1"] };
@@ -40,9 +40,16 @@ it("opens only the chosen Matter and withholds agent actions from viewers", asyn
 it("clears previous results on search and workspace changes and offers recovery", async () => {
     const view = render(<AgentWorkspacePage />);
     mocks.list.mockReturnValue({ projects: [] });
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "absent" } });
-    expect(screen.queryByText("Purchase")).not.toBeInTheDocument();
-    expect(await screen.findByText("No matching matters.")).toBeVisible();
+    vi.useFakeTimers();
+    try {
+        fireEvent.change(screen.getByRole("searchbox"), { target: { value: "absent" } });
+        expect(screen.queryByText("Purchase")).not.toBeInTheDocument();
+        expect(screen.getByText("Loading matters…")).toBeVisible();
+        act(() => { vi.advanceTimersByTime(250); });
+        expect(screen.getByText("No matching matters.")).toBeVisible();
+    } finally {
+        vi.useRealTimers();
+    }
     mocks.workspace.mockReturnValue("another");
     view.rerender(<AgentWorkspacePage />);
     expect(screen.getByRole("searchbox")).toHaveValue("");
@@ -52,6 +59,42 @@ it("clears previous results on search and workspace changes and offers recovery"
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(mocks.retry).toHaveBeenCalledOnce();
     expect(screen.queryByText("Purchase")).not.toBeInTheDocument();
+});
+
+it("lets a lawyer inspect synthetic clauses before installation without accessing a Matter", async () => {
+    render(<LexHubPage />);
+    const preview = within(await screen.findByRole("region", { name: "Notice comparison example" }));
+    expect(preview.getByText(/Synthetic example/)).toBeVisible();
+    expect(preview.getByRole("heading")).toHaveTextContent("Notice exceeds the limit by 2 days");
+    expect(preview.getByText(/adds 17 days/)).toBeVisible();
+    for (const [source, term] of [["Agreement §8.2", "30 days"], ["Amendment §2", "47 days"], ["Playbook · Notice limit", "45 days"]]) {
+        const label = preview.getByText(source);
+        fireEvent.click(label);
+        const passage = label.closest("details")!.querySelector("blockquote")!;
+        expect(passage).toBeVisible();
+        expect(passage.querySelector("mark")).toHaveTextContent(term);
+        fireEvent.click(label);
+        expect(passage).not.toBeVisible();
+    }
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Ontario" } });
+    expect(screen.getByText(/No matching agents/)).toBeVisible();
+    expect(screen.queryByText(/Synthetic example/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("Agreement §8.2")).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("keeps the comparison with the notice skill and out of the eligible memo", async () => {
+    mocks.params.set("view", "resources");
+    mocks.read.mockResolvedValue({ ...empty, memo_project: "pilot" });
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Notice period comparison")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Choose a Matter" })).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Ontario" } });
+    expect(screen.getByText("Ontario email formation")).toBeVisible();
+    expect(screen.queryByText("Agreement §8.2")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Research Memo" })).toHaveAttribute("href", "/projects/pilot/agents?starter=memo");
 });
 
 it("installs an eligible starter without running it and never lists a restricted memo", async () => {
@@ -71,9 +114,10 @@ it("installs an eligible starter without running it and never lists a restricted
 it("uses the permitted memo Matter and opens only the relevant run", async () => {
     mocks.params.set("view", "mine");
     mocks.read.mockResolvedValue({ ...empty, memo_project: "pilot", installed: ["research-ai@1"],
-        pending: [{ id: "m", agent: "memo", project_id: "pilot", matter: "Example", pending: true }] });
+        pending_count: 1, pending: [{ id: "m", status: "review", created_at: "2026-12-24", agent: "memo", project_id: "pilot", matter: "Example", pending: true }] });
     const view = render(<AgentWorkspacePage />);
     expect(await screen.findByText("Open Research Memo")).toHaveAttribute("href", "/projects/pilot/agents?starter=memo");
+    expect(screen.getByRole("link", { name: "Approvals" })).toHaveAccessibleDescription("1 pending");
     mocks.params.set("view", "approvals");
     view.rerender(<AgentWorkspacePage />);
     expect(screen.getByRole("link", { name: /Review decision/ })).toHaveAttribute("href", "/projects/pilot/agents?run=m");
@@ -204,5 +248,266 @@ it("identifies the publisher on LexHub and finds a starter by publisher or versi
     }
     fireEvent.change(search, { target: { value: "research-ai@1" } });
     expect(screen.getByText(/No matching agents/)).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("matches a task locally, selects an editable Matter and requires explicit continuation", async () => {
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Avery")).toBeVisible();
+    const task = screen.getByRole("textbox", { name: "Describe your task" });
+    fireEvent.change(task, { target: { value: "Review notice @" } });
+    expect(screen.getAllByRole("button", { name: "Use this Matter" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Use this Matter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review task" }));
+    expect(screen.getByRole("link", { name: "Continue to Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice");
+    fireEvent.change(task, { target: { value: "Unrelated tax question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review task" }));
+    expect(screen.getByText(/No matching skill/)).toBeVisible();
+    fireEvent.change(task, { target: { value: "/" } });
+    expect(screen.queryByText("Ontario email formation")).toBeNull();
+    fireEvent.click(screen.getByText("Notice period comparison"));
+    expect(task).toHaveValue("Notice period comparison");
+    fireEvent.click(screen.getByRole("button", { name: "New task" }));
+    expect(screen.getByRole("textbox", { name: "Describe your task" })).toHaveValue("");
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("pins the saved source to its own Matter and clears it on workspace change", async () => {
+    const row = { project_id: "matter/a", id: "r/1", matter: "Acme", created_at: "2026-12-24", agent: "contract",
+        product_id: "p", version_id: "v", status: "completed" };
+    mocks.read.mockResolvedValueOnce({ ...empty, sources: [row], recent: [row] }).mockResolvedValueOnce(empty);
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("link", { name: /Contract Review.*Acme/ })).toHaveAttribute("href",
+        "/projects/matter%2Fa/agents?notice=r%2F1&product=p&version=v");
+    fireEvent.click(screen.getByRole("button", { name: "Choose a Matter" }));
+    fireEvent.click(screen.getByRole("button", { name: /Acme/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Review task" }));
+    expect(screen.getByRole("link", { name: "Open saved setup" })).toHaveAttribute("href", "/projects/matter%2Fa/agents?view=builder&source=r%2F1");
+    mocks.workspace.mockReturnValue("other");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.queryByText(/Acme/)).toBeNull();
+    expect(screen.queryByText("Open saved setup")).toBeNull();
+    expect(await screen.findByText("Your workspace")).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("enters pickers from the end of a task and restores focus without losing the draft", async () => {
+    render(<AgentWorkspacePage />);
+    await screen.findByText("Your workspace");
+    const box = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Describe your task" });
+    const down = () => fireEvent.keyDown(box, { key: "ArrowDown" });
+    box.focus();
+    fireEvent.change(box, { target: { value: "Check my draft @" } });
+    box.setSelectionRange(1, 1);
+    down();
+    expect(box).toHaveFocus();
+    box.setSelectionRange(box.value.length, box.value.length);
+    fireEvent.keyDown(box, { key: "ArrowDown", shiftKey: true });
+    expect(box).toHaveFocus();
+    down();
+    const search = screen.getByRole("searchbox");
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("Check my draft @");
+    fireEvent.click(screen.getByRole("button", { name: "Choose a Matter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use this Matter" }));
+    expect(box).toHaveValue("Check my draft ");
+    fireEvent.change(box, { target: { value: "Check my draft /" } });
+    down();
+    const option = screen.getByRole("button", { name: /Notice period comparison/ });
+    expect(option).toHaveFocus();
+    fireEvent.click(option);
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("Check my draft ");
+    fireEvent.click(screen.getByRole("button", { name: "Review task" }));
+    expect(screen.getByRole("link", { name: "Continue to Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice");
+    fireEvent.click(screen.getByRole("button", { name: "Remove selected skill" }));
+    expect(box).toHaveFocus();
+    expect(screen.queryByRole("link", { name: "Continue to Contract Review" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review task" }));
+    expect(screen.getByText(/No matching skill/)).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("keeps the typed task and the chosen saved review together until explicit removal", async () => {
+    const row = { project_id: "a", id: "r1", matter: "Purchase", created_at: "2026-12-24", agent: "contract" };
+    mocks.read.mockResolvedValue({ ...empty, sources: [row] });
+    render(<AgentWorkspacePage />);
+    await screen.findByText("Your workspace");
+    const box = screen.getByRole("textbox", { name: "Describe your task" });
+    fireEvent.change(box, { target: { value: "Inspect the renewal @" } });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    const saved = screen.getByRole("button", { name: /Purchase/ });
+    expect(saved).toHaveFocus();
+    fireEvent.click(saved);
+    expect(box).toHaveValue("Inspect the renewal ");
+    fireEvent.change(box, { target: { value: "Inspect the renewal dates" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review task" }));
+    expect(screen.getByRole("link", { name: "Open saved setup" })).toHaveAttribute("href", "/projects/a/agents?view=builder&source=r1");
+    fireEvent.click(screen.getByRole("button", { name: "Remove saved review" }));
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("Inspect the renewal dates");
+    expect(screen.queryByRole("link", { name: "Open saved setup" })).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("shows the current private preset and restores the latest matching run for each installed agent", async () => {
+    mocks.params.set("view", "mine");
+    const review = { id: "r/1", agent: "contract", project_id: "a", matter: "Purchase", status: "review",
+        pending: true, product_id: "draft", version_id: "v2" };
+    const memo = { id: "m", agent: "memo", project_id: "pilot", matter: "Email", status: "completed" };
+    mocks.read.mockResolvedValue({ ...empty, installed: ["contract-notice@1", "research-ai@1"], memo_project: "pilot",
+        draft: builderDraft, versions: [{ name: "Previous", revision: 1 }],
+        recent: [{ ...memo, project_id: "old", matter: "Old pilot" }, review, memo, { ...review, id: "earlier" }] });
+    render(<AgentWorkspacePage />);
+    const search = await screen.findByRole("searchbox");
+    expect(screen.getByText("Private draft · Supplier")).toBeVisible();
+    expect(screen.queryByText(/Old pilot|Previous/)).toBeNull();
+    expect(screen.getByRole("link", { name: /Latest run.*Purchase.*Awaiting your review/ })).toHaveAttribute("href",
+        "/projects/a/agents?notice=r%2F1&product=draft&version=v2");
+    expect(screen.getByRole("link", { name: /Latest run.*Email.*Memo approved/ })).toHaveAttribute("href",
+        "/projects/pilot/agents?run=m");
+    fireEvent.change(search, { target: { value: "SUPPLIER" } });
+    expect(screen.getByText("Contract Review")).toBeVisible();
+    expect(screen.queryByText("Research Memo")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveFocus();
+    expect(screen.getByText("Research Memo")).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("keeps private activity and preset searches out of LexHub and cancels stale removal prompts", async () => {
+    mocks.params.set("view", "installed");
+    mocks.read.mockResolvedValue({ ...installed, draft: builderDraft, recent: [{ agent: "contract", matter: "Purchase" }] });
+    render(<LexHubPage />);
+    const search = await screen.findByRole("searchbox");
+    expect(screen.queryByText(/Purchase|Supplier/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.getByRole("button", { name: "Confirm removal" })).toBeVisible();
+    fireEvent.change(search, { target: { value: "Supplier" } });
+    expect(screen.getByText(/No matching agents/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.queryByRole("button", { name: "Confirm removal" })).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("distinguishes an unsaved edit from a private version and restores it on discard", async () => {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue({ ...installed, versions: [{ name: "Renewals", revision: 3, minimum_days: 1 }] });
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Private version 3")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Preset name"), { target: { value: "R" } });
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Test example" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByLabelText("Preset name")).toHaveValue("Renewals");
+    expect(screen.getByText("Private version 3")).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+const pendingReview = {
+    id: "r1", matter: "Alder", project_id: "a", agent: "contract", product_id: "draft", version_id: "v1",
+    created_at: "2026-01-20T12:00:00Z", status: "review", pending: true, review_until: "2099-01-22T01:00:00Z",
+};
+
+it("filters the authorized run list without starting jobs or searching beyond it", async () => {
+    mocks.params.set("view", "runs");
+    const memo = { ...pendingReview, id: "m1", agent: "memo", status: "completed", pending: false, matter: "Cedar" };
+    mocks.read.mockResolvedValue({ ...empty, recent: [pendingReview, memo] });
+    render(<AgentWorkspacePage />);
+    const box = screen.getByRole("searchbox");
+    expect(await screen.findByRole("link", { name: /Cedar.*Memo approved/ })).toHaveAttribute("href", "/projects/a/agents?run=m1");
+    const toggle = screen.getByRole("button", { name: "Needs review" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Cedar")).toBeNull();
+    expect(screen.getByRole("link", { name: /Alder.*Review decision/ })).toHaveAttribute("href",
+        "/projects/a/agents?notice=r1&product=draft&version=v1");
+    fireEvent.change(box, { target: { value: "cedar" } });
+    expect(screen.getByText(/No matches in this list/)).toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.getByText("Cedar")).toBeVisible();
+    fireEvent.change(box, { target: { value: "AWAITING" } });
+    expect(screen.getByText("Alder")).toBeVisible();
+    expect(screen.queryByText("Cedar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(box).toHaveFocus();
+    expect(screen.getByText("Cedar")).toBeVisible();
+    expect(mocks.read).toHaveBeenCalledOnce();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("shows only pending decisions in server order and drops stale rows while refreshing", async () => {
+    mocks.params.set("view", "approvals");
+    const later = { ...pendingReview, id: "r2", matter: "Beacon", review_until: "2099-01-23T01:00:00Z" };
+    mocks.read.mockResolvedValueOnce({ ...empty, pending: [pendingReview, later], pending_count: 13 });
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Showing 2 of 13 pending decisions.")).toBeVisible();
+    expect(screen.getAllByRole("link", { name: /Review decision/ })[0]).toHaveTextContent("Alder");
+    expect(screen.getAllByText(/Review by/)).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Needs review" })).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "beacon" } });
+    expect(screen.getByText("Showing 1 of 13 pending decisions.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh activity" }));
+    expect(screen.queryByText("Beacon")).toBeNull();
+    expect(await screen.findByText("No decisions waiting for you.")).toBeVisible();
+    expect(screen.getByRole("searchbox")).toHaveValue("beacon");
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("describes the configured steps before opening a Matter and keeps resource results scoped", async () => {
+    mocks.params.set("view", "teams");
+    const view = render(<AgentWorkspacePage />);
+    const sequence = within(screen.getByRole("region", { name: "Review sequence" }));
+    fireEvent.change(screen.getByLabelText("Drafting specialist"), { target: { value: "findings-drafting@1" } });
+    fireEvent.change(screen.getByLabelText("Review specialist"), { target: { value: "completeness-critic@1" } });
+    fireEvent.change(screen.getByLabelText("Maximum preparation attempts"), { target: { value: "1" } });
+    expect(sequence.getByText("Findings Drafting")).toBeVisible();
+    expect(sequence.getByText("Completeness Review")).toBeVisible();
+    expect(sequence.getByText(/One preparation attempt/)).toBeVisible();
+    expect(sequence.getByText("Your decision")).toBeVisible();
+    mocks.params.set("view", "resources");
+    view.rerender(<AgentWorkspacePage />);
+    const input = await screen.findByRole("searchbox", { name: "Search skills and procedures" });
+    fireEvent.change(input, { target: { value: "pinned excerpts" } });
+    expect(screen.getByText("Notice period comparison")).toBeVisible();
+    fireEvent.change(input, { target: { value: "CiteCheck" } });
+    expect(screen.getByText(/No matching skills/)).toBeVisible();
+    expect(screen.queryByText("Ontario email formation")).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+});
+
+it("removes private activity after a failed refresh and clears the search on workspace change", async () => {
+    mocks.params.set("view", "runs");
+    mocks.read.mockResolvedValueOnce({ ...empty, recent: [pendingReview] }).mockRejectedValueOnce(new Error("offline"));
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Alder")).toBeVisible();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Alder" } });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh activity" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Workspace unavailable");
+    expect(screen.queryByText("Alder")).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh activity" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(await screen.findByText("No runs in this workspace yet.")).toBeVisible();
+    expect(screen.getByRole("searchbox")).toHaveValue("Alder");
+    mocks.workspace.mockReturnValue("another");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(await screen.findByText("No runs in this workspace yet.")).toBeVisible();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("links eligible reviewers to the pilot Matter from Resources without displaying a contract example for the memo", async () => {
+    mocks.params.set("view", "resources");
+    mocks.read.mockResolvedValueOnce({ ...empty, memo_project: "pilot" });
+    render(<AgentWorkspacePage />);
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "Ontario" } });
+    expect(screen.getByRole("heading", { name: "Ontario email formation" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open Research Memo" })).toHaveAttribute("href", "/projects/pilot/agents?starter=memo");
+    expect(screen.queryByRole("region", { name: "Notice comparison example" })).toBeNull();
     expect(mocks.write).not.toHaveBeenCalled();
 });

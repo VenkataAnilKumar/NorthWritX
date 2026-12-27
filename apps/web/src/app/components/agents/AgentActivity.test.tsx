@@ -12,8 +12,8 @@ const run = {
     status: "review", matter: "Supplier", agent: "contract", pending: true,
     created_at: "2026-01-01T10:00:00Z", review_until: "2099-01-01T10:00:00Z",
 };
-const results = { recent: [run], pending: [run] };
-const empty = { recent: [], pending: [] };
+const results = { pending_count: 1, recent: [run], pending: [run] };
+const empty = { pending_count: 0, recent: [], pending: [] };
 const open = () => fireEvent.click(screen.getByRole("button", { name: "Agent activity" }));
 
 beforeEach(() => {
@@ -94,5 +94,29 @@ it("refreshes on tab return and stops listening when the reviewer closes the dia
         expect(mocks.read).toHaveBeenCalledTimes(2);
     } finally {
         visibility.mockRestore();
+    }
+});
+
+it("updates active reviews in place and cancels the next read on close", async () => {
+    const late = Promise.withResolvers<typeof empty>();
+    const active = (status: string) => ({ ...empty, recent: [{ ...run, status, pending: false }] });
+    mocks.read.mockResolvedValueOnce(active("queued")).mockResolvedValueOnce(active("running")).mockReturnValueOnce(late.promise);
+    vi.useFakeTimers();
+    try {
+        render(<AgentActivityButton />);
+        await act(async () => { open(); });
+        const link = screen.getByRole("link", { name: /Waiting to prepare/ });
+        link.focus();
+        await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+        expect(link).toHaveTextContent("Checking evidence");
+        expect(link).toHaveFocus();
+        await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+        const signal = mocks.read.mock.calls[2][1];
+        fireEvent.keyDown(window, { key: "Escape" });
+        expect(signal.aborted).toBe(true);
+        await act(async () => late.resolve(empty));
+        expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+        vi.useRealTimers();
     }
 });

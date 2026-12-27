@@ -31,7 +31,8 @@ it("requires a new successful test after editing and disables a failed threshold
     list.mockResolvedValue([row]);
     const edited = { ...row, minimum_days: 3, revision: 4, state: "draft" };
     decide.mockResolvedValueOnce(edited).mockResolvedValueOnce({ ...edited, state: "failed", sample: {
-        amendment: { days: 47, excerpt: "47 days" }, original: { excerpt: "30 days" },
+        amendment: { days: 47, excerpt: "47 days", source: { version_id: "amended", filename: "amendment" } },
+        original: { days: 30, excerpt: "30 days", source: { version_id: "original", filename: "agreement" } },
         rule: { ceiling_days: 45, criteria: "Limit" }, excess_days: 2,
     } });
     render(<AgentBuilder projectId="p" />);

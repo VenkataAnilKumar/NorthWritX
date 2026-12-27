@@ -6,6 +6,7 @@ import { History } from "lucide-react";
 import { GlassCardUI, ModalUI, PillButtonUI } from "@northwrit/ui";
 import type { AgentLibrary, LibraryRun } from "@northwrit/contracts";
 import { useWorkspace } from "@/app/contexts/WorkspaceContext";
+import { runLink, RunSummary } from "./RunSummary";
 import { useAgentLibrary } from "./useAgentLibrary";
 
 const link = "font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring";
@@ -46,7 +47,7 @@ function ActivityDialog({ workspace }: { workspace: string }) {
     </div>;
 }
 
-function runPath(run: LibraryRun) {
+export function runPath(run: LibraryRun) {
     const params = run.agent === "contract" ? new URLSearchParams({
         notice: run.id, product: run.product_id!, version: run.version_id!,
     }) : new URLSearchParams({ run: run.id });
@@ -57,21 +58,18 @@ export function Activity({ data, pending, refresh }: { data: AgentLibrary; pendi
     const rows = pending ? data.pending : data.recent;
     return <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-medium">{pending ? "Pending decisions" : "Recent runs"}</h2>
+            <h2 className="font-serif text-2xl">{pending ? "Pending decisions" : "Recent runs"}</h2>
             <PillButtonUI tone="white" onClick={refresh}>Refresh activity</PillButtonUI>
         </div>
-        <p className="text-muted-foreground">{pending ? "Up to ten decisions, earliest deadline first." : "Your ten latest starts across Matters."}{" "}
+        <p className="text-muted-foreground">{pending
+            ? "Showing " + rows.length + " of " + data.pending_count + " pending decisions, earliest deadline first."
+            : "Your ten latest starts across Matters."}{" "}
             <Link className={link} href="/agents">Browse full history by Matter</Link>
         </p>
         {!rows.length && <p role="status">{pending ? "No decisions waiting for you." : "No runs in this workspace yet."}</p>}
         {rows.map(row => <GlassCardUI key={row.id}>
-            <Link href={runPath(row)} prefetch={false} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 hover:bg-app-surface-hover focus-visible:ring-2 focus-visible:ring-ring">
-                <span className="min-w-0"><strong>{row.agent === "contract" ? "Contract Review" : "Research Memo"}</strong> · {row.matter}
-                    <span className="mt-1 block text-muted-foreground">{row.pending && row.review_until
-                        ? "Review by " + new Date(row.review_until).toLocaleString()
-                        : "Started " + new Date(row.created_at).toLocaleString()}</span>
-                </span>
-                <span className={link}>{row.pending ? "Review decision" : "Open run · " + row.status}</span>
+            <Link href={runPath(row)} prefetch={false} className={runLink}>
+                <RunSummary run={row} action={row.pending ? "Review decision" : "Open run"} />
             </Link>
         </GlassCardUI>)}
     </section>;

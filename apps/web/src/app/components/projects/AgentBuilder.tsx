@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { NoticeAgentDecision, NoticeAgentResult, NoticeAgentSource } from "@northwrit/contracts";
 import { GlassCardUI, PillButtonUI } from "@northwrit/ui";
 import { FORM_CONTROL_GLASS_CLASS, FormTextInput, FieldLabel } from "@/app/components/ui/form-field";
+import { NoticeEvidence } from "../agents/NoticeComparison";
 import { criticNames, draftingNames } from "../agents/NoticeTeam";
 import { privateAgentApi } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
@@ -142,14 +143,10 @@ function Setup({ source, projectId, path, busy, setBusy, update, refresh }: {
             : source.state === "tested" ? "Test passed. You can enable this setup."
             : source.state === "failed" ? "Below the minimum or blocked by a missing schedule. Check the setup and test again."
             : "Draft saved. Test the rule against the saved review."}</p>
-        {!dirty && sample && <div className="space-y-2 border-l-2 border-current pl-4 [overflow-wrap:anywhere]">
-            <p className="font-medium">{sample.amendment.days} days against a {sample.rule.ceiling_days}-day ceiling · {sample.excess_days} days over</p>
-            <blockquote>Original · {sample.original.excerpt}</blockquote>
-            <blockquote>Amendment · {sample.amendment.excerpt}</blockquote>
-            <p>Rule · {sample.rule.criteria}</p>
+        {!dirty && sample && <section aria-label="Matter test evidence" className="min-w-0 space-y-2">
+            <NoticeEvidence finding={sample} expanded />
             {source.workflow?.team.comparison && <p>Change from original (days) · {sample.amendment.days - sample.original.days}</p>}
-            {sample.missing_schedule && <p>Reported missing schedule · {sample.missing_schedule}</p>}
-        </div>}
+        </section>}
         <div className="flex flex-wrap gap-2">
             <PillButtonUI tone="white" disabled={busy || !dirty || !valid} onClick={() => void decide("save")}>Save draft</PillButtonUI>
             {active ? <>

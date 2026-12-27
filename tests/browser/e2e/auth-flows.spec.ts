@@ -144,8 +144,7 @@ test.describe("logout (isolated user)", () => {
 
     // The account menu has the same accessible name with a photo or monogram.
     const userMenuButton = page.getByRole("button", {
-        name: "Account menu",
-        exact: true,
+        name: /^Account menu(?:, .+)?$/,
     });
     await expect(userMenuButton).toBeVisible({ timeout: 10_000 });
     await userMenuButton.click();

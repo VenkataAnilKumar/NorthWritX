@@ -12,12 +12,12 @@ const props = {
     projectId: "project", productId: "draft", versionId: "v1", selected: "run",
     onSelect: vi.fn(), disabled: false, onOpenReport: vi.fn(),
 };
-const evidence = (id: string) => ({ excerpt: id + " excerpt", source: { filename: id, document_id: id, version_id: id + "-v1" } });
+const evidence = (id: string) => ({ days: id === "agreement" ? 30 : 47, excerpt: id + " excerpt", source: { filename: id, document_id: id, version_id: id + "-v1" } });
 const ready = {
     id: "run", status: "review", revision: 1, checkpoint: "digest", report: "Private report text", events: [],
     review_until: new Date(Date.now() + 600000).toISOString(), current_scope: true,
-    finding: { original: evidence("agreement"), amendment: evidence("amendment"),
-        rule: { playbook_name: "Policy", name: "Notice", criteria: "No more than 45 days." } },
+    finding: { excess_days: 2, original: evidence("agreement"), amendment: evidence("amendment"),
+        rule: { ceiling_days: 45, playbook_name: "Policy", name: "Notice", criteria: "No more than 45 days." } },
 };
 
 beforeEach(() => { vi.resetAllMocks(); });

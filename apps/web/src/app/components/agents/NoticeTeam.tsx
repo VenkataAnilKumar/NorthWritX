@@ -3,6 +3,8 @@
 import { useId, useState } from "react";
 import type { NoticeTeam } from "@northwrit/contracts";
 import { FieldLabel, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
+import { BookOpenCheck, FileCheck2, FilePenLine, ListChecks, UserRoundCheck } from "lucide-react";
+import { AgentPageIntro } from "./AgentPageIntro";
 import { MatterDirectory } from "./MatterDirectory";
 
 const defaultTeam: NoticeTeam = {
@@ -74,13 +76,37 @@ export function ContractTeam() {
     const [team, setTeam] = useState(defaultTeam);
     const draft = team.drafting === "findings-drafting@1" ? "findings" : "full";
     const critic = team.critic === "completeness-critic@1" ? "complete" : "terms";
+    const steps = [
+        { icon: FileCheck2, title: "Evidence Review", detail: "Check the two notice clauses you select." },
+        { icon: BookOpenCheck, title: "Contract Review", detail: "Compare the amendment with your playbook limit." },
+        { icon: FilePenLine, title: draftingNames[team.drafting], detail: draft === "full"
+            ? "Suggest wording if the notice period exceeds the limit." : "Prepare cited findings only." },
+        { icon: ListChecks, title: criticNames[team.critic], detail: critic === "complete"
+            ? "Stop if you report a missing schedule." : "Flag a reported missing schedule for counsel." },
+        { icon: UserRoundCheck, title: "Your decision", detail: "Inspect the private report and decide whether to share it." },
+    ];
     return <section className="space-y-5">
-        <h2 className="font-serif text-2xl">Contract Review team</h2>
-        <p>Evidence Review checks the two clauses you choose. Contract Review compares the amendment against your playbook.
-            Choose who drafts and checks the report before you review it.</p>
-        <NoticeTeamFields team={team} change={setTeam} />
-        <p>These rule-based specialists use no AI model or external service. Confirm the team and evidence in the Matter.
-            Only you can share the private draft.</p>
-        <MatterDirectory contract team={`${draft}-${critic}-${team.max_passes}`} />
+        <AgentPageIntro title="Contract Review team" description="Choose who drafts and checks the report before you open a Matter." />
+        <div className="agent-studio grid items-start gap-5 @4xl:grid-cols-2">
+            <section className="agent-paper space-y-4">
+                <h3>Configure specialists</h3>
+                <NoticeTeamFields team={team} change={setTeam} />
+            </section>
+            <section className="agent-paper" aria-label="Review sequence">
+                <h3>Review sequence</h3>
+                <ol className="agent-sequence">
+                    {steps.map(({ icon: Icon, title, detail }, index) => <li key={index}>
+                        <span><Icon size={18} aria-hidden /></span>
+                        <div><p className="font-medium">{title}</p><p className="text-muted-foreground">{detail}</p></div>
+                    </li>)}
+                </ol>
+                <p className="agent-example mt-5 rounded-xl px-4 py-3 text-[13px]" role="status">
+                    {team.max_passes === 1 ? "One preparation attempt" : "Up to " + team.max_passes + " preparation attempts"} · Rule-based · No model or external service
+                </p>
+            </section>
+        </div>
+        <div className="agent-paper agent-team-matters p-5 @xl:p-7">
+            <MatterDirectory contract team={`${draft}-${critic}-${team.max_passes}`} />
+        </div>
     </section>;
 }

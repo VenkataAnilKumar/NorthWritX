@@ -15,6 +15,58 @@ On December 21, 2026 we checked [Harvey Agents](https://www.harvey.ai/platform/a
 
 The directory uses existing workspace pagination and role checks. Selecting a Matter opens its existing Agents page. The directory fetches no report content. A separate request supplies the signed-in editor’s activity.
 
+## Intelligent Workspace · December 27, 2026
+
+**Requirement and research.** An editor should be able to start from a task or resume a private review without guessing which Matter owns the evidence. The [LexHub research notes](../05-design/NorthWrit-LexHub.md) record the product references. We used Harvey’s visible review steps, Legora’s context and skill shortcuts, Clio’s Matter selector and Filevine’s passage inspection as design inputs.
+
+**Design.** [Agents → Overview](../guides/user-guide.md#open-agents) pairs a single composer with the three most recent runs. Keep the complete Matter directory available below it, including when the activity request fails. Keep navigation to My Agents, Agent Builder, Teams, Runs, Approvals and Resources visible. Use the [shared workspace surfaces](../engineering/design-system.md#floating-workspace-surfaces) on Assistant and Agents.
+
+**Implementation and scope.** [AgentOverview](../../apps/web/src/app/components/agents/AgentOverview.tsx) matches text locally to the existing procedures. All three notice shortcuts lead to the same bounded review. The Ontario starter requires the eligible Matter. Choosing a saved review links to that review’s setup. Only identifiers travel in the link. Switching account or workspace discards unsent text and context. Private execution, evidence validation and approval remain with the existing Matter services. General task planning, document search by mention and user-authored skills remain outside this change.
+
+**Review and verification.** For AG02–05 and AS05, check that the selected Matter is editable, a source opens only its own setup, unsupported requests have a recovery path and reviewing a proposal creates no jobs. Verify keyboard access, narrow widths, reduced motion and both themes. The [connected scenario](../../tests/browser/e2e/matter-library-acceptance.spec.ts) covers sign-in, task selection, catalog installation, testing, private execution, evidence and human decisions. This flow uses a rule-based comparison and requires no model call.
+
+**Results.** On December 27, 2026 the production build and connected Linux Chromium scenario passed with synthetic accounts and two indexed contracts. The run covered installation, a versioned preset, private execution, evidence inspection, approval navigation, stopping a run and removal. The isolated parser crashed on this host with Node 24.22.1. Node 22.23.4 completed the same check with the resource limits intact.
+
+The final sidebar accessibility and spacing changes were checked separately. All 127 targeted tests, web and browser type checks and scoped web lint passed. Isolated Chromium renders with synthetic state showed no page overflow at 320, 390, 1024 or 1440 pixels. Automated accessibility scans found no violations in those overview states, including dark mode at 1440 pixels. Windows and live inference were outside this check.
+
+### Keyboard access and draft retention · AG02
+
+A reviewer should be able to add a skill or reuse a saved review without retyping a task or sending it to a service. [Legora Skills](https://legora.com/product/skills) informed the two shortcuts. The [W3C keyboard guidance](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) informed Down Arrow and Escape. NorthWrit keeps native multiline editing, a search field and buttons. Only an unmodified Down Arrow at the end of the task enters the open picker.
+
+The task, selected skill and review identifier stay in memory. Recheck skill availability for the chosen Matter. A saved review always opens its own Contract Review setup. Removing a selection closes its previous proposal. No new API, storage or model call is needed.
+
+On December 27, 17 Agents page tests passed, including draft retention, saved-review removal and focus restoration. Isolated Chromium checks at 390 and 1440 pixels used synthetic state to exercise selection, dismissal and the intake link. Automated accessibility scans reported no violations in the tested picker and proposal states. The production run used pointer selection. The connected Linux Chromium rerun on the development build passed with Down Arrow, Enter and focus restoration, followed by LexHub installation, private execution, evidence inspection and stopping the run.
+
+### From discovery to a private review · December 27, 2026
+
+**Requirement.** A reviewer should be able to find a saved preset, reopen the right run in one action and see whether a change has been tested. The catalog must keep private activity and preset names out of its results. This covers AG02, AG04 and the existing notice procedure in AG05 and AG09.
+
+**Design research.** We checked [Legora Skills](https://legora.com/product/skills) for task-based discovery, [Filevine LOIS](https://www.filevine.com/lois/legal-research/) for passage-level review, [Clio](https://www.clio.com/features/legal-ai-software/) for working in Matter context and [Harvey Agents](https://www.harvey.ai/platform/agents) for reusable instructions and playbooks. The [catalog](../05-design/NorthWrit-LexHub.md) pairs the notice skill with inspectable sample clauses. My Agents shows the reviewer’s own work. The [builder](NorthWrit-Phase-6B-Agent-Builder.md) groups private settings and checks beside the sample test and version history. Small screens follow the same four steps in order.
+
+**Architecture and limits.** The three views share a heading and workspace colors. The [catalog component](../../apps/web/src/app/components/agents/StarterCatalog.tsx) matches the first run of the relevant kind in the existing ten-entry activity list. A memo must also match the designated pilot Matter. The link reuses the existing private run route and requires access at the destination. If the list contains no match, the starter remains usable without a recent-run link. My Agents searches the draft name when present, otherwise the newest version. LexHub searches starter metadata only. Clearing a search returns keyboard focus to the field. Filtering cancels any pending removal confirmation. There are no additional requests, model calls or permission grants.
+
+**Verification.** On December 27, 45 focused tests passed, along with web and browser type checks and scoped web lint. Chromium renders of My Agents, Agent Builder and LexHub used synthetic state at 320, 390, 1050 and 1440 pixels, with dark mode at 1050. The scans reported no horizontal page overflow or automated WCAG 2.0/2.1 A or AA violations in those states. These checks cover the rendered screens only.
+
+The [connected Chromium scenario](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed on Linux with Node 22 and the development web server. It installed Contract Review, restored a private draft after reload, tested the rule, saved a version, copied it to a Matter, ran privately and inspected evidence. After stopping the review it found the preset by name in My Agents, checked the exact run URL, reopened the stopped review and removed the installation. The scenario used synthetic documents and the real API and worker. It did not exercise live inference, a production build or Windows.
+
+### Teams, Runs, Approvals and Resources · December 27, 2026
+
+**Requirement.** A reviewer needs to understand the procedure before choosing a Matter, see who checks the draft and find time-sensitive decisions even when newer runs fill the recent list.
+
+**Design.** [Legora Skills](https://legora.com/product/skills) informed the searchable procedures and [Filevine LOIS](https://www.filevine.com/lois/legal-research/) the example with source passages. [Harvey Agents](https://www.harvey.ai/platform/agents) informed the visible review sequence and [Clio](https://www.clio.com/features/legal-ai-software/) the focus on work needing attention by Matter. NorthWrit keeps the choice to share inside the Matter.
+
+**Scope.** Prioritize resuming and reviewing existing work (P0, AG02–AG03). The [Phase 6 plan](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance) also calls for skills (AS05) and team handoffs (AG10). This change covers the existing skills and Contract Review roles only. It adds no new execution authority, model calls, integrations or storage.
+
+**Implementation and limits.**
+
+- [Teams](../../apps/web/src/app/components/agents/NoticeTeam.tsx) previews the selected specialists and attempt limit. It passes the same choices to the existing Contract Review intake. Changing the preview starts no work.
+- [Runs and Approvals](../../apps/web/src/app/components/agents/ActivityWorkspace.tsx) search the authorized response locally. Runs filters the ten most recent rows. Approvals uses the separate ten earliest deadlines and the full pending count. Refresh removes stale rows and preserves the filter. Changing section, account or workspace resets the search. The Matter rechecks access when a reviewer follows a link.
+- [Resources](../../apps/web/src/app/components/agents/StarterCatalog.tsx) searches eligible starter metadata. It never indexes private presets or Matter text. The Ontario procedure requires the existing pilot grant. [The guide](../guides/user-guide.md#inspect-a-skill) walks through the sample and review steps.
+
+**Review and verification.** On narrow screens the active link could disappear after the font or approval count loaded. The navigation now observes link sizes as well as the bar. A Chromium rendering of the four views with synthetic records passed checks at 320, 390, 1050 (dark) and 1440 pixels. The active links stayed visible, the panels fit and axe reported no WCAG 2.0/2.1 A or AA violations in the tested main regions. These automated checks do not establish full accessibility conformance. All 50 focused web tests passed in a serial run, including failed refresh, workspace changes and pilot eligibility. Web and browser type checks and scoped web lint passed.
+
+The [connected Chromium test](../../tests/browser/e2e/matter-library-acceptance.spec.ts) passed against the isolated API, database and worker on Linux with Next.js in development mode. It searched Resources, checked the Teams intake link, installed a starter, configured a preset and verified that Runs and Approvals led to the same private review. Stopping the run removed the pending decision. The browser used a snapshot taken before the final mobile navigation, spacing and Teams subtitle edits. The separate layout and component checks covered those edits. This pass did not exercise Windows, a production build or live model inference.
+
 ## Workspace installation and reuse · December 22, 2026
 
 **Requirement.** An editor who applies the same notice threshold to multiple clients needs to reuse the rule without carrying one Matter’s sources into another. The outcome is one personal installation after duplicate requests, a versioned preset and a separate, untested draft for each selected review. On December 22 we revisited [Harvey Agents](https://www.harvey.ai/platform/agents) and [Legora Skills](https://legora.com/product/skills). Task-led discovery and repeatable procedures inform the design. Clio and Filevine returned HTTP 403. The implementation uses NorthWrit components and permissions.

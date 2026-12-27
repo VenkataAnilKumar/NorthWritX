@@ -1,6 +1,6 @@
 # NorthWrit user guide
 
-Navigation updated December 23, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
+Navigation updated December 27, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
 
 ## Navigation
 
@@ -8,19 +8,32 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. **Overview** shows your installations, pending decisions and a searchable Matter directory. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+Select **Agents** below **Workflows**. **Overview** shows the task box, your three latest runs and a searchable Matter directory. **My Agents** lists your installations. Search by starter, skill or current Contract Review preset name. **Latest run** opens the matching review in its Matter when one appears in your ten most recent runs. For older work, open the Matter’s run history. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+
+1. Select **Choose a Matter** or type `@` to choose a Matter you can edit or reuse an eligible saved notice review. A saved review keeps its original Matter.
+2. Type `/` or select **Skills** to see the available procedures. The three suggested tasks all check notice periods. They require the agreement, amendment and playbook limit. The Ontario email exercise appears only for eligible users in its designated Matter.
+3. Select the up arrow (**Review task**) to check the proposed procedure and inputs. NorthWrit matches your wording locally to a fixed procedure. Use **Assistant** for an open-ended question.
+4. Follow the link to check the evidence or test a saved setup. Starting a private run and sharing its result each require a separate decision. **New task** clears the composer.
+
+**Keyboard shortcuts.** At the end of a task, type a space followed by `@` or `/`. Press **Down Arrow** to move to the first saved review, Matter search or available skill. Use **Tab** to move between options and **Enter** to select a button. **Escape** returns to the task without changing your text. A selected saved review stays attached as you edit. Use **Remove saved review** to detach it while keeping your task and Matter.
+
+### Inspect a skill
+
+Open **Agents → Resources** and use **Search skills and procedures**. Try `pinned excerpts` to find **Notice period comparison**. Read **What you need**, **How it works** and **Private result**. Open the sample amendment to check why an increase of 17 days puts the term 2 days over the limit. The example uses sample clauses and reads no Matter files. Select **Choose a Matter** to continue with your own evidence.
 
 ### Choose a Contract Review team
 
 1. Open **Agents → Teams**. Choose **Findings Drafting** for a cited comparison or **Work Product Drafting** to include suggested wording when the amendment exceeds the notice ceiling.
 2. Select **Term Review** to flag a missing schedule you report, or **Completeness Review** to stop until you can address the gap. Both check the selected clauses, citations and calculation. Neither detects missing documents automatically.
-3. Set **Maximum preparation attempts** from one to five, including the first attempt. Choose a Matter you can edit and open a draft with the agreement and amendment attached.
+3. Set **Maximum preparation attempts** from one to five, including the first attempt. Check **Review sequence** as you change specialists. The final decision stays with you. Choose a Matter you can edit and open a draft with the agreement and amendment attached.
 4. Select **Review contract notice**, choose your playbook rule and paste both notice sentences. Select **Preview notice finding**, check the evidence and team, then **Confirm and prepare privately**.
 5. Select **Open review in Agents**. Expand **Assistant handoff** for specialist versions and **Review history** for the result. Read the cited sources before sharing. These checks cannot determine which amendment governs.
 
 If preparation is interrupted, use **Retry preparation** while attempts remain. If the report is withheld, check the inputs and start a new review. Saving to the Matter and submitting for Folio approval are separate decisions.
 
 ### Resume a private review
+
+In **Agents → Runs**, search your ten most recent runs by Matter, agent or status. **Needs review** narrows those ten. For pending decisions outside that list, open **Approvals**. It shows up to ten decisions in deadline order and counts all pending decisions. Search filters only the displayed list. Select **Review decision** to see the evidence in its Matter. You decide whether to share the result there. Use **Browse full history by Matter** to find older work.
 
 On the Assistant start screen or the Workflows list, select **Agent activity**. Choose **Runs** for recent work or **Approvals** for decisions awaiting your review. Select a row to open that run in its Matter. You can also open it from **Agents** or **Matter → Agents**. Opening the list never starts a job or shares a report.
 
@@ -30,10 +43,10 @@ Choose **Refresh activity** to check for changes. The list also refreshes when y
 
 ### Install and reuse a starter
 
-1. Open **LexHub → Discover**. Search for **Contract Review** and expand **Inputs, access and result**. The Ontario Research Memo is available only to the configured pilot reviewer.
+1. Open **LexHub → Discover**. Search for **Contract Review** and expand **How it works and what it needs**. Open each sample clause to compare the agreement, amendment and playbook limit. The Ontario Research Memo is available only to the configured pilot reviewer.
 2. Select **Install Contract Review** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
 3. Choose **Configure preset** or open **Agents → Agent Builder**. Name your workflow and add any private reviewer instructions. For example, “Confirm the notice address before sharing.” Only the reviewer sees this reminder. Leave out confidential details.
-4. Set the minimum excess, choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace.
+4. Set the minimum excess, choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace. The heading shows **Private draft** when the save succeeds. **Unsaved changes** means you still need to save or test your edits.
 5. Select **Test example**. This saves the draft and its synthetic result. With an original of 30 days, an amendment of 47 and a ceiling of 45, the notice period increased by 17 days but exceeds the ceiling by only 2. A minimum of 3 stops preparation. Set it to 2 and test again. **Completeness Review** also stops if you mark a schedule missing.
 6. After a passing test, select **Save private version**. Editing any field requires another test. Choose a completed review without a setup and select **Copy to Matter draft**. If none is available, complete and save a review first.
 7. Inspect the copied workflow, select **Test setup** against the Matter evidence, then **Enable for me**. Select **Run privately** and check the clauses and reviewer instructions before sharing. The private instructions stay out of the report.

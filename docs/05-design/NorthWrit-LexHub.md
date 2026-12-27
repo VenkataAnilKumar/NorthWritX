@@ -1,6 +1,6 @@
 # NorthWrit LexHub
 
-**Phase 6B · December 22, 2026.** LexHub is the sixth Home destination after Agents. It lets a lawyer inspect a starter and save it for personal use in the selected workspace. The wider catalog below remains a design target.
+**Phase 6B · December 27, 2026.** LexHub is the sixth Home destination after Agents. It lets a lawyer inspect a starter and save it for personal use in the selected workspace. The wider catalog below remains a design target.
 
 ## What exists today
 
@@ -10,9 +10,36 @@ The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) open
 
 [Settings → Connectors](../../apps/web/src/app/%28pages%29/settings/connectors/page.tsx) already offers discovery, account setup and tool controls for services such as Google Drive, Gmail, Google Calendar, CourtListener and custom MCP servers. Availability depends on configuration. [Connections are private](../engineering/connectors.md#workspace-availability) to the person and workspace. Existing write approval settings vary by connector. LexHub integration listings, Settings → Plugins and agent-specific tool assignment remain planned.
 
+### Where private work appears
+
+**LexHub → Installed** manages personal installations. Search uses the starter’s public description, skill, publisher and version. **Agents → My Agents** adds the current private preset name and a link to the latest matching run when available. Only the personal view searches preset names. See the [workspace behavior and limits](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#from-discovery-to-a-private-review--december-27-2026).
+
+## Inspect a skill before installation
+
+A lawyer deciding whether to use Contract Review needs to distinguish two questions. How much did the amendment change the notice period? How far is the new term above the playbook limit? The [catalog](../../apps/web/src/app/components/agents/StarterCatalog.tsx) pairs a starter with a [synthetic comparison](../../apps/web/src/app/components/agents/NoticeExample.tsx) in **LexHub → Discover**, **LexHub → Agents** and **Agents → Resources**. In **Resources**, **Search skills and procedures** matches the published description, inputs, method, result, scope and version of eligible skills. The example sits beside the procedure on wide screens and follows it on narrow screens. Installed lists stay compact.
+
+The example uses the [Agent Builder defaults](../../apps/web/src/app/components/agents/starters.ts). The agreement requires 30 days, the amendment requires 47 and the playbook limit is 45. The increase is 17 days and the excess is 2 days. Each source opens in one action and highlights the relevant term. Opening a passage makes no request and grants no access. This fixed illustration cannot validate a preset, count as a run or authorize sharing.
+
+### Design research and decisions
+
+The review used public product descriptions and walkthroughs on December 26, 2026. Authenticated product behavior was outside its scope.
+
+| Observed pattern | NorthWrit decision |
+| --- | --- |
+| [Harvey Agent Builder](https://www.harvey.ai/blog/introducing-agent-builder) surfaces inputs and human decisions within a task. | Show the deliverable and who decides to share it before installation. Keep the actual decision with the private result. |
+| [Legora Skills](https://legora.com/product/skills) separates choosing a procedure from adding context. | Search by task or skill and inspect the method without selecting client material. Independent skill installation remains a future capability. |
+| [Clio](https://www.clio.com/features/legal-ai-software/) shows a Matter selector at the point of use. | Keep Matter selection explicit when starting work. Never default a catalog example to the last open Matter. |
+| [Filevine LOIS](https://www.filevine.com/lois/legal-research/) highlights the passages supporting an answer. | Put the agreement, amendment and rule beside the comparison. Let the reviewer open several passages together and retain keyboard focus. |
+
+### Phase 6B verification
+
+For AS05 and AG05, the [component tests](../../apps/web/src/app/%28pages%29/agents/page.test.tsx) check the three terms, filtering, pilot visibility and absence of writes or navigation during inspection. The [browser scenario](../../tests/browser/e2e/matter-library-acceptance.spec.ts) exercises keyboard disclosure before installation. Run that scenario against the connected product for release acceptance. These checks cover discovery of a fixed procedure. Reusable assignment, revocation and publication still require the [Phase 6 delivery checks](../07-implementation/NorthWrit-Phase-6-Implementation-Plan.md).
+
+On December 26, the three targeted web suites passed all 20 tests. An isolated Chromium render with synthetic library state verified Enter and Space, focus retention, highlighted terms, clearing the search and no horizontal scrolling at 320, 390, 990 and 1,120 pixels across light and dark themes. Automated accessibility checks found no WCAG 2.0 or 2.1 A/AA violations in the tested component states. This exercise did not run the authenticated workflow or test Windows.
+
 ## Product and publisher identity
 
-**Agents** and **LexHub** keep their short sidebar names. Both page headers use the NorthWrit mark. Their [browser titles](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) identify the destination and NorthWrit without exposing client or Matter names.
+**Agents** and **LexHub** keep their short sidebar names. The headers pair the destination name with its navigation icon. The footer identifies NorthWrit. Their [browser titles](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) identify the destination and NorthWrit without exposing client or Matter names.
 
 A reviewer can match a starter found in LexHub to its entry in My Agents or Matter Skills by checking **NorthWrit Official** and the version identifier. Both views read the [same starter definitions](../../apps/web/src/app/components/agents/starters.ts). The publisher describes who supplied the starter. It does not imply a firm has approved its use or reviewed its results.
 
