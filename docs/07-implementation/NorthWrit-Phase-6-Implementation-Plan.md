@@ -129,6 +129,8 @@ Require a run record, reviewer and outcome for each row. The fixed contract demo
 
 ### Advanced Agent Builder delivery order
 
+**Before adding another section**, address the [agent experience review](../05-design/NorthWrit-Agent-Experience-Review.md). Make the notice task explicit, preserve typed instructions, distinguish starter activity from preset history and explain the completed review prerequisite. Continue draft recovery in step 2. Direct reuse in a new Matter remains a proposal.
+
 **6B delivery status.** Use the [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#builder-navigation) for the nine internal sections. Deliver a working task before adding another section. Keep the existing private preset available throughout. The first step supports three notice settings. Applying changes invalidates the previous test. Two-tab comparison and reapplication remain open in step 2. Later gates still require separate evidence.
 
 | Order | Owner and outcome | Evidence required |

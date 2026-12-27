@@ -12,7 +12,7 @@ The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) open
 
 ### Where private work appears
 
-**LexHub → Installed** manages personal installations. Search uses the starter’s public description, skill, publisher and version. **Agents → My Agents** adds the current private preset name and a link to the latest matching run when available. Only the personal view searches preset names. See the [workspace behavior and limits](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#from-discovery-to-a-private-review--december-27-2026).
+**LexHub → Installed** manages personal installations. Search uses the starter’s public description, skill, publisher and version. **Agents → My Agents** adds the current private preset name and a link to recent activity when available. For Contract Review, the [activity link](NorthWrit-Agent-Experience-Review.md#fix-before-expanding) selects the latest visible Contract Review in the recent list. It does not establish that the run used the displayed preset. Only the personal view searches preset names. See the [workspace behavior and limits](../07-implementation/NorthWrit-Phase-6B-My-Agents.md#from-discovery-to-a-private-review--december-27-2026).
 
 ## Inspect a skill before installation
 
