@@ -200,6 +200,34 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 await post(a, { action: "save", revision: 0, draft_id: passed.id }, 403);
                 assert.deepEqual((await call(a, library)).versions, []);
                 await post(a, { action: "discard", revision: 0, draft_id: passed.id });
+
+                // One optional tool: only setups that use it stop.
+                const measured = { ...input, workflow: { instructions: "", team: { ...team, comparison: "notice-change@1" } } };
+                await withdraw([]);
+                const using = (await post(a, { action: "test", revision: 0, draft_id: null, input: measured })).draft;
+                assert.equal(using.result.delta, 17);
+                await withdraw(["notice-change@1"]);
+                await post(a, { action: "save", revision: 0, draft_id: using.id }, 403);
+                await post(a, { action: "test", revision: 0, draft_id: using.id, input: measured }, 403);
+                const without = (await post(a, { action: "test", revision: 0, draft_id: using.id, input })).draft;
+                assert.equal(without.result.status, "passed");
+                assert.equal(without.result.delta, null);
+                await post(a, { action: "discard", revision: 0, draft_id: without.id });
+                const plain = await settled((await begin(team)).id, "review");
+                assert.deepEqual(plain.withdrawn, []);
+                await decide(path + "/notice-runs/" + plain.id, { action: "cancel", revision: 1 });
+                // Only a private preset can put the tool in a run, so pin it on a finished one to check the worker's gate.
+                sql(`begin;
+                    do $$ declare job uuid; claimed timestamptz := clock_timestamp(); begin
+                        insert into public.db_jobs(kind,status,attempts,claimed_at) values('contract.notice','running',1,claimed) returning id into job;
+                        update public.agent_runs set status='running',job_id=job,input=jsonb_set(input,'{handoff,comparison}','"notice-change@1"')
+                            where id='${waiting.id}';
+                        if public.prepare_notice_run(job,1,claimed,null) is not null then raise exception 'withdrawn tool loaded'; end if;
+                        if not exists(select 1 from public.agent_runs where id='${waiting.id}' and status='partial'
+                            and events->-1->>'event'='agent_withdrawn') then raise exception 'withdrawn tool did not stop the run'; end if;
+                    end; $$;
+                    rollback;`);
+
                 await withdraw(["notice-report@1"]);
                 await post(a, { action: "remove", resource: "contract-notice@1" });
                 await post(a, { action: "install", resource: "contract-notice@1" }, 403);
@@ -404,10 +432,295 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 assert.equal(result.report_id, null);
                 await send("disable", 3);
                 await send("run", 3, { request_id: randomUUID() }, 409);
+                await check("A suspended version stops its work until it is resumed, and every change is recorded", async () => {
+                    const starter = { action: "install", resource: "contract-notice@1" };
+                    const change = (body, code = 200, user = a) => call(user, library, body, "POST", [code]);
+                    const versions = (await change(starter)).versions;
+                    const [latest, middle, first] = versions;
+                    assert.deepEqual(versions.map(v => [v.revision, v.state]), [[3, "released"], [2, "released"], [1, "released"]]);
+                    const act = (action, version, extra = {}) => ({ action, preset_id: version.id, ...extra });
+                    await change(act("suspend", latest), 400);
+                    await change(act("resume", latest), 409);
+                    await change(act("suspend", latest, { reason: "Wrong ceiling" }), 404, b);
+                    const both = await Promise.all([1, 2].map(() => call(a, library, act("suspend", latest, { reason: "Wrong ceiling" }), "POST", [200, 409])));
+                    assert.equal(both.filter(row => row.versions).length, 1);
+                    let held = await call(a, routeRun);
+                    assert.equal(held.suspended, true);
+                    assert.equal(held.status, "review");
+                    assert.equal(held.report, null);
+                    assert.equal(held.finding, null);
+                    assert.equal(held.checkpoint, null);
+                    await call(a, routeRun + "/decisions", { action: "save", revision: 1, checkpoint: result.checkpoint }, "POST", [409]);
+                    await send("test", 4, {}, 409);
+                    await change({ action: "copy", revision: 3, preset_id: latest.id, source_run: run.id }, 409);
+                    await change({ action: "restore", revision: 3, preset_id: latest.id }, 409);
+                    // The worker checks before it loads evidence, and again before it stores a report.
+                    sql(`begin;
+                        do $$ declare job uuid; claimed timestamptz := clock_timestamp(); begin
+                            insert into public.db_jobs(kind,status,attempts,claimed_at) values('contract.notice','running',1,claimed) returning id into job;
+                            update public.agent_runs set status='running',job_id=job where id='${started.run_id}';
+                            if public.prepare_notice_run(job,1,claimed,null) is not null then raise exception 'suspended version loaded'; end if;
+                            if not exists(select 1 from public.agent_runs where id='${started.run_id}' and status='partial'
+                                and events->-1->>'event'='version_suspended') then raise exception 'suspension did not stop the run'; end if;
+                        end; $$;
+                        rollback;`);
+                    await change(act("resume", latest));
+                    held = await call(a, routeRun);
+                    assert.equal(held.suspended, false);
+                    assert.equal(held.checkpoint, result.checkpoint);
+                    assert.equal(held.report, result.report);
+
+                    // The same examples for each version, stored once per firm policy.
+                    await change({ action: "evaluate", preset_ids: [latest.id] }, 404, b);
+                    await change({ action: "evaluate", preset_ids: [randomUUID()] }, 404);
+                    const compare = { action: "evaluate", preset_ids: [latest.id, middle.id] };
+                    await change(compare);
+                    const { evaluations, examples } = await change(compare);
+                    assert.equal(evaluations.length, 2);
+                    assert.equal(examples.length, 6);
+                    const outcomes = id => evaluations.find(row => row.preset_id === id).results.map(row => [row.id, row.status, row.excess, row.delta]);
+                    // Minimum 3 with the change from the original, then minimum 1 without it.
+                    const strict = latest.workflow.team.critic === "completeness-critic@1" ? "missing_schedule" : "below_minimum";
+                    const lenient = middle.workflow.team.critic === "completeness-critic@1" ? "missing_schedule" : "passed";
+                    assert.deepEqual(outcomes(latest.id), [["above", "below_minimum", 2, 17], ["one_above", "below_minimum", 1, 16],
+                        ["at_limit", "below_minimum", 0, 15], ["within", "below_minimum", 0, 10], ["shorter", "passed", 15, -30], ["no_schedule", strict, 2, 17]]);
+                    assert.deepEqual(outcomes(middle.id), [["above", "passed", 2, null], ["one_above", "passed", 1, null],
+                        ["at_limit", "below_minimum", 0, null], ["within", "below_minimum", 0, null], ["shorter", "passed", 15, null], ["no_schedule", lenient, 2, null]]);
+                    const policy = (await call(a, library)).policy;
+                    const stop = await change({ action: "policy", policy_revision: policy.revision, withdrawn: ["notice-change@1"] });
+                    assert.deepEqual(stop.evaluations, []);
+                    const held2 = (await change(compare)).evaluations;
+                    assert.deepEqual(held2.map(row => [row.revision, row.results[0].status]), [[3, "withdrawn"], [2, "passed"]]);
+                    await change({ action: "policy", policy_revision: stop.policy.revision, withdrawn: policy.withdrawn });
+                    assert.deepEqual((await call(a, library)).versions[0].runs, { started: 1, prepared: 1, rejected: 0 });
+
+                    // Retiring stops new work only. Its settings can still become a new version or draft.
+                    await change(act("retire", first, { reason: "Superseded" }));
+                    await change(act("resume", first), 409);
+                    await change(act("suspend", first, { reason: "Too late" }), 409);
+                    const back = await change({ action: "restore", revision: 3, preset_id: first.id });
+                    assert.deepEqual(back.versions.map(v => [v.revision, v.state]),
+                        [[4, "released"], [3, "released"], [2, "released"], [1, "retired"]]);
+                    const cloned = (await change({ action: "clone", revision: 4, preset_id: middle.id })).draft;
+                    assert.equal(cloned.name, ("Copy of " + middle.name).slice(0, 80));
+                    assert.equal(cloned.result, null);
+                    assert.deepEqual(cloned.workflow, middle.workflow);
+                    await change({ action: "clone", revision: 4, preset_id: middle.id }, 409);
+                    await change({ action: "save", revision: 4, draft_id: cloned.id }, 409);
+                    // A faulty version can be stopped while a draft is open.
+                    await change(act("suspend", middle, { reason: "Checking terms" }));
+                    // Retiring a suspended version keeps its reviews stopped.
+                    await change(act("retire", middle));
+                    await change(act("resume", middle), 409);
+                    const events = (await change({ action: "discard", revision: 4, draft_id: cloned.id })).version_events;
+                    assert.deepEqual(events.map(e => [e.event, e.revision, e.reason]), [
+                        ["retired", 2, null], ["suspended", 2, "Checking terms"], ["cloned", 2, null], ["rolled_back", 4, null],
+                        ["retired", 1, "Superseded"], ["resumed", 3, null], ["suspended", 3, "Wrong ceiling"],
+                        ["rolled_back", 3, null], ["released", 2, null], ["released", 1, null]]);
+                    assert.equal(events[3].source_revision, 1);
+                    assert.equal(events[9].test.status, "passed");
+                    assert.deepEqual((await call(a, "/agent-library?workspace=personal")).version_events, []);
+                    // Refusals are kept too, but a stranger cannot write to the firm's history.
+                    sql(`do $$ begin
+                        if (select count(*) from public.audit_events where action='agent.version.denied' and user_id='${a.id}') < 8
+                            then raise exception 'missing refusals'; end if;
+                        if exists(select 1 from public.audit_events where action='agent.version.denied' and user_id='${b.id}')
+                            then raise exception 'outsider recorded'; end if;
+                    end; $$;`);
+                });
+                await check("An administrator decides which setups the firm can use, and withdrawing one stops its work", async () => {
+                    const post = (user, body, code = 200) => call(user, library, body, "POST", [code]);
+                    const { versions } = await call(a, library);
+                    const [newest, latest] = versions;
+                    const submit = (version, extra = {}) => ({ action: "submit", preset_id: version.id, summary: "Checks supplier notice periods", ...extra });
+                    const decide = (release, decision, extra = {}) => ({ action: "decide", release_id: release.id, decision, ...extra });
+                    sql(`insert into public.org_members(org_id,user_id,role) values('${orgA.id}','${b.id}','member')`);
+                    await post(b, { action: "install", resource: "contract-notice@1" });
+                    await post(a, submit(latest, { summary: "Too short" }), 400);
+                    await post(b, submit(latest), 404);
+                    await post(a, submit(versions.find(v => v.state === "retired")), 409);
+                    let firm = (await post(a, submit(latest))).firm;
+                    assert.deepEqual([firm.mine[0].state, firm.mine[0].revision, firm.listings.length], ["submitted", 1, 0]);
+                    await post(a, submit(latest), 409);
+                    await post(a, submit(newest), 409);
+
+                    // A member can neither see the queue nor decide. An unapproved setup cannot be used.
+                    const waiting = firm.reviews[0];
+                    assert.deepEqual((await call(b, library)).firm, { listings: [], mine: [], reviews: null });
+                    await post(b, decide(waiting, "approve"), 404);
+                    await post(b, { action: "cancel_release", release_id: waiting.id }, 404);
+                    await post(b, { action: "adopt", revision: 0, release_id: waiting.id }, 409);
+                    await post(a, decide(waiting, "reject"), 400);
+                    firm = (await post(a, decide(waiting, "reject", { reason: "Explain the limit" }))).firm;
+                    assert.deepEqual([firm.mine[0].state, firm.mine[0].reason], ["rejected", "Explain the limit"]);
+                    firm = (await post(a, submit(latest))).firm;
+                    const [first] = firm.reviews;
+                    const both = await Promise.all([1, 2].map(() => call(a, library, decide(first, "approve"), "POST", [200, 409])));
+                    assert.equal(both.filter(row => row.firm).length, 1);
+
+                    // A colleague gets the settings as a private version. The author's instructions stay private.
+                    const [offer] = (await call(b, library)).firm.listings;
+                    assert.deepEqual([offer.revision, offer.author, offer.mine, offer.adopted], [2, a.email, false, null]);
+                    await post(a, { action: "adopt", revision: newest.revision, release_id: offer.id }, 404);
+                    const adopted = await post(b, { action: "adopt", revision: 0, release_id: offer.id });
+                    assert.deepEqual([adopted.versions[0].revision, adopted.versions[0].shared, adopted.versions[0].minimum_days], [1, true, latest.minimum_days]);
+                    assert.deepEqual(adopted.versions[0].workflow, { instructions: "", team: latest.workflow.team });
+                    assert.doesNotMatch(JSON.stringify(adopted), /Confirm the notice address/);
+                    assert.deepEqual(adopted.firm.listings[0].adopted, { version: 1, release: 2 });
+                    await post(b, submit(adopted.versions[0]), 409);
+
+                    // A new release is offered as an update. A withdrawn part blocks it.
+                    const second = (await post(a, submit(newest))).firm.reviews[0];
+                    await post(a, decide(second, "approve"));
+                    await post(b, { action: "adopt", revision: 1, release_id: first.id }, 409);
+                    const { policy } = await call(a, library);
+                    const stop = await post(a, { action: "policy", policy_revision: policy.revision, withdrawn: [second.team.critic] });
+                    await post(b, { action: "adopt", revision: 1, release_id: second.id }, 403);
+                    await post(a, { action: "policy", policy_revision: stop.policy.revision, withdrawn: policy.withdrawn });
+                    const updated = await post(b, { action: "adopt", revision: 1, release_id: second.id });
+                    assert.deepEqual(updated.versions.map(v => v.revision), [2, 1]);
+
+                    // Withdrawing the newest release stops its copies and offers the earlier one again.
+                    await post(b, { action: "withdraw_release", release_id: second.id, reason: "Wrong limit" }, 404);
+                    await post(a, { action: "withdraw_release", release_id: second.id }, 400);
+                    await post(a, { action: "withdraw_release", release_id: second.id, reason: "Wrong limit" });
+                    const after = await call(b, library);
+                    assert.deepEqual(after.versions.map(v => v.state), ["withdrawn", "released"]);
+                    assert.equal(after.firm.listings[0].id, first.id);
+                    for (const action of ["restore", "clone"])
+                        await post(b, { action, revision: 2, preset_id: after.versions[0].id }, 409);
+
+                    // The same rule on a finished review. Its version is pinned to the release to stand in for a colleague's copy.
+                    const pin = value => sql(`update public.agent_presets set release_id=${value} where id='${latest.id}'`);
+                    pin("'" + first.id + "'");
+                    assert.equal((await call(a, routeRun)).release_withdrawn, false);
+                    await post(a, { action: "withdraw_release", release_id: first.id, reason: "No longer used" });
+                    const held = await call(a, routeRun);
+                    assert.deepEqual([held.release_withdrawn, held.report, held.finding, held.checkpoint], [true, null, null, null]);
+                    await call(a, routeRun + "/decisions", { action: "save", revision: 1, checkpoint: result.checkpoint }, "POST", [409]);
+                    await send("test", 4, {}, 409);
+                    assert.equal((await call(a, route)).find(row => row.source_run === run.id).version_state, "withdrawn");
+                    sql(`begin;
+                        do $$ declare job uuid; claimed timestamptz := clock_timestamp(); begin
+                            insert into public.db_jobs(kind,status,attempts,claimed_at) values('contract.notice','running',1,claimed) returning id into job;
+                            update public.agent_runs set status='running',job_id=job where id='${started.run_id}';
+                            if public.prepare_notice_run(job,1,claimed,null) is not null then raise exception 'withdrawn setup loaded'; end if;
+                            if not exists(select 1 from public.agent_runs where id='${started.run_id}' and status='partial'
+                                and events->-1->>'event'='release_withdrawn') then raise exception 'withdrawal did not stop the run'; end if;
+                        end; $$;
+                        rollback;`);
+                    pin("null");
+                    assert.equal((await call(a, routeRun)).report, result.report);
+                    assert.deepEqual((await call(a, "/agent-library?workspace=personal")).firm, null);
+                    sql(`delete from public.org_members where org_id='${orgA.id}' and user_id='${b.id}'`);
+                    await call(b, library, undefined, "GET", [404]);
+                    sql(`do $$ begin if has_table_privilege('service_role','public.agent_releases','SELECT')
+                        or has_table_privilege('authenticated','public.agent_releases','INSERT')
+                        or has_function_privilege('service_role','public.notice_release_withdrawn(uuid)','EXECUTE')
+                        or (select count(*) from public.audit_events where action='org.agent_release.changed' and org_id='${orgA.id}')<>8
+                        then raise exception 'shared setups are exposed or unaudited'; end if; end; $$;`);
+                });
                 await send("test", 4);
-                await send("enable", 4);
+                const schedules = "/agent-library/schedules?workspace=" + orgA.id;
+                const plan = (body, code = 200, user = a) => call(user, schedules, { source_run: run.id, ...body }, "POST", [code]);
+                // Moves the planned time into the past, then lets two workers race for it.
+                const due = async ago => {
+                    sql(`update public.notice_schedules set next_at=now()-interval '${ago}' where source_run='${run.id}'`);
+                    sql("select public.dispatch_notice_schedule(); select public.dispatch_notice_schedule();");
+                    const [row] = (await call(a, schedules)).schedules;
+                    return { row, last: row.events[0] };
+                };
+                let scheduledRun;
+                await check("A schedule starts one private review through the manual path and stops with a reason", async () => {
+                    const timing = { action: "save", revision: 0, frequency: "weekly", day: 1, time: "09:00", time_zone: "America/Toronto" };
+                    await plan(timing, 409);
+                    await send("enable", 4);
+                    assert.deepEqual((await call(a, schedules)).setups.map(row => [row.source_run, row.matter]), [[run.id, matterA.name]]);
+                    for (const wrong of [{ time_zone: "Mars/Base" }, { time_zone: "+05:00" }, { time: "9:00" }, { day: 8 }, { frequency: "hourly" }, { actor: b.id }])
+                        await plan({ ...timing, ...wrong }, 400);
+                    await plan(timing, 404, b);
+                    const [saved] = (await plan(timing)).schedules;
+                    const local = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+                        .format(new Date(saved.next_at));
+                    assert.match(local, /Mon.*09:00/);
+                    assert(Date.parse(saved.next_at) > Date.now());
+                    await plan(timing, 409);
+                    assert.deepEqual((await call(a, schedules)).setups, []);
+                    assert.deepEqual((await call(a, "/agent-library/schedules?workspace=personal")).schedules, []);
+
+                    let { row, last } = await due("1 minute");
+                    assert.equal(last.event, "started");
+                    assert.equal(row.events.filter(event => event.event === "started").length, 1);
+                    assert(Date.parse(row.next_at) > Date.now());
+                    const scheduled = await until("scheduled review", async () => {
+                        const found = await call(a, path + "/notice-runs/" + last.run.id);
+                        return found.status === "review" && found;
+                    });
+                    assert.deepEqual(scheduled.handoff, (await call(a, routeRun)).handoff);
+                    assert.equal(scheduled.report_id, null);
+                    scheduledRun = scheduled.id;
+                    const manual = await call(a, library);
+                    assert(manual.pending.some(item => item.id === scheduled.id));
+                    // An undecided review holds the next one. A time missed by over an hour starts nothing.
+                    ({ last } = await due("2 minutes"));
+                    assert.deepEqual([last.event, last.run], ["waiting", null]);
+                    await call(a, path + "/notice-runs/" + scheduled.id + "/decisions", { action: "cancel", revision: 1 });
+                    ({ last } = await due("2 hours"));
+                    assert.deepEqual([last.event, last.run], ["missed", null]);
+
+                    const { policy } = manual;
+                    const stop = await call(a, library, { action: "policy", policy_revision: policy.revision, withdrawn: ["notice-report@1"] });
+                    ({ row, last } = await due("1 minute"));
+                    assert.deepEqual([row.paused, row.next_at, last.event, last.reason, last.run], ["agent_withdrawn", null, "stopped", "agent_withdrawn", null]);
+                    assert.equal((await call(a, library)).schedules_stopped, 1);
+                    await plan({ action: "resume", revision: row.revision }, 403);
+                    await call(a, library, { action: "policy", policy_revision: stop.policy.revision, withdrawn: policy.withdrawn });
+                    await plan({ action: "resume", revision: row.revision - 1 }, 409);
+                    [row] = (await plan({ action: "resume", revision: row.revision })).schedules;
+                    [row] = (await plan({ action: "pause", revision: row.revision })).schedules;
+                    assert.equal(row.paused, "owner");
+                    assert.equal((await call(a, library)).schedules_stopped, 0);
+                    [row] = (await plan({ ...timing, revision: row.revision, frequency: "monthly", day: 28 })).schedules;
+                    assert.deepEqual([row.paused, row.frequency, row.day], [null, "monthly", 28]);
+
+                    // An archived Matter, a changed setup and a withdrawn version each stop it at the planned time.
+                    const stops = (change, reason) => sql(`begin;
+                        update public.notice_schedules set next_at=now()-interval '1 second' where source_run='${run.id}';
+                        ${change};
+                        select public.dispatch_notice_schedule();
+                        do $$ begin if (select paused from public.notice_schedules where source_run='${run.id}') is distinct from '${reason}'
+                            then raise exception 'expected ${reason}'; end if; end; $$;
+                        rollback;`);
+                    stops(`update public.projects set archived_at=now() where id='${matterA.id}'`, "access");
+                    stops(`update public.notice_agents set state='draft',revision=5 where source_run='${run.id}'`, "setup_changed");
+                    stops(`update public.agent_presets set suspended_at=now() where id=(select preset_id from public.agent_preset_copies where source_run='${run.id}')`, "version_unavailable");
+                    // Clocks that skip 02:30 run it at 03:30. Clocks that repeat 01:30 run it once.
+                    sql(`do $$ begin
+                        if public.next_notice_schedule('daily','02:30',null,'America/Toronto','2027-03-13 12:00-05')<>'2027-03-14 03:30-04'
+                            or public.next_notice_schedule('daily','01:30',null,'America/Toronto','2027-11-06 12:00-04')<>'2027-11-07 01:30-05'
+                            or public.next_notice_schedule('daily','01:30',null,'America/Toronto','2027-11-07 01:30-05')<>'2027-11-08 01:30-05'
+                            or public.next_notice_schedule('daily','09:00',null,'America/Toronto','2027-03-13 09:00-05')<>'2027-03-14 09:00-04'
+                            then raise exception 'clock change'; end if;
+                        if has_table_privilege('service_role','public.notice_schedules','SELECT') or has_table_privilege('authenticated','public.notice_schedule_events','SELECT')
+                            or has_function_privilege('authenticated','public.dispatch_notice_schedule()','EXECUTE')
+                            or has_function_privilege('authenticated','public.notice_schedules(uuid,uuid,jsonb)','EXECUTE')
+                            then raise exception 'schedules are exposed'; end if;
+                    end; $$;`);
+                });
                 await call(a, "/playbooks/" + book.id, { content: { name: bookName, rules: [] } }, "PUT");
                 await send("run", 4, { request_id: randomUUID() }, 409);
+                await check("Changed evidence stops a schedule, and deleting it keeps its reviews", async () => {
+                    const { row } = await due("1 minute");
+                    assert.equal(row.paused, "evidence_changed");
+                    await plan({ action: "resume", revision: row.revision }, 409);
+                    assert.deepEqual((await plan({ action: "delete", revision: row.revision })).schedules, []);
+                    assert.equal((await call(a, path + "/notice-runs/" + scheduledRun)).status, "cancelled");
+                });
+                const version = (await call(a, route)).find(row => row.source_run === run.id).preset_revision;
+                const used = (await call(a, library)).versions.find(row => row.revision === version);
+                await call(a, library, { action: "retire", preset_id: used.id });
+                assert.equal((await send("run", 4, { request_id: randomUUID() }, 409)).code, "version_unavailable");
+                assert.equal((await call(a, route)).find(row => row.source_run === run.id).version_state, "retired");
             });
             return;
         }

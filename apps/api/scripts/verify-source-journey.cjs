@@ -280,6 +280,9 @@ alter role supabase_auth_admin set search_path=auth;`);
         // one loopback IP within the same window.
         apiEnv.RATE_LIMIT_GENERAL_MAX = '1000';
     }
+    // Each run makes all its calls from one loopback IP inside one 15-minute window. The product default is 300.
+    // The browser journey needs slightly more. Keep its limit low enough that a page that floods the API still fails.
+    if (builderOnly) apiEnv.RATE_LIMIT_GENERAL_MAX = connectedBrowser ? '450' : '1000';
     fs.mkdirSync(apiEnv.UPLOAD_PROCESSING_TEMP_DIR,{recursive:true});
     const startApi = async () => {
         const log=fs.openSync(path.join(work,'api.log'),'a',0o600);

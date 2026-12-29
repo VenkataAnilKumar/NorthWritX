@@ -15,6 +15,8 @@ import { PillButtonUI } from "@northwrit/ui";
 import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
 import { TABLE_CHECKBOX_CLASS } from "../shared/TablePrimitive";
 import { ModalTextarea } from "../modals/ModalTextarea";
+import { NoticeTools } from "./NoticeTools";
+import { NoticeVersions } from "./NoticeVersions";
 import { AttemptsField, NoticeTeamFields, criticNames, draftingNames, withdrawnChoices } from "./NoticeTeam";
 import { daysLabel, NoticeComparison } from "./NoticeComparison";
 import { NorthWritApiError } from "@/app/lib/northwritApi";
@@ -46,10 +48,10 @@ const fixedSkills = [
 const lockedRules = [
     { icon: UserRoundCheck, title: "You decide what is shared", description: "Every report stays private unless you choose to share it." },
     { icon: FlaskConical, title: "Tested in each Matter", description: "A copy must pass a test on the Matter's own evidence before you can enable it." },
-    { icon: ServerOff, title: "No model, tools or external service", description: "Checks follow fixed rules inside NorthWrit." },
+    { icon: ServerOff, title: "No model or external service", description: "Checks follow fixed rules inside NorthWrit." },
 ];
 
-const emptyPages = { instructions: null, knowledge: null, skills: null, guardrails: null };
+const emptyPages = { instructions: null, knowledge: null, skills: null, tools: null, guardrails: null, versions: null };
 
 type StudioProps = {
     /** Shows one Builder page at a time. Without it the whole form is on one page. */
@@ -80,6 +82,8 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
         void change(action, error => {
             if (error instanceof NorthWritApiError && error.code === "agent_withdrawn")
                 setValidation(userFacingApiError(error, "An administrator has withdrawn part of this setup."));
+            else if (error instanceof NorthWritApiError && error.code === "version_unavailable")
+                setValidation(userFacingApiError(error, "This version is suspended, retired or withdrawn."));
             else if (lostLibraryAccess(error)) unavailable();
             else if (error instanceof NorthWritApiError && error.status === 400) {
                 setValidation(userFacingApiError(error, "Check your settings and try again."));
@@ -129,7 +133,9 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
     const adjusting = preview && !preview.issues.length;
     const withdrawn = data.policy?.withdrawn;
     const unavailableRoles = withdrawnChoices(team, withdrawn);
-    const stopped = unavailableRoles.length > 0 || !!withdrawn?.includes("notice-report@1");
+    // Turning the tool off is always possible, so a preset that uses it can be repaired.
+    const toolWithdrawn = comparison && !!withdrawn?.includes("notice-change@1");
+    const stopped = unavailableRoles.length > 0 || toolWithdrawn || !!withdrawn?.includes("notice-report@1");
     const blocked = busy || !!preview || !valid || name.trim().length < 3;
     const dirty = edited || !!draft;
     const result = !edited && draft?.result;
@@ -177,9 +183,14 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             onChange={event => edit({ days: event.target.value })} />
         <p className="mt-1 text-muted-foreground">Use 0 to always prepare a report. Use 1 for any excess.</p>
     </div>;
-    const comparisonField = <label className="flex items-center gap-2"><input type="checkbox" className={TABLE_CHECKBOX_CLASS}
-        checked={comparison} disabled={locked} onChange={event => edit({ comparison: event.target.checked })} />
-        Include change from the original notice period</label>;
+    const toolNote = toolWithdrawn && <p role="alert">An administrator has withdrawn the change from the original period. Turn it off to continue.</p>;
+    const comparisonField = <>
+        <label className="flex items-center gap-2"><input type="checkbox" className={TABLE_CHECKBOX_CLASS}
+            checked={comparison} disabled={locked || (!comparison && !!withdrawn?.includes("notice-change@1"))}
+            onChange={event => edit({ comparison: event.target.checked })} />
+            Include change from the original notice period</label>
+        {toolNote}
+    </>;
     const sampleTest = <>
         <fieldset disabled={busy} className="agent-sample grid min-w-0 gap-3">
             <legend className="mb-3 text-[13px] font-medium text-[var(--workspace-accent)]">Synthetic example · no Matter data</legend>
@@ -193,6 +204,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
         </fieldset>
         {!valid && <p role="alert">Use 1–999 whole days for each sample term and 0–999 for the minimum.</p>}
         {section && unavailableRoles.length > 0 && <p role="alert">An administrator has withdrawn {unavailableRoles.join(" and ")}. <Link className={link} href={buildAgentProfileTabPath("skills")}>Choose another specialist</Link>.</p>}
+        {section && toolWithdrawn && <p role="alert">An administrator has withdrawn the change from the original period. <Link className={link} href={buildAgentProfileTabPath("tools")}>Turn it off in Tools</Link>.</p>}
         <div className="flex flex-wrap gap-2">
             <PillButtonUI tone="white" disabled={blocked || (!edited && !!draft)} onClick={() => submit("draft")}>Save private draft</PillButtonUI>
             <PillButtonUI tone={result ? "white" : "black"} className={result ? undefined : "agent-action"} disabled={blocked || stopped} onClick={() => submit("test")}><Play size={14} aria-hidden /> Test example</PillButtonUI>
@@ -225,16 +237,19 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             <p className="font-medium">{latest.name} · Version {latest.revision}</p>
             <p>Minimum excess · {latest.minimum_days} days</p>
             {latest.workflow && <p>{draftingNames[latest.workflow.team.drafting]} · {criticNames[latest.workflow.team.critic]}</p>}
-            {sources.length ? <NoticeCopy preset={latest} sources={sources} change={change} busy={busy || !!preview || dirty} />
+            {latest.state && latest.state !== "released" ? <p>This version is {latest.state}. {section
+                ? <><Link className={link} href={buildAgentProfileTabPath("versions")}>Open Versions</Link> to use it or another one.</> : "Save a new version to copy it."}</p>
+                : sources.length ? <NoticeCopy preset={latest} sources={sources} change={change} busy={busy || !!preview || dirty} />
                 : <p>No eligible review yet. <Link className={link} href="/agents?view=overview&start=contract">Start a Contract Review</Link> and return here when the private report is ready. No sharing is required.</p>}
             {preview ? <p>Finish the preview before copying or restoring.</p>
                 : dirty && <p>Save a new version or discard the draft before copying or restoring.</p>}
-            {data.versions.length > 1 && <>
+            {section ? <p><Link className={link} href={buildAgentProfileTabPath("versions")}>See all versions</Link></p>
+                : data.versions.length > 1 && <>
                 <FieldLabel htmlFor="preset-history">Previous versions</FieldLabel>
                 <select id="preset-history" disabled={busy || !!preview || dirty} value={restore}
                     className={FORM_CONTROL_GLASS_CLASS + " h-10"} onChange={event => setRestore(event.target.value)}>
                     <option value="">Choose an earlier version</option>
-                    {data.versions.slice(1).map(version => <option value={version.id} key={version.id}>
+                    {data.versions.slice(1).filter(version => version.state !== "suspended" && version.state !== "withdrawn").map(version => <option value={version.id} key={version.id}>
                         {version.revision} · {version.name} · {version.minimum_days} days
                     </option>)}
                 </select>
@@ -298,7 +313,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             detail={openStep && <PreviewEditor headingRef={stepHeading} icon={openStep.icon} name={openStep.name} onClose={closeStep}>
                 {openStep.body}
             </PreviewEditor>}
-            // The step panel shows the same fields as four of the pages, so only one set is on the page.
+            // The step panel shows the same fields as the other pages, so only one set is on the page.
             pages={section === "visual" ? { ...emptyPages, test: testPage, visual: <>
                 <NoticeCanvas days={days} team={team} result={result} selected={step} select={setStep} disabled={busy || !!preview} />
                 <p className="text-muted-foreground">{result ? "Highlighted steps show your last sample test, which "
@@ -309,13 +324,14 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             </> } : {
                 visual: null,
                 instructions: identityFields,
-                knowledge: <>
-                    {evidenceList}
-                    {comparisonField}
-                </>,
+                knowledge: evidenceList,
                 skills: <>
                     <ToolListGroup title="Always on" rows={fixedSkills.map(row => <ItemRow key={row.title} {...row} tag="Fixed" />)} />
                     {teamFields()}
+                </>,
+                tools: <>
+                    {toolNote}
+                    <NoticeTools team={team} withdrawn={withdrawn} disabled={locked} change={next => edit({ comparison: next })} />
                 </>,
                 guardrails: <>
                     {minimumField}
@@ -324,6 +340,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                         rows={lockedRules.map(row => <ItemRow key={row.title} {...row} tag="Locked" />)} />
                 </>,
                 test: testPage,
+                versions: <NoticeVersions key={data.version_events?.[0]?.id + "-" + data.firm?.mine[0]?.id} data={data} busy={busy} blocked={!!preview || dirty} write={write} />,
             }} />
     </div></>;
 

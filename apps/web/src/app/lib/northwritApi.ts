@@ -4937,6 +4937,18 @@ export function loadAgentLibrary(workspace: string, signal: AbortSignal) {
         "/agent-library?" + new URLSearchParams({ workspace }), { signal });
 }
 
+export function loadNoticeSchedules(workspace: string, signal: AbortSignal) {
+    return apiRequest<import("@northwrit/contracts").NoticeSchedules>("work_products.read",
+        "/agent-library/schedules?" + new URLSearchParams({ workspace }), { signal });
+}
+
+export function changeNoticeSchedule(workspace: string, action: import("@northwrit/contracts").NoticeScheduleAction) {
+    return apiRequest<import("@northwrit/contracts").NoticeSchedules>("work_products.save",
+        "/agent-library/schedules?" + new URLSearchParams({ workspace }), {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
+        });
+}
+
 export function changeAgentLibrary(workspace: string, action: import("@northwrit/contracts").AgentLibraryAction) {
     return apiRequest<import("@northwrit/contracts").AgentLibrary>("work_products.save",
         "/agent-library?" + new URLSearchParams({ workspace }), {

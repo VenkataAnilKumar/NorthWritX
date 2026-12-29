@@ -297,6 +297,111 @@ A start or decision and a policy change take a lock on the same organization, so
 
 **Verification, December 29, 2026.** All 4,610 web tests, the API tests, type checking, lint and repository checks passed. The [database exercise](../../apps/api/scripts/verify-matter-agents.cjs) passed on a fresh schema and on one upgraded from the previous release. It covered members, another firm's user, a personal workspace, two administrators saving at once, and withdrawals before a start, while queued, while running and while a report waited. The signed-in library journey passed with both switches on, with only LexHub on and with both off. The team journey passed with both on. Each used real Postgres, permissions and a production web build with synthetic Matters in Linux Chromium. With the inbox flag on, the library journey withdrew the skill from the keyboard, found the waiting report withheld in its Matter, restored the skill and saw the report return. Its first run failed because the new steps reloaded the app too often and reached the API request limit. The test now uses links and Back, and the limit is unchanged. Dark mode was not checked for this page. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
 
+### Phase 6B.12 · Tools · AG05 and AS05
+
+**Problem.** An editor could not see what each specialist may do, and an administrator could stop a whole specialist but not one operation. [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet) recommends an allow list for each tool. [Harvey](https://eu.help.harvey.ai/release-notes/simplified-sharing-in-agent-builder) documents who may run or edit an agent, and no control for each tool was found. LobeHub gives each agent a Tools page with one switch per tool. NorthWrit adopts that page for its own operations.
+
+**What an editor sees.** **Agent Builder → Tools** lists the operations of each specialist in the chosen team. One is optional today, the change from the original notice period, and it has the only switch. The rest are marked Required because the worker rejects a review without them. The setting moved here from Knowledge and stays available on its Visual Builder step. Replacement wording follows the drafting specialist, so the page links to Skills.
+
+**What an administrator controls.** **Permissions** has a Tools group. Withdrawing the change from the original period stops only setups and reviews that include it, at the same moments as a [withdrawn specialist](#phase-6b11--agent-permissions--as05-ag03-and-ag10). An editor can turn the tool off and test again. [The migration](../../apps/api/migrations/20261229_02_agent_tools.sql) adds the tool to the list the database checks.
+
+**Limits.** No tool sends, files or reads anything outside NorthWrit. Outside tools wait for Phase 6C. A switch for a required operation would do nothing, so none is shown.
+
+**Verification, December 29, 2026.** The database exercise covered withdrawing and restoring the tool. The signed-in journey turned it off in **Permissions** and restored it. The [combined record](#verification-for-6b13-6b14-6d1-and-6e1) lists every check and what was not checked.
+
+### Phase 6B.13 · Versions · AG09
+
+**Problem.** An editor could save and restore versions but could not stop a faulty one, or see what happened to each. [Dify](https://docs.dify.ai/en/cloud/use-dify/build/version-control) lists published versions and restores one into a draft. LobeHub shows an agent skill's versions on a timeline. No suspend control was found in either. NorthWrit adopts the timeline and adds the [lifecycle rules](NorthWrit-Phase-6-Implementation-Plan.md#version-lifecycle-and-audit) in the database.
+
+**What an editor does.** **Agent Builder → Versions** lists saved versions, newest first, with their settings, state and the editor's own review counts.
+
+| Action | Effect |
+| --- | --- |
+| Suspend, with a reason | Matter setups using the version cannot be tested, enabled or run. Queued and running reviews stop as interrupted. An unshared report is withheld. |
+| Resume | Checks the firm's permissions first. Setups work again. A withheld report returns if its review time has not run out. Stopped reviews need **Retry preparation**. |
+| Retire | Permanent. Setups cannot start another review. Reviews already started can finish, unless the version was suspended when it was retired. |
+| Restore as new version | Copies the settings to a new version after checking the firm's permissions. A suspended version must be resumed instead. |
+| Copy to new draft | Copies settings only. The draft needs its own test. No Matter, access or approval is copied. |
+
+**What the server records.** [The migration](../../apps/api/migrations/20261229_03_agent_versions.sql) keeps one row per change with the person, time, reason, firm permission revision and the sample test that allowed a release. The page shows the latest 20. A refused change goes to the activity history with the version and the error code. Someone without access to the workspace cannot write there.
+
+Suspending and retiring stay available while a draft is open, and unsaved Builder edits survive. If another tab changed the draft meanwhile, the next save reports the conflict.
+
+**Limits.** Versions are private to their editor. An administrator stops a skill, specialist or tool for everyone with Permissions. Firm publishing is Phase 6D.
+
+### Phase 6B.14 · Compare versions · AG05
+
+**Problem.** One sample test shows what one version does with one set of terms. An editor changing a threshold needs to see which outcomes change.
+
+**What an editor does.** **Versions → Compare versions** runs two saved versions on the same six synthetic examples and marks each different result. The examples cover terms above, just above, at and under the limit, a shorter period that is still above it, and a missing schedule.
+
+**What the server records.** [The migration](../../apps/api/migrations/20261229_04_agent_evaluations.sql) stores one result per version, example set and firm permission revision, with the time it took. The sample test and the comparison use the same database rule. Withdrawing a part marks the affected version as unable to run. Results from an earlier permission revision are not shown.
+
+**Limits.** It checks the rule only, with no model call. Withdrawn sources and unsupported claims need real evidence, so the Matter test and the worker cover those. It compares outcomes and does not judge them. Expected legal results need a qualified reviewer.
+
+### Phase 6B.15 · Can the local model read notice clauses? · AG05
+
+**Question.** Contract Review runs on rules and accepts a few fixed sentences. A model-backed step would let it read ordinary wording such as “ninety (90) days’ prior written notice”. A **Models** page makes sense only once such a step exists.
+
+**Test, December 29, 2026.** `ollama/qwen2.5:3b`, the research pilot's local model, read 32 synthetic clauses on four CPUs. Seventeen state one no-cause notice period in days. Two prompts were written against the first 16 clauses, then tried on 16 new ones. An answer counted only if its quote appeared exactly in the passage and contained the number.
+
+| Prompt | Periods found | Wrong answers that passed the check | Average time |
+| --- | ---: | ---: | ---: |
+| Ask for the period directly | 14 of 17 | 5 of 32 | 4.5 s |
+| Classify every period first | 6 of 17 | 0 of 32 | 8.8 s |
+
+The direct prompt read cure and insolvency periods as notice periods, and chose one figure when the clause had two. An exact quote does not catch that. The stricter prompt missed most real periods. [Clauses, prompts and answers](evidence/phase-6b-clause-reading-20261229.json).
+
+**Decision.** Do not add this model to Contract Review. There is no Models page, because no step would use it. The review keeps its rules. A later attempt needs a stronger permitted model, more clauses with answers set by a qualified reviewer, and a step where the reviewer confirms the quoted clause. That step belongs in the Matter's Contract Review form, which the product owner asked to keep unchanged.
+
+**Limits.** This is a small developer-written sample, not a legal evaluation. It says nothing about the memo pilot or other models.
+
+### Phase 6D.1 · Share a setup with the firm · AS04, CN03 and CN06
+
+**Problem.** Each lawyer rebuilt the same Contract Review settings. [Clio](https://help.clio.com/hc/articles/50043205675035) sends a request for firm-wide use to an administrator, who publishes it or asks for changes. [Harvey](https://help.harvey.ai/articles/manage-workflow-permissions-and-sharing) describes administrator approval for shared workflows. NorthWrit adopts that step because a shared setup affects other people's Matters.
+
+| Step | Who | Rule |
+| --- | --- | --- |
+| Share a saved version from **Versions** | Its editor | Sends the name, settings and a short purpose. Private reviewer instructions, Matters and reviews are never included. One submission waits at a time. |
+| Approve or send back in **Permissions** | Owner or administrator | Sending back needs a reason, which the editor sees. Every part must be permitted at approval. |
+| Use it from **My Agents** or **LexHub → Agents** | Any member with Contract Review installed | Saves a private copy as the member's next version. It grants no Matter access and needs its own Matter test. |
+| Update | The member | A newer approved release is offered. Nothing changes until the member accepts it. |
+| Withdraw, with a reason | Owner or administrator | Every copy of that release stops. Queued reviews stop, unshared reports are withheld and the copy cannot be restored or copied. An earlier approved release is offered again. |
+
+[The migration](../../apps/api/migrations/20261229_05_firm_agents.sql) keeps every submission as its own row. Decisions also go to the firm's activity history.
+
+**Limits.** An administrator can approve their own submission, because small firms may have one administrator. Copying a shared setup to a new draft makes an independent setup that a later withdrawal does not reach. Permissions still does. Shared setups cover Contract Review settings only. Knowledge collections, Prompt Library, client delivery and package signing are not built.
+
+### Phase 6E.1 · Schedules · AG06
+
+**Problem.** A lawyer who wants a review repeated had to remember to start it. [Filevine](https://support.filevine.com/hc/en-us/articles/47890028699675) starts workflows on a schedule or an event. NorthWrit adopts the schedule and keeps the same checks and private decision as a manual start.
+
+**What an editor does.** **Tasks & Runs → Schedules** starts an enabled Matter setup every day, on weekdays, weekly or monthly, at a local time in a named zone. The editor can edit, pause, resume or delete it. The page shows the next time, or why there is none, and the last five outcomes.
+
+| Case | Behavior |
+| --- | --- |
+| Clocks change | The review keeps its local time. A skipped time moves forward by the gap. A repeated time runs once. |
+| Two workers see the same time | One row lock and one recorded outcome for each planned time. |
+| The last review is still open | Skipped, so undecided reports do not pile up. |
+| NorthWrit was unavailable for over an hour | Recorded as missed. The next planned time still runs. |
+| Access lost, Matter archived, setup changed, part withdrawn, version stopped or evidence changed | The schedule stops, records the reason and shows a count beside **Tasks & Runs**. Resuming checks everything again. |
+
+[The migration](../../apps/api/migrations/20261229_06_notice_schedules.sql) starts reviews through the same database function as **Run now**. The worker looks for due schedules every 30 seconds and does nothing while the job queue is off.
+
+**Limits.** A schedule belongs to the person who made it and does not move to another editor. If they lose access, it stops and another editor makes their own. Each person can keep 20. Event triggers (AG12), Deadline Watch (AG07), Intake (AG08) and Self-Service (AG13) are not built.
+
+### Verification for 6B.13, 6B.14, 6D.1 and 6E.1
+
+**December 29, 2026, on the combined code.**
+
+- All 4,621 web, 178 shared client and 5,337 API tests passed. Another 101 API tests skipped themselves. Type checks and lint reported no errors.
+- The database exercise passed on a new Postgres database and on one upgraded from the previous schema. It suspended, retired and compared versions, approved and withdrew a shared setup, and started a scheduled review that the worker completed. It also covered all five reasons a schedule stops, using an archived Matter for lost access. It moved the planned time and called the schedule function directly. Unit tests cover the worker’s 30-second timer.
+- The signed-in library journey passed with both build switches on, both off and only LexHub on. The team journey passed with both on. They used a production web build, real sign-in and storage, and synthetic Matters in Linux Chromium. With the switches on, the journey shared, approved and withdrew a setup, then added, paused and deleted a schedule. It did not wait for a scheduled time to arrive.
+- The first combined journey reached the product limit of 300 requests in 15 minutes. **Schedules** had reloaded on every activity refresh. It now reloads only when activity changes. The longer journey still runs with a limit of 450 for its single address. The product default did not change.
+- The journeys ran in a temporary copy with `xlsx` 0.18.5 from npm, because this environment cannot reach the site that serves the locked version.
+
+**Not checked.** Windows, screen readers, live AI, a schedule left running until its time arrives, and legal quality. Expected results for the comparison examples still need a qualified reviewer.
+
 ### Data flow for the first delivery
 
 Read [the authorized library](../../apps/api/migrations/20261227_01_private_review_reuse.sql#L238-L254) through [the existing hook](../../apps/web/src/app/components/agents/useAgentLibrary.ts). It supplies up to ten recent rows, up to ten pending decisions and a separate pending total. Preserve deadline order, deduplicate by run ID and label searches as limited to loaded rows. Keep full history accessible by Matter. Derive updates from authorized runs only. New assignment feeds require separate approval. Enable the existing activity refresh behaviour while Agent Inbox is visible.

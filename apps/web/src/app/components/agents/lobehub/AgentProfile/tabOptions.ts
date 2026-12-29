@@ -1,9 +1,9 @@
 // Copyright (c) 2024/06/17 - current LobeHub LLC. All rights reserved.
 // Modified for NorthWrit. See ../README.md and ../LICENSE.
 import type { LucideIcon } from 'lucide-react';
-import { BookOpenIcon, FileTextIcon, FlaskConicalIcon, ShieldCheckIcon, SparklesIcon, WorkflowIcon } from 'lucide-react';
+import { BookOpenIcon, FileTextIcon, FlaskConicalIcon, ShieldCheckIcon, SparklesIcon, WorkflowIcon, WrenchIcon, HistoryIcon } from 'lucide-react';
 
-export type AgentProfileTab = 'visual' | 'instructions' | 'knowledge' | 'skills' | 'guardrails' | 'test';
+export type AgentProfileTab = 'visual' | 'instructions' | 'knowledge' | 'skills' | 'tools' | 'guardrails' | 'test' | 'versions';
 
 interface AgentProfileTabOption {
   description: string;
@@ -39,6 +39,12 @@ export const AGENT_PROFILE_TABS: AgentProfileTabOption[] = [
     value: 'skills',
   },
   {
+    description: 'What each specialist can do in a review, and the steps you can leave out.',
+    icon: WrenchIcon,
+    label: 'Tools',
+    value: 'tools',
+  },
+  {
     description: 'When a report is prepared, how often it can retry and what always needs you.',
     icon: ShieldCheckIcon,
     label: 'Guardrails',
@@ -49,6 +55,12 @@ export const AGENT_PROFILE_TABS: AgentProfileTabOption[] = [
     icon: FlaskConicalIcon,
     label: 'Test & Save',
     value: 'test',
+  },
+  {
+    description: 'Pause, retire or restore the versions you saved. Each Matter copy keeps its own version.',
+    icon: HistoryIcon,
+    label: 'Versions',
+    value: 'versions',
   },
 ];
 

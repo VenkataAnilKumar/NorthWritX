@@ -52,15 +52,19 @@ interface ProfileNavProps {
   pendingCount?: number;
   /** The open Builder page. The Builder pages are listed while one is open. */
   profileTab?: AgentProfileTab;
+  /** Shared setups waiting for an administrator. */
+  reviewCount?: number;
+  /** Schedules that stopped and need their owner. */
+  stoppedCount?: number;
 }
 
-const ProfileNav = ({ active, labels, manage, pendingCount, profileTab }: ProfileNavProps) => {
+const ProfileNav = ({ active, labels, manage, pendingCount, profileTab, reviewCount, stoppedCount }: ProfileNavProps) => {
   const renderItem = (tab: AgentTab) => {
-    const pending = tab === 'approvals' ? pendingCount : undefined;
+    const pending = { approvals: pendingCount, permissions: reviewCount || undefined, runs: stoppedCount || undefined }[tab as string];
     return (
       <NavItem
         active={tab === active && !(tab === 'builder' && profileTab)}
-        description={pending === undefined ? undefined : `${pending} pending`}
+        description={pending === undefined ? undefined : tab === 'runs' ? `${pending} stopped` : `${pending} pending`}
         href={`/agents?view=${tab}`}
         icon={TAB_ICONS[tab]}
         key={tab}

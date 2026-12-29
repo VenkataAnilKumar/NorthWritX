@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AgentComponent, AgentLibraryAction, AgentPolicy } from "@northwrit/contracts";
-import { FilePenLine, GraduationCap, ListChecks, ShieldCheck, type LucideIcon } from "lucide-react";
+import { FilePenLine, GraduationCap, ListChecks, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { PillButtonUI, ToggleSwitchUI } from "@northwrit/ui";
 import GroupHeader from "./lobehub/AgentGroup/GroupHeader";
 import ItemRow from "./lobehub/ProfileEditor/ItemRow";
@@ -10,7 +10,7 @@ import ToolListGroup from "./lobehub/ProfileEditor/ToolListGroup";
 import { criticNames, draftingNames } from "./NoticeTeam";
 
 export const componentNames: Record<AgentComponent, string> = {
-    "notice-report@1": "Notice period comparison", ...draftingNames, ...criticNames,
+    "notice-report@1": "Notice period comparison", "notice-change@1": "Change from the original period", ...draftingNames, ...criticNames,
 };
 
 const groups: { title: string; desc: string; icon: LucideIcon; items: { id: AgentComponent; description: string }[] }[] = [
@@ -25,6 +25,9 @@ const groups: { title: string; desc: string; icon: LucideIcon; items: { id: Agen
         { id: "terms-critic@1", description: "Checks the report. Flags a missing schedule the reviewer reports." },
         { id: "completeness-critic@1", description: "Checks the report. Stops if the reviewer reports a missing schedule." },
     ] },
+    { title: "Tools", desc: "Optional steps. Contract Review can run without them.", icon: Wrench, items: [
+        { id: "notice-change@1", description: "Adds the difference between the original and amended notice periods to the report." },
+    ] },
 ];
 const order = groups.flatMap(({ items }) => items.map(({ id }) => id));
 
@@ -34,7 +37,7 @@ const names = (ids: AgentComponent[]) =>
 /** What stops working while these parts are withdrawn. Null if a review can still run. */
 function blockedReason(withdrawn: AgentComponent[]) {
     if (withdrawn.includes("notice-report@1")) return "No one can start, test or share a Contract Review.";
-    const unavailable = groups.slice(1).filter(({ items }) => items.every(({ id }) => withdrawn.includes(id)));
+    const unavailable = groups.filter(({ title }) => title.endsWith("specialists")).filter(({ items }) => items.every(({ id }) => withdrawn.includes(id)));
     return unavailable.length ? "Contract Review cannot run without " + unavailable.map(({ title }) =>
         title === "Drafting specialists" ? "a drafting specialist" : "a review specialist").join(" and ") + "." : null;
 }
@@ -46,7 +49,9 @@ function describeChange(before: AgentComponent[], after: AgentComponent[]) {
         .filter(Boolean).join(". ") + ".";
 }
 
-export function AgentPermissions({ policy, busy, change }: {
+export function AgentPermissions({ policy, busy, change, children }: {
+    /** Shown before the change history. */
+    children?: ReactNode;
     policy?: AgentPolicy; busy: boolean; change: (action: AgentLibraryAction) => Promise<boolean>;
 }) {
     const saved = policy?.withdrawn ?? [];
@@ -81,6 +86,7 @@ export function AgentPermissions({ policy, busy, change }: {
                     {dirty && <PillButtonUI tone="white" disabled={busy} onClick={() => setWithdrawn(saved)}>Discard changes</PillButtonUI>}
                 </div>
             </section>
+            {children}
             <section aria-label="Recent changes" className="space-y-2">
                 <h3 className="font-medium">Recent changes</h3>
                 {!history.length ? <p className="text-muted-foreground">Nothing has been withdrawn in this workspace.</p>

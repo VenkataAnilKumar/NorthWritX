@@ -104,6 +104,12 @@ Upstream marketplace services, community content, install counts, connectors and
 
 ## Phase 6B.11 · Agent permissions
 
+The Tools page follows `src/routes/(main)/agent/profile/features/ToolsEditor/index.tsx` and reuses ToolListGroup and ItemRow. NoticeTools holds the operations and is NorthWrit code.
+
+The Versions page adapts `src/features/AgentOwnedSkillModal/VersionTimeline.tsx` as `AgentProfile/VersionTimeline.tsx` and `versions.module.css`. It takes actions and states from NorthWrit and uses plain styles in place of Lobe UI and StyleX. NoticeVersions and VersionComparison are NorthWrit code.
+
+`AgentTasks/` holds the schedule form and row. `SchedulerForm.tsx` adapts `src/features/AgentTasks/AgentTaskDetail/scheduler/SchedulerForm.tsx` and its `CronConfig.ts`. `ScheduledTaskRow.tsx` and `scheduleText.ts` adapt `src/features/AgentTasks/ScheduledTaskTable/ScheduledTaskRow.tsx`, `ScheduleStateCell.tsx` and `scheduler/helpers.ts`. They use native controls, a stored local time in place of a cron pattern, and no hourly option. RunSchedules and FirmSetups are NorthWrit code.
+
 The Permissions page reuses the files above. No new upstream files or package dependencies.
 
 | Classification | Files | Changes |

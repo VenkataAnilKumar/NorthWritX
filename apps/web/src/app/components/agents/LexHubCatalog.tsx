@@ -12,6 +12,7 @@ import { MarketAgentAction, MarketAgentCard, MarketRow } from "./lobehub/Marketp
 import MarketSection from "./lobehub/Marketplace/MarketSection";
 import { catalogPath, type CatalogKind } from "./lobehub/Marketplace/paths";
 import { AgentSearch } from "./AgentSearch";
+import { FirmSetups } from "./FirmSetups";
 import { NoticeExample } from "./NoticeExample";
 import { agentStartersForWorkspace, StarterLinks, type Starter } from "./StarterCatalog";
 import type { LibraryProps } from "./starters";
@@ -105,6 +106,7 @@ export function LexHubCatalog({ view, listing, data, change, busy }: LibraryProp
                         if (await change({ action: "install", resource: item.id })) router.push(catalogPath("agents", item.id));
                     }} />} />)}
             </CardGrid>
+            {!text && <FirmSetups data={data} busy={busy} change={change} />}
         </MarketSection> : view === "skills" ? <MarketSection title="From NorthWrit" count={items.length}>
             <RowList>
                 {items.map(item => <MarketRow key={item.skillId} title={item.skill} author={item.publisher} icon={GraduationCap}

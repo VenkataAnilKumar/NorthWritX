@@ -99,6 +99,7 @@ function Setup({ source, projectId, path, busy, setBusy, update, refresh }: {
     const dirty = task.trim() !== source.task || Number(days) !== source.minimum_days || !days;
     const valid = task.trim().length >= 3 && /^\d{1,3}$/.test(days);
     const active = source.state === "active";
+    const stopped = !!source.version_state;
     async function decide(action: NoticeAgentDecision["action"]) {
         if (lock.current) return;
         lock.current = true;
@@ -124,6 +125,8 @@ function Setup({ source, projectId, path, busy, setBusy, update, refresh }: {
     return <>
         {source.workflow && <div className="space-y-2 [overflow-wrap:anywhere]">
             <h3 className="font-medium">Copied workflow · Version {source.preset_revision}</h3>
+            {source.version_state && <p role="note">{source.version_state === "withdrawn" ? "An administrator withdrew this version" : "You " + source.version_state + " this version"}, so this setup cannot {source.version_state === "suspended"
+                ? "be tested or run until you resume it." : "be tested or run again. Copy a newer version instead."}</p>}
             <p>{draftingNames[source.workflow.team.drafting]} · {criticNames[source.workflow.team.critic]} · Up to {source.workflow.team.max_passes} attempts</p>
             {source.workflow.team.comparison && <p>Include change from the original notice period</p>}
             {source.workflow.instructions && <p className="whitespace-pre-wrap">Private reviewer instructions · {source.workflow.instructions}</p>}
@@ -150,13 +153,13 @@ function Setup({ source, projectId, path, busy, setBusy, update, refresh }: {
             {source.workflow?.team.comparison && <p>Change from original (days) · {sample.amendment.days - sample.original.days}</p>}
         </section>}
         <div className="flex flex-wrap gap-2">
-            <PillButtonUI tone="white" disabled={busy || !dirty || !valid} onClick={() => void decide("save")}>Save draft</PillButtonUI>
+            <PillButtonUI tone="white" disabled={busy || !dirty || !valid || stopped} onClick={() => void decide("save")}>Save draft</PillButtonUI>
             {active ? <>
-                <PillButtonUI tone="white" disabled={busy || dirty} onClick={() => void decide("run")}>Run privately</PillButtonUI>
+                <PillButtonUI tone="white" disabled={busy || dirty || stopped} onClick={() => void decide("run")}>Run privately</PillButtonUI>
                 <PillButtonUI tone="white" disabled={busy} onClick={() => void decide("disable")}>Disable</PillButtonUI>
             </> : <>
-                <PillButtonUI tone="white" disabled={busy || dirty} onClick={() => void decide("test")}>Test setup</PillButtonUI>
-                <PillButtonUI tone="white" disabled={busy || dirty || source.state !== "tested"} onClick={() => void decide("enable")}>Enable for me</PillButtonUI>
+                <PillButtonUI tone="white" disabled={busy || dirty || stopped} onClick={() => void decide("test")}>Test setup</PillButtonUI>
+                <PillButtonUI tone="white" disabled={busy || dirty || stopped || source.state !== "tested"} onClick={() => void decide("enable")}>Enable for me</PillButtonUI>
             </>}
         </div>
         {error && <div role="alert">{error} <PillButtonUI tone="white" onClick={refresh}>Reload setup</PillButtonUI></div>}

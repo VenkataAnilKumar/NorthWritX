@@ -5,10 +5,10 @@ import LexHubPage from "../lexhub/page";
 import AgentsPage from "./page";
 import { useNavPanelContent } from "@/app/components/agents/lobehub/NavPanel/registry";
 
-const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn() }));
+const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn(), schedules: vi.fn(), schedule: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), useSearchParams: () => mocks.params }));
 vi.mock("@/app/lib/northwritApi", () => ({
-    loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write,
+    loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write, loadNoticeSchedules: mocks.schedules, changeNoticeSchedule: mocks.schedule,
     NorthWritApiError: class extends Error {
         status: number;
         code?: string;
@@ -34,6 +34,7 @@ beforeEach(() => {
     vi.resetAllMocks();
     mocks.params = new URLSearchParams();
     mocks.read.mockResolvedValue(empty);
+    mocks.schedules.mockResolvedValue({ schedules: [], setups: [] });
     mocks.workspace.mockReturnValue("firm");
     mocks.list.mockReturnValue({ projects, hasMore: true, loadMore: mocks.more });
 });
@@ -1275,7 +1276,7 @@ it.each([
     expect(screen.getByRole("link", { name: "Test the example" })).toHaveAttribute("href", "/agents?view=builder&section=test");
     expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue(days);
     expect(screen.getByLabelText("Drafting specialist")).toHaveValue(drafting);
-    expect((screen.getByLabelText(/Include change from/) as HTMLInputElement).checked).toBe(comparison);
+    expect(screen.getByRole("switch", { name: /Include change from/, hidden: true })).toHaveAttribute("aria-checked", String(comparison));
     expect(mocks.write).not.toHaveBeenCalled();
 });
 
@@ -1292,8 +1293,8 @@ it("shows one Builder page at a time and keeps unsaved edits between them", asyn
     const pages = within(screen.getByRole("group", { name: "Agent Builder" }));
     expect(pages.getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
         ["/agents?view=builder&section=visual", "Visual Builder"], ["/agents?view=builder&section=instructions", "Instructions"], ["/agents?view=builder&section=knowledge", "Knowledge"],
-        ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=guardrails", "Guardrails"],
-        ["/agents?view=builder&section=test", "Test & Save"],
+        ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=tools", "Tools"], ["/agents?view=builder&section=guardrails", "Guardrails"],
+        ["/agents?view=builder&section=test", "Test & Save"], ["/agents?view=builder&section=versions", "Versions"],
     ]);
     const current = () => [...screen.getByRole("navigation", { name: "Agents sections" }).querySelectorAll("[aria-current]")]
         .map(el => el.textContent);
@@ -1312,8 +1313,13 @@ it("shows one Builder page at a time and keeps unsaved edits between them", asyn
     fireEvent.change(screen.getByRole("combobox", { name: "Review specialist" }), { target: { value: "completeness-critic@1" } });
 
     open("knowledge");
-    expect(screen.getAllByText("Required")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("checkbox", { name: /Include change from/ }));
+    expect(within(screen.getByRole("region", { name: "Required evidence" })).getAllByText("Required")).toHaveLength(3);
+
+    open("tools");
+    expect(screen.getByRole("region", { name: "Completeness Review" })).toBeVisible();
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("switch", { name: /Include change from/ }));
+    expect(screen.getByRole("switch", { name: /Include change from/ })).toBeChecked();
 
     open("test");
     fireEvent.click(screen.getByRole("button", { name: "Test example" }));
@@ -1373,7 +1379,7 @@ it("links the test page to the settings that block it", async () => {
 
 it("falls back to Instructions, and lists no Builder pages before Contract Review is installed", async () => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
-    mocks.params = new URLSearchParams("view=builder&section=tools");
+    mocks.params = new URLSearchParams("view=builder&section=models");
     mocks.read.mockResolvedValueOnce(installed);
     const view = render(<AgentWorkspacePage />);
     expect(await screen.findByRole("heading", { name: "Instructions" })).toBeVisible();
@@ -1417,7 +1423,7 @@ it("stages permission changes, saves them once with their revision and lists wha
     const nav = within(screen.getByRole("navigation", { name: "Agents sections" }));
     const findings = await screen.findByRole("switch", { name: "Allow Findings Drafting" });
     expect(nav.getByRole("link", { name: "Permissions" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getAllByRole("switch")).toHaveLength(6);
     expect(screen.getByRole("button", { name: "Save permissions" })).toBeDisabled();
 
     fireEvent.click(findings);
@@ -1463,7 +1469,7 @@ it("shows members the permissions without controls, history or a menu entry", as
     mocks.read.mockResolvedValue(withPolicy({ revision: 2, withdrawn: ["terms-critic@1"], can_manage: false, history: null }));
     render(<AgentWorkspacePage />);
     expect(await screen.findByText(/Only owners and administrators/)).toBeVisible();
-    expect(screen.getAllByText("Allowed")).toHaveLength(4);
+    expect(screen.getAllByText("Allowed")).toHaveLength(5);
     expect(screen.getByText("Withdrawn")).toBeVisible();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save permissions" })).toBeNull();
@@ -1497,6 +1503,296 @@ it("explains a withdrawn specialist in Builder and Legal Teams and offers the ot
     expect(screen.getByText(/withdrawn Work Product Drafting\. Choose another specialist\./)).toBeVisible();
     fireEvent.change(drafting, { target: { value: "findings-drafting@1" } });
     expect(screen.queryByText(/An administrator has withdrawn/)).toBeNull();
+});
+
+it("suspends, resumes, retires, restores and copies saved versions", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const version = (revision: number, state: string) => ({ id: "v" + revision, revision, state, name: "Preset " + revision,
+        minimum_days: revision, created_at: "2026-12-29T10:00:00Z" });
+    const library = { ...installed, versions: [version(3, "released"), version(2, "suspended"), version(1, "retired")],
+        version_events: [{ id: 1, event: "rolled_back", revision: 3, source_revision: 1, reason: null, actor: "editor@example.test", at: "2026-12-29T10:00:00Z",
+            test: null }] };
+    mocks.read.mockResolvedValue(library);
+    mocks.write.mockResolvedValue(library);
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    render(<AgentWorkspacePage />);
+    const list = within(await screen.findByRole("list", { name: "Versions" }));
+    expect(list.getAllByRole("button").map(el => el.getAttribute("aria-label"))).toEqual([
+        "Suspend version 3", "Retire version 3", "Copy version 3 to a new draft",
+        "Resume version 2", "Retire version 2", "Copy version 2 to a new draft",
+        "Restore version 1 as a new version", "Copy version 1 to a new draft"]);
+    expect(screen.getByText("Version 3 restored from version 1")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version 3" }));
+    const reason = screen.getByRole("textbox", { name: "Reason" });
+    expect(reason).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Suspend version" })).toBeDisabled();
+    fireEvent.change(reason, { target: { value: " Wrong ceiling " } });
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version" }));
+    expect(await screen.findByText("Version suspended.")).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "suspend", preset_id: "v3", reason: "Wrong ceiling" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Retire version 2" }));
+    expect(screen.getByText(/cannot be undone/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Retire version" }));
+    await screen.findByText("Version retired.");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "retire", preset_id: "v2" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy version 1 to a new draft" }));
+    await screen.findByText("Copied to a new private draft.");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "clone", revision: 3, preset_id: "v1" });
+});
+
+it("keeps stopping a version possible while a draft is open", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const versions = [2, 1].map(revision => ({ id: "v" + revision, revision, name: "Preset", minimum_days: 1 }));
+    mocks.read.mockResolvedValue({ ...installed, versions });
+    mocks.params = new URLSearchParams("view=builder&section=guardrails");
+    const view = render(<AgentWorkspacePage />);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Minimum days above the ceiling" }), { target: { value: "5" } });
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("button", { name: "Suspend version 2" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Restore version 1 as a new version" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Copy version 1 to a new draft" })).toBeDisabled();
+    expect(screen.getByText(/Save or discard your changes/)).toBeVisible();
+
+    // Another tab saved a draft meanwhile. Stopping a version keeps this tab's edits and its old draft reference.
+    mocks.write.mockResolvedValue({ ...installed, versions, draft: { id: "other", name: "Other", minimum_days: 9, workflow: { instructions: "",
+        team: { drafting: "findings-drafting@1", critic: "terms-critic@1", max_passes: 1 } }, sample: { original: 30, amended: 47, ceiling: 45, missing_schedule: false }, result: null } });
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version 2" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Reason" }), { target: { value: "Wrong limit" } });
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version" }));
+    expect(await screen.findByText("Version suspended.")).toBeVisible();
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    view.rerender(<AgentWorkspacePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Test example" }));
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", expect.objectContaining({ action: "test", draft_id: null,
+        input: expect.objectContaining({ minimum_days: 5 }) }));
+});
+
+const sharedTeam = { drafting: "findings-drafting@1", critic: "terms-critic@1", max_passes: 2 };
+const release = (id: string, fields = {}) => ({ id, revision: 1, name: "Supplier check", summary: "Checks supplier notice periods", minimum_days: 2,
+    team: sharedTeam, author: "author@example.test", state: "submitted", reason: null, submitted_at: "2026-12-29T10:00:00Z", decided_at: null, decided_by: null, ...fields });
+
+it("shares a saved version for approval and shows what happened to it", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const versions = [3, 2, 1].map(revision => ({ id: "v" + revision, revision, name: "Preset " + revision, minimum_days: 1, shared: revision === 1,
+        workflow: { instructions: "", team: sharedTeam } }));
+    const firm = { listings: [], reviews: null, mine: [release("r1", { version: 2, state: "approved" })] };
+    mocks.read.mockResolvedValue({ ...installed, versions, firm });
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    render(<AgentWorkspacePage />);
+    await screen.findByRole("list", { name: "Versions" });
+    // Version 2 is already approved and version 1 came from a colleague.
+    expect(screen.getAllByRole("button", { name: /^Share / }).map(el => el.getAttribute("aria-label"))).toEqual(["Share version 3 with your firm"]);
+    expect(screen.getByText("From your firm")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Share version 3 with your firm" }));
+    expect(screen.getByText(/Colleagues see its name, “Preset 3”/)).toBeVisible();
+    const field = screen.getByRole("textbox", { name: "What it is for" });
+    fireEvent.change(field, { target: { value: " short " } });
+    expect(screen.getByRole("button", { name: "Send for approval" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: " Checks supplier notice " } });
+    mocks.write.mockResolvedValue({ ...installed, versions, firm: { ...firm, mine: [release("r2", { version: 3, revision: 2 }), ...firm.mine] } });
+    fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
+    expect(await screen.findByText("Sent to an administrator for approval.")).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "submit", preset_id: "v3", summary: "Checks supplier notice" });
+    const mine = within(screen.getByRole("region", { name: "Shared with your firm" }));
+    expect(mine.getByText("Waiting for approval")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Share / })).toBeNull();
+    fireEvent.click(mine.getByRole("button", { name: "Cancel sharing release 2" }));
+    await waitFor(() => expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "cancel_release", release_id: "r2" }));
+});
+
+it("lets an administrator approve, send back or withdraw a shared setup", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const library = (state: string) => ({ ...installed, policy: { revision: 0, withdrawn: [], can_manage: true, history: [] },
+        firm: { listings: [], mine: [], reviews: [release("r2", { state }), release("r1", { state: "approved", name: "Lease check" })] } });
+    mocks.read.mockResolvedValue(library("submitted"));
+    mocks.write.mockResolvedValue(library("rejected"));
+    mocks.params = new URLSearchParams("view=permissions");
+    render(<AgentWorkspacePage />);
+    const setups = within(await screen.findByRole("region", { name: "Shared setups" }));
+    expect(screen.getByRole("link", { name: /^Permissions/ })).toHaveAccessibleDescription("1 pending");
+    fireEvent.click(setups.getByRole("button", { name: "Send back Supplier check" }));
+    const send = setups.getByRole("button", { name: "Send back" });
+    expect(send).toBeDisabled();
+    fireEvent.change(setups.getByRole("textbox", { name: "What needs to change" }), { target: { value: "Explain the limit" } });
+    fireEvent.click(send);
+    await screen.findByText("Decision saved.");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "decide", release_id: "r2", decision: "reject", reason: "Explain the limit" });
+    // The row is decided, so neither form stays open on it.
+    const decided = within(screen.getByRole("region", { name: "Shared setups" }));
+    expect(decided.queryByRole("textbox")).toBeNull();
+    fireEvent.click(decided.getByRole("button", { name: "Withdraw Lease check release 1" }));
+    expect(decided.getByText(/cannot be undone/)).toBeVisible();
+    fireEvent.change(decided.getByRole("textbox", { name: "Reason" }), { target: { value: "Replaced" } });
+    fireEvent.click(decided.getByRole("button", { name: "Withdraw setup" }));
+    await waitFor(() => expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "withdraw_release", release_id: "r1", reason: "Replaced" }));
+});
+
+it("offers approved setups from the firm in My Agents and LexHub", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const listings = [release("r1", { listing_id: "l1", mine: false, adopted: null }),
+        release("r2", { listing_id: "l2", name: "Lease check", revision: 2, mine: false, adopted: { version: 1, release: 1 } }),
+        release("r3", { listing_id: "l3", name: "NDA check", mine: true, adopted: null })];
+    const library = { ...installed, versions: [{ id: "v1", revision: 1, name: "Preset", minimum_days: 1, shared: true }], firm: { listings, mine: [], reviews: null } };
+    mocks.read.mockResolvedValue(library);
+    mocks.write.mockResolvedValue(library);
+    mocks.params = new URLSearchParams("view=mine");
+    const view = render(<AgentWorkspacePage />);
+    const firm = within(await screen.findByRole("region", { name: "From your firm" }));
+    expect(firm.getAllByRole("button").map(el => el.getAttribute("aria-label"))).toEqual(["Use Supplier check", "Update Lease check"]);
+    expect(firm.getByText("Shared by you")).toBeVisible();
+    fireEvent.click(firm.getByRole("button", { name: "Use Supplier check" }));
+    expect(await screen.findByText(/Saved as your next version/)).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "adopt", revision: 1, release_id: "r1" });
+    view.unmount();
+
+    // A withdrawn part or a missing installation leaves the listing readable but unusable.
+    mocks.params = new URLSearchParams();
+    mocks.read.mockResolvedValue({ ...library, installed: [], policy: { revision: 1, withdrawn: ["terms-critic@1"], can_manage: false, history: null } });
+    render(<LexHubPage />);
+    const shop = within(await screen.findByRole("region", { name: "From your firm" }));
+    for (const button of shop.getAllByRole("button")) expect(button).toBeDisabled();
+    expect(screen.getByText(/Add Contract Review to My Agents/)).toBeVisible();
+});
+
+const scheduleRow = (fields = {}) => ({ source_run: "s1", revision: 2, frequency: "weekly", time: "09:00", day: 5, time_zone: "America/Toronto",
+    next_at: "2027-01-08T14:00:00Z", paused: null, matter: "Purchase", project_id: "a", task: "Notice check", events: [], ...fields });
+
+it("schedules an enabled setup in a named time zone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.schedules.mockResolvedValue({ schedules: [], setups: [{ source_run: "s1", task: "Notice check", matter: "Purchase" }] });
+    mocks.schedule.mockResolvedValue({ schedules: [scheduleRow()], setups: [] });
+    mocks.params = new URLSearchParams("view=runs");
+    render(<AgentWorkspacePage />);
+    const panel = within(await screen.findByRole("region", { name: "Schedules" }));
+    fireEvent.click(await panel.findByRole("button", { name: "Add schedule" }));
+    expect(panel.queryByRole("combobox", { name: "Weekday" })).toBeNull();
+    fireEvent.change(panel.getByRole("combobox", { name: "Frequency" }), { target: { value: "weekly" } });
+    fireEvent.change(panel.getByRole("combobox", { name: "Weekday" }), { target: { value: "5" } });
+    fireEvent.change(panel.getByRole("combobox", { name: "Time zone" }), { target: { value: "America/Toronto" } });
+    fireEvent.change(panel.getByLabelText("Time"), { target: { value: "" } });
+    expect(panel.getByRole("button", { name: "Save schedule" })).toBeDisabled();
+    fireEvent.change(panel.getByLabelText("Time"), { target: { value: "09:00" } });
+    fireEvent.click(panel.getByRole("button", { name: "Save schedule" }));
+    expect(await panel.findByText("Schedule saved.")).toBeVisible();
+    expect(mocks.schedule).toHaveBeenLastCalledWith("firm", { action: "save", source_run: "s1", revision: 0, frequency: "weekly", day: 5,
+        time: "09:00", time_zone: "America/Toronto" });
+    const row = within(panel.getByRole("listitem", { name: "Purchase · Notice check" }));
+    expect(row.getByText("Every Friday at 09:00 · America/Toronto")).toBeVisible();
+    // The zone's own clock, whatever the reader's zone is.
+    expect(row.getByText(/Jan 8, 2027/)).toHaveTextContent(/9:00.AM/);
+    fireEvent.click(row.getByRole("button", { name: /^Pause/ }));
+    await waitFor(() => expect(mocks.schedule).toHaveBeenLastCalledWith("firm", { action: "pause", source_run: "s1", revision: 2 }));
+});
+
+it("reloads schedules when a review starts, not on every activity poll", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const run = (id: string) => ({ id, project_id: "a", matter: "Purchase", created_at: "2026-12-29T10:00:00Z", status: "running",
+        pending: false, review_until: null, agent: "contract", product_id: "p1", version_id: "v1" });
+    mocks.read.mockImplementation(async () => ({ ...installed, recent: [run("r1")] }));
+    mocks.params = new URLSearchParams("view=runs");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+        render(<AgentWorkspacePage />);
+        await screen.findByText("Showing 1 of 1 recent runs.");
+        for (let i = 0; i < 2; i++) await act(async () => { await vi.advanceTimersByTimeAsync(10500); });
+        expect(mocks.read.mock.calls.length).toBeGreaterThan(2);
+        expect(mocks.schedules).toHaveBeenCalledOnce();
+        mocks.read.mockImplementation(async () => ({ ...installed, recent: [run("r2"), run("r1")] }));
+        await act(async () => { await vi.advanceTimersByTimeAsync(10500); });
+        expect(mocks.schedules).toHaveBeenCalledTimes(2);
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
+it("says why a schedule stopped, links its reviews and asks before deleting", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.read.mockResolvedValue({ ...installed, schedules_stopped: 2 });
+    mocks.schedules.mockResolvedValue({ setups: [], schedules: [
+        scheduleRow({ paused: "evidence_changed", next_at: null, events: [
+            { id: 2, event: "stopped", due_at: "2027-01-08T14:00:00Z", reason: "evidence_changed", at: "2027-01-08T14:00:05Z", run: null },
+            { id: 1, event: "started", due_at: "2027-01-01T14:00:00Z", reason: null, at: "2027-01-01T14:00:05Z",
+                run: { id: "r1", product_id: "p1", version_id: "v1", status: "completed" } }] }),
+        scheduleRow({ source_run: "s2", paused: "access", next_at: null, matter: null, project_id: null, task: null })] });
+    mocks.schedule.mockRejectedValue(new Error("changed"));
+    mocks.params = new URLSearchParams("view=runs");
+    render(<AgentWorkspacePage />);
+    const row = within(await screen.findByRole("listitem", { name: "Purchase · Notice check" }));
+    expect(screen.getByRole("link", { name: /Tasks & Runs/ })).toHaveAccessibleDescription("2 stopped");
+    expect(row.getByText(/playbook changed/)).toBeVisible();
+    expect(row.getByRole("link", { name: "Open run", hidden: true })).toHaveAttribute("href", "/projects/a/agents?notice=r1&product=p1&version=v1");
+    // Without access to the Matter it can only be deleted.
+    const lost = within(screen.getByRole("listitem", { name: "A Matter you can no longer edit" }));
+    expect(lost.getAllByRole("button").map(el => el.textContent)).toEqual(["Delete"]);
+    fireEvent.click(lost.getByRole("button"));
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    fireEvent.click(lost.getByRole("button", { name: "Confirm delete" }));
+    expect(await screen.findByRole("button", { name: "Reload schedules" })).toBeVisible();
+    expect(mocks.schedule).toHaveBeenCalledExactlyOnceWith("firm", { action: "delete", source_run: "s2", revision: 2 });
+});
+
+it("compares two versions on the same examples and marks the differences", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const versions = [3, 2, 1].map(revision => ({ id: "v" + revision, revision, name: "Preset", minimum_days: revision,
+        runs: { started: revision - 1, prepared: 1, rejected: revision - 2 } }));
+    const examples = [{ id: "above", original: 30, amended: 47, ceiling: 45, missing_schedule: false },
+        { id: "at_limit", original: 30, amended: 45, ceiling: 45, missing_schedule: false }];
+    const result = (preset_id: string, status: string) => ({ preset_id, at: "2026-12-29T10:00:00Z", results: [
+        { id: "above", status, excess: 2, delta: 17 }, { id: "at_limit", status: "below_minimum", excess: 0, delta: 15 }] });
+    mocks.read.mockResolvedValue({ ...installed, versions, examples, evaluations: [] });
+    mocks.write.mockResolvedValue({ ...installed, versions, examples, evaluations: [result("v3", "below_minimum"), result("v1", "passed")] });
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    render(<AgentWorkspacePage />);
+    const compare = within(await screen.findByRole("region", { name: "Compare versions" }));
+    expect(compare.queryByRole("table")).toBeNull();
+    expect(screen.getByText(/2 reviews started, 1 prepared a report, 1 stopped by a check/)).toBeVisible();
+    fireEvent.change(compare.getByRole("combobox", { name: "First version" }), { target: { value: "v3" } });
+    expect(compare.getByRole("button", { name: "Compare" })).toBeDisabled();
+    fireEvent.change(compare.getByRole("combobox", { name: "First version" }), { target: { value: "v1" } });
+    fireEvent.click(compare.getByRole("button", { name: "Compare" }));
+    expect(await screen.findByText("1 of 2 examples have a different result.")).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "evaluate", preset_ids: ["v1", "v3"] });
+    const rows = compare.getAllByRole("row").map(row => row.textContent);
+    expect(rows[0]).toBe("ExampleVersion 1Version 3");
+    expect(rows[1]).toContain("Prepares a report · +17 days from original");
+    expect(rows[1]).toContain("No report, below the minimumDifferent");
+    expect(rows[2]).not.toContain("Different");
+});
+
+it("lets an editor turn off a withdrawn tool but not turn it back on", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const team = { drafting: "findings-drafting@1", critic: "terms-critic@1", max_passes: 2, comparison: "notice-change@1" };
+    const versions = [{ id: "v1", name: "Supplier", minimum_days: 1, revision: 1, workflow: { instructions: "", team } }];
+    mocks.read.mockResolvedValue(withPolicy({ withdrawn: ["notice-change@1"] }, { ...installed, versions }));
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("link", { name: "Turn it off in Tools" })).toHaveAttribute("href", "/agents?view=builder&section=tools");
+    expect(screen.getByRole("button", { name: "Test example" })).toBeDisabled();
+    mocks.params = new URLSearchParams("view=builder&section=tools");
+    view.rerender(<AgentWorkspacePage />);
+    const tool = screen.getByRole("switch", { name: /Include change from/ });
+    fireEvent.click(tool);
+    expect(tool).not.toBeChecked();
+    expect(tool).toBeDisabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("button", { name: "Test example" })).toBeEnabled();
+});
+
+it("says Contract Review still runs when only a tool is withdrawn", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "permissions");
+    mocks.read.mockResolvedValue(withPolicy({}));
+    render(<AgentWorkspacePage />);
+    fireEvent.click(await screen.findByRole("switch", { name: "Allow Change from the original period" }));
+    expect(screen.getByText(/^Withdraw Change from the original period\./)).toBeVisible();
+    expect(screen.queryByText(/cannot run without|No one can start/)).toBeNull();
 });
 
 it("keeps Builder edits when a specialist is withdrawn during a test", async () => {

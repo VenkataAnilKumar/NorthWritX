@@ -918,6 +918,10 @@ export type NoticeRun = NoticeRunSummary & {
   expired: boolean;
   /** Parts of this review an administrator has withdrawn. Its report is withheld until they are restored. */
   withdrawn?: AgentComponent[];
+  /** The version that started this review is suspended. Its report is withheld until its owner resumes it. */
+  suspended?: boolean;
+  /** An administrator withdrew the shared setup that started this review. */
+  release_withdrawn?: boolean;
   review_until: string | null;
   finding: Omit<NoticeReviewResult, "saved"> | null;
   report: string | null;
@@ -925,7 +929,7 @@ export type NoticeRun = NoticeRunSummary & {
   events: {
     at: string; revision: number; attempt?: number;
     event: "critique_passed" | "unsupported_claim" | "missing_schedule" | "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
-      "prepared" | "expired" | "cancelled" | "retried" | "saved" | "agent_withdrawn";
+      "prepared" | "expired" | "cancelled" | "retried" | "saved" | "agent_withdrawn" | "version_suspended" | "release_withdrawn";
   }[];
 };
 
@@ -1160,6 +1164,7 @@ export type NoticeAgentSource = {
     private_until?: string | null;
     workflow?: NoticeWorkflow | null;
     preset_revision?: number | null;
+    version_state?: "suspended" | "retired" | "withdrawn" | null;
     source_run: string; product_id: string; version_id: string; created_at: string;
     task: string | null; minimum_days: number | null; revision: number | null;
     state: "draft" | "tested" | "failed" | "active" | null;
@@ -1172,8 +1177,8 @@ export type NoticeAgentResult = Pick<NoticeAgentSource, "source_run" | "task" | 
     sample?: NoticeReviewResult; run_id?: string;
 };
 
-/** The versioned skill and specialists an administrator can withdraw. */
-export type AgentComponent = "notice-report@1" | NoticeTeam["drafting"] | NoticeTeam["critic"];
+/** The versioned skill, specialists and optional tools an administrator can withdraw. */
+export type AgentComponent = "notice-report@1" | NoticeTeam["drafting"] | NoticeTeam["critic"] | NonNullable<NoticeTeam["comparison"]>;
 export type AgentPolicy = {
     revision: number; withdrawn: AgentComponent[]; can_manage: boolean;
     /** Newest first. Null unless the reader can manage the policy. */
@@ -1185,7 +1190,51 @@ export type LibraryRun = {
     pending: boolean; review_until: string | null; agent: "contract" | "memo";
     product_id: string | null; version_id: string | null;
 };
-export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number; workflow?: NoticeWorkflow | null };
+export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number; workflow?: NoticeWorkflow | null;
+    created_at?: string; state?: "released" | "suspended" | "retired" | "withdrawn";
+    /** Copied from a setup the firm approved. */
+    shared?: boolean;
+    /** Your own Matter reviews started from this version. */
+    runs?: { started: number; prepared: number; rejected: number } };
+/** A setup shared with the firm. Settings only: no private instructions, Matter or access. */
+type FirmSetup = { id: string; revision: number; name: string; summary: string; minimum_days: number; team: NoticeTeam; author: string | null };
+export type FirmListing = FirmSetup & {
+    listing_id: string; decided_at: string; mine: boolean;
+    /** The reader's newest version copied from this setup, and the release it came from. */
+    adopted: { version: number; release: number } | null;
+};
+export type FirmRelease = {
+    id: string; revision: number; name: string; state: "submitted" | "cancelled" | "rejected" | "approved" | "withdrawn";
+    reason: string | null; submitted_at: string; decided_at: string | null; version: number | null;
+};
+export type FirmReview = FirmSetup & Omit<FirmRelease, "version"> & { decided_by: string | null };
+export type NoticeSchedule = {
+    source_run: string; revision: number; frequency: "daily" | "weekdays" | "weekly" | "monthly"; time: string; day: number | null; time_zone: string;
+    next_at: string | null;
+    /** Null while active. "owner" when paused by hand, otherwise why the server stopped it. */
+    paused: "owner" | "access" | "agent_withdrawn" | "version_unavailable" | "evidence_changed" | "setup_changed" | null;
+    /** Null once its owner can no longer edit the Matter. */
+    matter: string | null; project_id: string | null; task: string | null;
+    events: { id: number; event: "saved" | "paused" | "resumed" | "started" | "waiting" | "missed" | "failed" | "stopped";
+        due_at: string | null; reason: string | null; at: string;
+        run: { id: string; product_id: string; version_id: string; status: string } | null }[];
+};
+export type NoticeSchedules = { schedules: NoticeSchedule[]; setups: { source_run: string; task: string; matter: string }[] };
+export type NoticeScheduleAction =
+    | { action: "pause" | "resume" | "delete"; source_run: string; revision: number }
+    | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "daily" | "weekdays" }
+    | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "weekly" | "monthly"; day: number };
+/** One saved version on the fixed synthetic examples, under the current firm policy. */
+export type AgentEvaluation = {
+    preset_id: string; revision: number; example_set: string; elapsed_ms: number; at: string;
+    results: { id: string; status: "passed" | "below_minimum" | "missing_schedule" | "withdrawn"; excess: number | null; delta: number | null }[];
+};
+export type AgentVersionEvent = {
+    id: number; revision: number; at: string; actor: string | null; reason: string | null; source_revision: number | null;
+    event: "released" | "rolled_back" | "suspended" | "resumed" | "retired" | "cloned" | "adopted";
+    /** The passing sample test that allowed a release. */
+    test: (NonNullable<BuilderDraft["result"]> & { sample: BuilderInput["sample"] }) | null;
+};
 export type BuilderInput = {
     name: string; minimum_days: number; workflow: NoticeWorkflow;
     sample: { original: number; amended: number; ceiling: number; missing_schedule: boolean };
@@ -1199,12 +1248,26 @@ export type AgentLibrary = {
     draft?: BuilderDraft | null;
     recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
     private_sources?: LibraryRun[];
-    memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; copied_to: string | null;
+    memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; version_events?: AgentVersionEvent[];
+    /** Null in a personal workspace. Reviews are null unless the reader can decide them. */
+    firm?: { listings: FirmListing[]; mine: FirmRelease[]; reviews: FirmReview[] | null } | null;
+    /** Your schedules the server stopped. */
+    schedules_stopped?: number;
+    evaluations?: AgentEvaluation[]; examples?: (BuilderInput["sample"] & { id: string })[]; copied_to: string | null;
 };
 export type AgentLibraryAction =
     | { action: "policy"; policy_revision: number; withdrawn: AgentComponent[] }
     | { action: "install" | "remove"; resource: AgentResource }
     | { action: "draft" | "test"; revision: number; draft_id: string | null; input: BuilderInput }
     | { action: "save" | "discard"; revision: number; draft_id: string }
-    | { action: "restore"; revision: number; preset_id: string }
+    | { action: "restore" | "clone"; revision: number; preset_id: string }
+    | { action: "evaluate"; preset_ids: string[] }
+    | { action: "submit"; preset_id: string; summary: string }
+    | { action: "cancel_release"; release_id: string }
+    | { action: "decide"; release_id: string; decision: "approve" }
+    | { action: "decide"; release_id: string; decision: "reject"; reason: string }
+    | { action: "withdraw_release"; release_id: string; reason: string }
+    | { action: "adopt"; revision: number; release_id: string }
+    | { action: "suspend"; preset_id: string; reason: string }
+    | { action: "resume" | "retire"; preset_id: string; reason?: string }
     | { action: "copy"; revision: number; preset_id: string; source_run: string; private_checkpoint?: string };

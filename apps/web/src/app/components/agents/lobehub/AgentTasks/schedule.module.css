@@ -1,0 +1,53 @@
+/* Copyright (c) 2024/06/17 - current LobeHub LLC. All rights reserved.
+ * Modified for NorthWrit. See ../README.md and ../LICENSE. */
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.row {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  border-block-start: 1px solid var(--workspace-edge);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.icon {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--workspace-accent);
+}
+
+.icon[data-health='paused'] {
+  color: var(--muted-foreground);
+}
+
+.icon[data-health='stopped'] {
+  color: var(--destructive);
+}
+
+.text {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

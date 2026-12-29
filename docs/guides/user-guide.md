@@ -51,13 +51,13 @@ If preparation is interrupted, use **Retry preparation** while attempts remain. 
 
 Owners and administrators of a firm workspace with the Agents sidebar can open **Agents → Permissions**. Everything is allowed until you change it.
 
-1. Turn off a skill or specialist to withdraw it. The page tells you if Contract Review can no longer run.
+1. Turn off a skill, specialist or tool to withdraw it. The page tells you if Contract Review can no longer run.
 2. Select **Save permissions**. It applies to everyone in the workspace straight away.
 3. To restore it, turn it back on and save again. **Recent changes** shows who changed what.
 
 Withdrawing a part stops queued and running reviews that use it. A report waiting for a decision is withheld. If you restore the part before the review deadline, the decision comes back. Reports already saved to a Matter stay there, and editors can still make their own notice comparison. These permissions do not cover Research Memo.
 
-If a page says an administrator has withdrawn an agent or specialist, choose another specialist or ask your administrator.
+If a page says an administrator has withdrawn an agent, specialist or tool, choose another specialist, turn the tool off in **Agent Builder → Tools** or ask your administrator.
 
 ### Resume a private review
 
@@ -85,7 +85,7 @@ Owners and editors can use agents. Viewers can open the Matter and need editor a
 
 ### Describe a notice review
 
-If your workspace has the Agents sidebar, Agent Builder has six pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
+If your workspace has the Agents sidebar, Agent Builder has eight pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Tools**, **Guardrails**, **Test & Save** and **Versions**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. **Tools** lists what each specialist does and has a switch for the one step you can leave out. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
 
 In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes** if the description is hidden. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
 
@@ -98,6 +98,31 @@ In the local Builder evaluation, the empty description offers three examples ins
 3. Name the preset and check the reviewer, attempt limit and private notes. Select **Test example** again after applying changes. Saving a private version and enabling it for a Matter are separate steps.
 
 The description stays in this editor and disappears when you leave. Only structured settings go into your private draft. This step uses local rules and makes no model call. If the request mixes supported settings with an action such as emailing a report, the entire proposal is blocked. Correct the wording or use the manual controls.
+
+### Stop, retire or compare a version
+
+If your workspace has the Agents sidebar, open **Agents → Agent Builder → Versions**.
+
+- **Suspend** stops a version you no longer trust. Enter a reason. Its Matter setups cannot run, its queued reviews stop, and its unshared reports are withheld. **Resume** lifts this. Select **Retry preparation** on a review that stopped.
+- **Retire** is permanent. The version's setups cannot start another review. Reviews already started can finish, unless you suspended the version first.
+- **Restore as new version** brings earlier settings back. **Copy to new draft** lets you change them first. Both need any open draft saved or discarded.
+- **Compare versions** runs two versions on the same six made-up examples and marks what differs. It uses no Matter data and does not tell you which result is right.
+
+**History** shows each change and its reason. Only you see your versions and reasons.
+
+### Share a setup with your firm
+
+1. In **Agent Builder → Versions**, select **Share with firm** on a saved version and say what it is for. Colleagues will see its name, its settings and your email. Your private reviewer instructions and Matters are not shared.
+2. An administrator approves it or sends it back with a reason. You see the answer on the same page.
+3. Colleagues find it in **My Agents** or **LexHub → Agents** under **From your firm**. **Use this setup** saves a private copy as their next version.
+
+If an administrator withdraws a shared setup, every copy stops and its unshared reports are withheld.
+
+### Run a review on a schedule
+
+Enable a Contract Review setup in its Matter first. Then open **Agents → Tasks & Runs → Schedules** and select **Add schedule**. Choose how often, a time and a time zone.
+
+Each review stays private and waits for your decision. The next one is skipped while the last is still open. If the evidence, your access or a permission changes, the schedule stops and says why. Fix the cause, then select **Resume**.
 
 ### Recover a private notice draft
 
