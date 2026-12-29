@@ -7,13 +7,17 @@ const mocks = vi.hoisted(() => ({
   startDbJobRunner: vi.fn(),
   stopDbJobRunner: vi.fn(async () => {}),
   startUploads: vi.fn(() => vi.fn()),
+  schedules: vi.fn(async () => {}),
+  jobsEnabled: vi.fn(() => true),
 }));
 vi.mock("../workers", () => ({
   anyWorkerEnabled: () => true,
   startWorkers: mocks.startWorkers,
   stopWorkers: mocks.stopWorkers,
 }));
+vi.mock("../modules/agent-library/agentSchedules.service", () => ({ dispatchNoticeSchedules: mocks.schedules }));
 vi.mock("../lib/dbq/runner", () => ({
+  dbJobsEnabled: mocks.jobsEnabled,
   startDbJobRunner: mocks.startDbJobRunner,
   stopDbJobRunner: mocks.stopDbJobRunner,
 }));
@@ -23,7 +27,7 @@ vi.mock("../jobs/registry", () => ({
   MCP_TOKEN_REFRESH_WINDOW_MS: 0,
 }));
 vi.mock("../lib/dbq/enqueue", () => ({ enqueueDbJob: vi.fn() }));
-vi.mock("../jobs/maintenance", () => ({ runStaleWorkSweep: vi.fn() }));
+vi.mock("../jobs/maintenance", () => ({ runStaleWorkSweep: vi.fn(async () => ({})) }));
 vi.mock("../modules/uploads/uploads.service", () => ({
   startUploadProcessingWorkers: mocks.startUploads,
 }));
@@ -58,5 +62,27 @@ describe("worker roles", () => {
     startAllWorkers();
     expect(mocks.startUploads).toHaveBeenCalledOnce();
     expect(mocks.startDbJobRunner).toHaveBeenCalledOnce();
+  });
+
+  it("starts scheduled reviews only where the job queue runs", async () => {
+    vi.useFakeTimers();
+    try {
+      startAllWorkers(["uploads"]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await stopAllWorkers();
+      mocks.jobsEnabled.mockReturnValueOnce(false);
+      startAllWorkers(["jobs"]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await stopAllWorkers();
+      expect(mocks.schedules).not.toHaveBeenCalled();
+      startAllWorkers(["jobs"]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mocks.schedules).toHaveBeenCalledTimes(2);
+      await stopAllWorkers();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mocks.schedules).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

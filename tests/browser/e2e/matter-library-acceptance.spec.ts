@@ -561,6 +561,59 @@ test("install, configure and run a private notice preset through LexHub", async 
         await openRun(run);
         await expect(button("Save report to Matter")).toBeVisible({ timeout: 60000 });
         await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Agents", exact: true }).click();
+        const fits = async (name: string) => {
+            for (const width of [320, 390, 1440]) {
+                await page.setViewportSize({ width, height: 950 });
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+                await page.screenshot({ path: test.info().outputPath(name + "-" + width + ".png"), animations: "disabled" });
+            }
+        };
+        // Share the version with the firm. The same person administers this workspace, so they also approve it.
+        await sections.getByRole("link", { name: "Agent Builder" }).click();
+        await openBuilderPage("Versions");
+        await button("Share version 1 with your firm").click();
+        await main.getByLabel("What it is for").fill("Checks supplier notice periods against the playbook.");
+        await button("Send for approval").click();
+        await expect(main.getByText("Waiting for approval")).toBeVisible();
+        await fits("agent-share");
+        await sections.getByRole("link", { name: "Permissions" }).click();
+        const shared = main.getByRole("region", { name: "Shared setups" });
+        await expect(shared.getByText("Checks supplier notice periods against the playbook.")).toBeVisible();
+        await expect(shared.getByText(note)).toHaveCount(0);
+        await shared.scrollIntoViewIfNeeded();
+        await fits("agent-shared-review");
+        await shared.getByRole("button", { name: /^Approve/ }).click();
+        await expect(main.getByText("Decision saved.")).toBeVisible();
+        await sections.getByRole("link", { name: "My Agents" }).click();
+        const firm = main.getByRole("region", { name: "From your firm" });
+        await expect(firm.getByText("Shared by you")).toBeVisible();
+        await firm.scrollIntoViewIfNeeded();
+        await fits("agent-firm-setups");
+        await sections.getByRole("link", { name: "Permissions" }).click();
+        await shared.getByRole("button", { name: /^Withdraw/ }).click();
+        await shared.getByLabel("Reason").fill("Replaced by a newer check");
+        await shared.getByRole("button", { name: "Withdraw setup" }).press("Enter");
+        await expect(shared.getByText(/Withdrawn · .*Replaced by a newer check/)).toBeVisible();
+
+        // Schedule the enabled setup, then pause and delete the schedule. Its reviews are not affected.
+        await sections.getByRole("link", { name: "Tasks & Runs" }).click();
+        const schedules = main.getByRole("region", { name: "Schedules" });
+        await schedules.getByRole("button", { name: "Add schedule" }).click();
+        await schedules.getByLabel("Frequency").selectOption("weekly");
+        await schedules.getByLabel("Weekday").selectOption("5");
+        await schedules.getByLabel("Time", { exact: true }).fill("09:30");
+        await schedules.getByLabel("Time zone").selectOption("America/Toronto");
+        await schedules.scrollIntoViewIfNeeded();
+        await fits("agent-schedule-form");
+        await schedules.getByRole("button", { name: "Save schedule" }).click();
+        await expect(schedules.getByText("Every Friday at 09:30 · America/Toronto")).toBeVisible();
+        await expect(schedules.getByText(/^Next Fri.*9:30/)).toBeVisible();
+        await fits("agent-schedules");
+        await schedules.getByRole("button", { name: /^Pause/ }).click();
+        await expect(schedules.getByText("Paused by you.")).toBeVisible();
+        await schedules.getByRole("button", { name: /^Delete/ }).click();
+        await schedules.getByRole("button", { name: "Confirm delete" }).press("Enter");
+        await expect(schedules.getByText("Nothing is scheduled.")).toBeVisible();
         await openRun(original!);
         await expect(button("Save report to Matter")).toBeVisible({ timeout: 60000 });
     }

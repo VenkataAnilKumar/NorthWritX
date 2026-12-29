@@ -14,7 +14,9 @@
 // stale-work reaper, and the workflow catalog boot sync.
 
 import { anyWorkerEnabled, startWorkers, stopWorkers } from "./workers";
-import { startDbJobRunner, stopDbJobRunner } from "./lib/dbq/runner";
+import { dbJobsEnabled, startDbJobRunner, stopDbJobRunner } from "./lib/dbq/runner";
+import { createPollFailureGate } from "./lib/observability/pollFailureGate";
+import { dispatchNoticeSchedules } from "./modules/agent-library/agentSchedules.service";
 import {
     DB_JOB_HANDLERS,
     DB_JOB_FAILURE_HOOKS,
@@ -48,6 +50,8 @@ const MCP_REFRESH_MAX_EXPIRED_AGE_MS = 24 * 60 * 60 * 1000;
 let sweepTimer: ReturnType<typeof setInterval> | null = null;
 let initialSweep: ReturnType<typeof setTimeout> | null = null;
 let recoveryCleanupTimer: ReturnType<typeof setInterval> | null = null;
+const SCHEDULE_POLL_MS = 30_000;
+let scheduleTimer: ReturnType<typeof setInterval> | null = null;
 let mcpRefreshTimer: ReturnType<typeof setInterval> | null = null;
 let stopUploadWorker: (() => void) | null = null;
 
@@ -129,6 +133,22 @@ export function startAllWorkers(
     // up, poll-driven otherwise) — see lib/dbq/runner.ts.
     startDbJobRunner(DB_JOB_HANDLERS, DB_JOB_FAILURE_HOOKS);
 
+    // Scheduled reviews start here, and the job queue above prepares them. Nothing starts while the queue is off.
+    if (dbJobsEnabled()) {
+        let dispatching = false;
+        const gate = createPollFailureGate({ label: "[notice-schedules]", baseDelayMs: () => SCHEDULE_POLL_MS, maxDelayMs: 10 * 60 * 1000 });
+        scheduleTimer = setInterval(() => {
+            if (dispatching || !gate.ready()) return;
+            dispatching = true;
+            void dispatchNoticeSchedules(createServerSupabase()).then(() => gate.success(), (error: unknown) => {
+                if (!gate.failure(error).report) return;
+                reportError(error, { tags: { component: "notice-schedules" } });
+                console.error("[notice-schedules] failed", error);
+            }).finally(() => { dispatching = false; });
+        }, SCHEDULE_POLL_MS);
+        scheduleTimer.unref();
+    }
+
     // Stale-work reaper: a crash between "status = processing/generating"
     // and the finalizing write strands rows in a transient state forever —
     // nothing else owns them. Sweep shortly after boot (crash recovery) and
@@ -165,6 +185,8 @@ export async function stopAllWorkers(): Promise<void> {
     if (initialSweep) clearTimeout(initialSweep);
     if (sweepTimer) clearInterval(sweepTimer);
     if (mcpRefreshTimer) clearInterval(mcpRefreshTimer);
+    if (scheduleTimer) clearInterval(scheduleTimer);
+    scheduleTimer = null;
     initialSweep = null;
     sweepTimer = null;
     mcpRefreshTimer = null;

@@ -9,6 +9,7 @@ import type { AgentLibraryAction } from "@northwrit/contracts";
 import { AgentInbox } from "./AgentInbox";
 import { AgentPermissions } from "./AgentPermissions";
 import { FirmReviews, FirmSetups } from "./FirmSetups";
+import { RunSchedules } from "./RunSchedules";
 import { AgentOverview } from "./AgentOverview";
 import { useWorkspace } from "@/app/contexts/WorkspaceContext";
 import { changeAgentLibrary } from "@/app/lib/northwritApi";
@@ -152,6 +153,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
 
     const pendingCount = data?.pending_count;
     const canManage = data?.policy?.can_manage;
+    const stoppedCount = data?.schedules_stopped;
     const reviewCount = data?.firm?.reviews?.filter(row => row.state === "submitted").length;
     const withdrawn = data?.policy?.withdrawn;
     // The Builder pages need an installed preset to edit.
@@ -161,8 +163,8 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const page = useRef<HTMLDivElement>(null);
     useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [view, section, teamTab, listing]);
     const sidebar = useMemo(() => marketplace ? <MarketNav active={view as CatalogKind} labels={catalogSections} />
-        : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} manage={canManage} reviewCount={reviewCount} profileTab={section} />,
-        [marketplace, view, pendingCount, canManage, reviewCount, section]);
+        : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} manage={canManage} reviewCount={reviewCount} stoppedCount={stoppedCount} profileTab={section} />,
+        [marketplace, view, pendingCount, canManage, reviewCount, stoppedCount, section]);
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
@@ -177,7 +179,8 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     : view === "inbox" ? <AgentInbox data={data} refresh={refresh} failed={!!error} />
                     : view === "teams" ? inboxEnabled ? <LegalTeam tab={teamTab} link={params.get("team")} withdrawn={withdrawn} /> : <ContractTeam />
                     : view === "runs" || view === "approvals"
-                    ? <ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
+                    ? <><ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
+                        {inboxEnabled && view === "runs" && <RunSchedules workspace={workspace} activity={data} />}</>
                     : !data ? !error && <Loading panels builder={view === "builder"} />
                     : view === "permissions" ? <AgentPermissions key={editorKey + "-" + data.policy?.revision} policy={data.policy} change={change} busy={busy}>
                         <FirmReviews data={data} busy={busy} change={change} />

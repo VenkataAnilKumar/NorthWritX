@@ -5,10 +5,10 @@ import LexHubPage from "../lexhub/page";
 import AgentsPage from "./page";
 import { useNavPanelContent } from "@/app/components/agents/lobehub/NavPanel/registry";
 
-const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn() }));
+const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn(), schedules: vi.fn(), schedule: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), useSearchParams: () => mocks.params }));
 vi.mock("@/app/lib/northwritApi", () => ({
-    loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write,
+    loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write, loadNoticeSchedules: mocks.schedules, changeNoticeSchedule: mocks.schedule,
     NorthWritApiError: class extends Error {
         status: number;
         code?: string;
@@ -34,6 +34,7 @@ beforeEach(() => {
     vi.resetAllMocks();
     mocks.params = new URLSearchParams();
     mocks.read.mockResolvedValue(empty);
+    mocks.schedules.mockResolvedValue({ schedules: [], setups: [] });
     mocks.workspace.mockReturnValue("firm");
     mocks.list.mockReturnValue({ projects, hasMore: true, loadMore: mocks.more });
 });
@@ -1655,7 +1656,63 @@ it("offers approved setups from the firm in My Agents and LexHub", async () => {
     render(<LexHubPage />);
     const shop = within(await screen.findByRole("region", { name: "From your firm" }));
     for (const button of shop.getAllByRole("button")) expect(button).toBeDisabled();
-    expect(shop.getByText(/Add Contract Review to My Agents/)).toBeVisible();
+    expect(screen.getByText(/Add Contract Review to My Agents/)).toBeVisible();
+});
+
+const scheduleRow = (fields = {}) => ({ source_run: "s1", revision: 2, frequency: "weekly", time: "09:00", day: 5, time_zone: "America/Toronto",
+    next_at: "2027-01-08T14:00:00Z", paused: null, matter: "Purchase", project_id: "a", task: "Notice check", events: [], ...fields });
+
+it("schedules an enabled setup in a named time zone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.schedules.mockResolvedValue({ schedules: [], setups: [{ source_run: "s1", task: "Notice check", matter: "Purchase" }] });
+    mocks.schedule.mockResolvedValue({ schedules: [scheduleRow()], setups: [] });
+    mocks.params = new URLSearchParams("view=runs");
+    render(<AgentWorkspacePage />);
+    const panel = within(await screen.findByRole("region", { name: "Schedules" }));
+    fireEvent.click(await panel.findByRole("button", { name: "Add schedule" }));
+    expect(panel.queryByRole("combobox", { name: "Weekday" })).toBeNull();
+    fireEvent.change(panel.getByRole("combobox", { name: "Frequency" }), { target: { value: "weekly" } });
+    fireEvent.change(panel.getByRole("combobox", { name: "Weekday" }), { target: { value: "5" } });
+    fireEvent.change(panel.getByRole("combobox", { name: "Time zone" }), { target: { value: "America/Toronto" } });
+    fireEvent.change(panel.getByLabelText("Time"), { target: { value: "" } });
+    expect(panel.getByRole("button", { name: "Save schedule" })).toBeDisabled();
+    fireEvent.change(panel.getByLabelText("Time"), { target: { value: "09:00" } });
+    fireEvent.click(panel.getByRole("button", { name: "Save schedule" }));
+    expect(await panel.findByText("Schedule saved.")).toBeVisible();
+    expect(mocks.schedule).toHaveBeenLastCalledWith("firm", { action: "save", source_run: "s1", revision: 0, frequency: "weekly", day: 5,
+        time: "09:00", time_zone: "America/Toronto" });
+    const row = within(panel.getByRole("listitem", { name: "Purchase · Notice check" }));
+    expect(row.getByText("Every Friday at 09:00 · America/Toronto")).toBeVisible();
+    // The zone's own clock, whatever the reader's zone is.
+    expect(row.getByText(/Jan 8, 2027/)).toHaveTextContent(/9:00.AM/);
+    fireEvent.click(row.getByRole("button", { name: /^Pause/ }));
+    await waitFor(() => expect(mocks.schedule).toHaveBeenLastCalledWith("firm", { action: "pause", source_run: "s1", revision: 2 }));
+});
+
+it("says why a schedule stopped, links its reviews and asks before deleting", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.read.mockResolvedValue({ ...installed, schedules_stopped: 2 });
+    mocks.schedules.mockResolvedValue({ setups: [], schedules: [
+        scheduleRow({ paused: "evidence_changed", next_at: null, events: [
+            { id: 2, event: "stopped", due_at: "2027-01-08T14:00:00Z", reason: "evidence_changed", at: "2027-01-08T14:00:05Z", run: null },
+            { id: 1, event: "started", due_at: "2027-01-01T14:00:00Z", reason: null, at: "2027-01-01T14:00:05Z",
+                run: { id: "r1", product_id: "p1", version_id: "v1", status: "completed" } }] }),
+        scheduleRow({ source_run: "s2", paused: "access", next_at: null, matter: null, project_id: null, task: null })] });
+    mocks.schedule.mockRejectedValue(new Error("changed"));
+    mocks.params = new URLSearchParams("view=runs");
+    render(<AgentWorkspacePage />);
+    const row = within(await screen.findByRole("listitem", { name: "Purchase · Notice check" }));
+    expect(screen.getByRole("link", { name: /Tasks & Runs/ })).toHaveAccessibleDescription("2 stopped");
+    expect(row.getByText(/playbook changed/)).toBeVisible();
+    expect(row.getByRole("link", { name: "Open run", hidden: true })).toHaveAttribute("href", "/projects/a/agents?notice=r1&product=p1&version=v1");
+    // Without access to the Matter it can only be deleted.
+    const lost = within(screen.getByRole("listitem", { name: "A Matter you can no longer edit" }));
+    expect(lost.getAllByRole("button").map(el => el.textContent)).toEqual(["Delete"]);
+    fireEvent.click(lost.getByRole("button"));
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    fireEvent.click(lost.getByRole("button", { name: "Confirm delete" }));
+    expect(await screen.findByRole("button", { name: "Reload schedules" })).toBeVisible();
+    expect(mocks.schedule).toHaveBeenCalledExactlyOnceWith("firm", { action: "delete", source_run: "s2", revision: 2 });
 });
 
 it("compares two versions on the same examples and marks the differences", async () => {

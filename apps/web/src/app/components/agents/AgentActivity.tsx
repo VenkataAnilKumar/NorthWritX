@@ -47,7 +47,7 @@ function ActivityDialog({ workspace }: { workspace: string }) {
     </div>;
 }
 
-export function runPath(run: LibraryRun) {
+export function runPath(run: Pick<LibraryRun, "id" | "agent" | "project_id" | "product_id" | "version_id">) {
     const params = run.agent === "contract" ? new URLSearchParams({
         notice: run.id, product: run.product_id!, version: run.version_id!,
     }) : new URLSearchParams({ run: run.id });

@@ -621,9 +621,101 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                         then raise exception 'shared setups are exposed or unaudited'; end if; end; $$;`);
                 });
                 await send("test", 4);
-                await send("enable", 4);
+                const schedules = "/agent-library/schedules?workspace=" + orgA.id;
+                const plan = (body, code = 200, user = a) => call(user, schedules, { source_run: run.id, ...body }, "POST", [code]);
+                // Moves the planned time into the past, then lets two workers race for it.
+                const due = async ago => {
+                    sql(`update public.notice_schedules set next_at=now()-interval '${ago}' where source_run='${run.id}'`);
+                    sql("select public.dispatch_notice_schedule(); select public.dispatch_notice_schedule();");
+                    const [row] = (await call(a, schedules)).schedules;
+                    return { row, last: row.events[0] };
+                };
+                let scheduledRun;
+                await check("A schedule starts one private review through the manual path and stops with a reason", async () => {
+                    const timing = { action: "save", revision: 0, frequency: "weekly", day: 1, time: "09:00", time_zone: "America/Toronto" };
+                    await plan(timing, 409);
+                    await send("enable", 4);
+                    assert.deepEqual((await call(a, schedules)).setups.map(row => [row.source_run, row.matter]), [[run.id, matterA.name]]);
+                    for (const wrong of [{ time_zone: "Mars/Base" }, { time_zone: "+05:00" }, { time: "9:00" }, { day: 8 }, { frequency: "hourly" }, { actor: b.id }])
+                        await plan({ ...timing, ...wrong }, 400);
+                    await plan(timing, 404, b);
+                    const [saved] = (await plan(timing)).schedules;
+                    const local = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+                        .format(new Date(saved.next_at));
+                    assert.match(local, /Mon.*09:00/);
+                    assert(Date.parse(saved.next_at) > Date.now());
+                    await plan(timing, 409);
+                    assert.deepEqual((await call(a, schedules)).setups, []);
+                    assert.deepEqual((await call(a, "/agent-library/schedules?workspace=personal")).schedules, []);
+
+                    let { row, last } = await due("1 minute");
+                    assert.equal(last.event, "started");
+                    assert.equal(row.events.filter(event => event.event === "started").length, 1);
+                    assert(Date.parse(row.next_at) > Date.now());
+                    const scheduled = await until("scheduled review", async () => {
+                        const found = await call(a, path + "/notice-runs/" + last.run.id);
+                        return found.status === "review" && found;
+                    });
+                    assert.deepEqual(scheduled.handoff, (await call(a, routeRun)).handoff);
+                    assert.equal(scheduled.report_id, null);
+                    scheduledRun = scheduled.id;
+                    const manual = await call(a, library);
+                    assert(manual.pending.some(item => item.id === scheduled.id));
+                    // An undecided review holds the next one. A time missed by over an hour starts nothing.
+                    ({ last } = await due("2 minutes"));
+                    assert.deepEqual([last.event, last.run], ["waiting", null]);
+                    await call(a, path + "/notice-runs/" + scheduled.id + "/decisions", { action: "cancel", revision: 1 });
+                    ({ last } = await due("2 hours"));
+                    assert.deepEqual([last.event, last.run], ["missed", null]);
+
+                    const { policy } = manual;
+                    const stop = await call(a, library, { action: "policy", policy_revision: policy.revision, withdrawn: ["notice-report@1"] });
+                    ({ row, last } = await due("1 minute"));
+                    assert.deepEqual([row.paused, row.next_at, last.event, last.reason, last.run], ["agent_withdrawn", null, "stopped", "agent_withdrawn", null]);
+                    assert.equal((await call(a, library)).schedules_stopped, 1);
+                    await plan({ action: "resume", revision: row.revision }, 403);
+                    await call(a, library, { action: "policy", policy_revision: stop.policy.revision, withdrawn: policy.withdrawn });
+                    await plan({ action: "resume", revision: row.revision - 1 }, 409);
+                    [row] = (await plan({ action: "resume", revision: row.revision })).schedules;
+                    [row] = (await plan({ action: "pause", revision: row.revision })).schedules;
+                    assert.equal(row.paused, "owner");
+                    assert.equal((await call(a, library)).schedules_stopped, 0);
+                    [row] = (await plan({ ...timing, revision: row.revision, frequency: "monthly", day: 28 })).schedules;
+                    assert.deepEqual([row.paused, row.frequency, row.day], [null, "monthly", 28]);
+
+                    // An archived Matter, a changed setup and a withdrawn version each stop it at the planned time.
+                    const stops = (change, reason) => sql(`begin;
+                        update public.notice_schedules set next_at=now()-interval '1 second' where source_run='${run.id}';
+                        ${change};
+                        select public.dispatch_notice_schedule();
+                        do $$ begin if (select paused from public.notice_schedules where source_run='${run.id}') is distinct from '${reason}'
+                            then raise exception 'expected ${reason}'; end if; end; $$;
+                        rollback;`);
+                    stops(`update public.projects set archived_at=now() where id='${matterA.id}'`, "access");
+                    stops(`update public.notice_agents set state='draft',revision=5 where source_run='${run.id}'`, "setup_changed");
+                    stops(`update public.agent_presets set suspended_at=now() where id=(select preset_id from public.agent_preset_copies where source_run='${run.id}')`, "version_unavailable");
+                    // Clocks that skip 02:30 run it at 03:30. Clocks that repeat 01:30 run it once.
+                    sql(`do $$ begin
+                        if public.next_notice_schedule('daily','02:30',null,'America/Toronto','2027-03-13 12:00-05')<>'2027-03-14 03:30-04'
+                            or public.next_notice_schedule('daily','01:30',null,'America/Toronto','2027-11-06 12:00-04')<>'2027-11-07 01:30-05'
+                            or public.next_notice_schedule('daily','01:30',null,'America/Toronto','2027-11-07 01:30-05')<>'2027-11-08 01:30-05'
+                            or public.next_notice_schedule('daily','09:00',null,'America/Toronto','2027-03-13 09:00-05')<>'2027-03-14 09:00-04'
+                            then raise exception 'clock change'; end if;
+                        if has_table_privilege('service_role','public.notice_schedules','SELECT') or has_table_privilege('authenticated','public.notice_schedule_events','SELECT')
+                            or has_function_privilege('authenticated','public.dispatch_notice_schedule()','EXECUTE')
+                            or has_function_privilege('authenticated','public.notice_schedules(uuid,uuid,jsonb)','EXECUTE')
+                            then raise exception 'schedules are exposed'; end if;
+                    end; $$;`);
+                });
                 await call(a, "/playbooks/" + book.id, { content: { name: bookName, rules: [] } }, "PUT");
                 await send("run", 4, { request_id: randomUUID() }, 409);
+                await check("Changed evidence stops a schedule, and deleting it keeps its reviews", async () => {
+                    const { row } = await due("1 minute");
+                    assert.equal(row.paused, "evidence_changed");
+                    await plan({ action: "resume", revision: row.revision }, 409);
+                    assert.deepEqual((await plan({ action: "delete", revision: row.revision })).schedules, []);
+                    assert.equal((await call(a, path + "/notice-runs/" + scheduledRun)).status, "cancelled");
+                });
                 const version = (await call(a, route)).find(row => row.source_run === run.id).preset_revision;
                 const used = (await call(a, library)).versions.find(row => row.revision === version);
                 await call(a, library, { action: "retire", preset_id: used.id });

@@ -1208,6 +1208,22 @@ export type FirmRelease = {
     reason: string | null; submitted_at: string; decided_at: string | null; version: number | null;
 };
 export type FirmReview = FirmSetup & Omit<FirmRelease, "version"> & { decided_by: string | null };
+export type NoticeSchedule = {
+    source_run: string; revision: number; frequency: "daily" | "weekdays" | "weekly" | "monthly"; time: string; day: number | null; time_zone: string;
+    next_at: string | null;
+    /** Null while active. "owner" when paused by hand, otherwise why the server stopped it. */
+    paused: "owner" | "access" | "agent_withdrawn" | "version_unavailable" | "evidence_changed" | "setup_changed" | null;
+    /** Null once its owner can no longer edit the Matter. */
+    matter: string | null; project_id: string | null; task: string | null;
+    events: { id: number; event: "saved" | "paused" | "resumed" | "started" | "waiting" | "missed" | "failed" | "stopped";
+        due_at: string | null; reason: string | null; at: string;
+        run: { id: string; product_id: string; version_id: string; status: string } | null }[];
+};
+export type NoticeSchedules = { schedules: NoticeSchedule[]; setups: { source_run: string; task: string; matter: string }[] };
+export type NoticeScheduleAction =
+    | { action: "pause" | "resume" | "delete"; source_run: string; revision: number }
+    | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "daily" | "weekdays" }
+    | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "weekly" | "monthly"; day: number };
 /** One saved version on the fixed synthetic examples, under the current firm policy. */
 export type AgentEvaluation = {
     preset_id: string; revision: number; example_set: string; elapsed_ms: number; at: string;
@@ -1235,6 +1251,8 @@ export type AgentLibrary = {
     memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; version_events?: AgentVersionEvent[];
     /** Null in a personal workspace. Reviews are null unless the reader can decide them. */
     firm?: { listings: FirmListing[]; mine: FirmRelease[]; reviews: FirmReview[] | null } | null;
+    /** Your schedules the server stopped. */
+    schedules_stopped?: number;
     evaluations?: AgentEvaluation[]; examples?: (BuilderInput["sample"] & { id: string })[]; copied_to: string | null;
 };
 export type AgentLibraryAction =
