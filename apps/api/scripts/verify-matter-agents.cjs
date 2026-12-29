@@ -432,10 +432,87 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 assert.equal(result.report_id, null);
                 await send("disable", 3);
                 await send("run", 3, { request_id: randomUUID() }, 409);
+                await check("A suspended version stops its work until it is resumed, and every change is recorded", async () => {
+                    const starter = { action: "install", resource: "contract-notice@1" };
+                    const change = (body, code = 200, user = a) => call(user, library, body, "POST", [code]);
+                    const versions = (await change(starter)).versions;
+                    const [latest, middle, first] = versions;
+                    assert.deepEqual(versions.map(v => [v.revision, v.state]), [[3, "released"], [2, "released"], [1, "released"]]);
+                    const act = (action, version, extra = {}) => ({ action, preset_id: version.id, ...extra });
+                    await change(act("suspend", latest), 400);
+                    await change(act("resume", latest), 409);
+                    await change(act("suspend", latest, { reason: "Wrong ceiling" }), 404, b);
+                    const both = await Promise.all([1, 2].map(() => call(a, library, act("suspend", latest, { reason: "Wrong ceiling" }), "POST", [200, 409])));
+                    assert.equal(both.filter(row => row.versions).length, 1);
+                    let held = await call(a, routeRun);
+                    assert.equal(held.suspended, true);
+                    assert.equal(held.status, "review");
+                    assert.equal(held.report, null);
+                    assert.equal(held.finding, null);
+                    assert.equal(held.checkpoint, null);
+                    await call(a, routeRun + "/decisions", { action: "save", revision: 1, checkpoint: result.checkpoint }, "POST", [409]);
+                    await send("test", 4, {}, 409);
+                    await change({ action: "copy", revision: 3, preset_id: latest.id, source_run: run.id }, 409);
+                    await change({ action: "restore", revision: 3, preset_id: latest.id }, 409);
+                    // The worker checks before it loads evidence, and again before it stores a report.
+                    sql(`begin;
+                        do $$ declare job uuid; claimed timestamptz := clock_timestamp(); begin
+                            insert into public.db_jobs(kind,status,attempts,claimed_at) values('contract.notice','running',1,claimed) returning id into job;
+                            update public.agent_runs set status='running',job_id=job where id='${started.run_id}';
+                            if public.prepare_notice_run(job,1,claimed,null) is not null then raise exception 'suspended version loaded'; end if;
+                            if not exists(select 1 from public.agent_runs where id='${started.run_id}' and status='partial'
+                                and events->-1->>'event'='version_suspended') then raise exception 'suspension did not stop the run'; end if;
+                        end; $$;
+                        rollback;`);
+                    await change(act("resume", latest));
+                    held = await call(a, routeRun);
+                    assert.equal(held.suspended, false);
+                    assert.equal(held.checkpoint, result.checkpoint);
+                    assert.equal(held.report, result.report);
+
+                    // Retiring stops new work only. Its settings can still become a new version or draft.
+                    await change(act("retire", first, { reason: "Superseded" }));
+                    await change(act("resume", first), 409);
+                    await change(act("suspend", first, { reason: "Too late" }), 409);
+                    const back = await change({ action: "restore", revision: 3, preset_id: first.id });
+                    assert.deepEqual(back.versions.map(v => [v.revision, v.state]),
+                        [[4, "released"], [3, "released"], [2, "released"], [1, "retired"]]);
+                    const cloned = (await change({ action: "clone", revision: 4, preset_id: middle.id })).draft;
+                    assert.equal(cloned.name, ("Copy of " + middle.name).slice(0, 80));
+                    assert.equal(cloned.result, null);
+                    assert.deepEqual(cloned.workflow, middle.workflow);
+                    await change({ action: "clone", revision: 4, preset_id: middle.id }, 409);
+                    await change({ action: "save", revision: 4, draft_id: cloned.id }, 409);
+                    // A faulty version can be stopped while a draft is open.
+                    await change(act("suspend", middle, { reason: "Checking terms" }));
+                    // Retiring a suspended version keeps its reviews stopped.
+                    await change(act("retire", middle));
+                    await change(act("resume", middle), 409);
+                    const events = (await change({ action: "discard", revision: 4, draft_id: cloned.id })).version_events;
+                    assert.deepEqual(events.map(e => [e.event, e.revision, e.reason]), [
+                        ["retired", 2, null], ["suspended", 2, "Checking terms"], ["cloned", 2, null], ["rolled_back", 4, null],
+                        ["retired", 1, "Superseded"], ["resumed", 3, null], ["suspended", 3, "Wrong ceiling"],
+                        ["rolled_back", 3, null], ["released", 2, null], ["released", 1, null]]);
+                    assert.equal(events[3].source_revision, 1);
+                    assert.equal(events[9].test.status, "passed");
+                    assert.deepEqual((await call(a, "/agent-library?workspace=personal")).version_events, []);
+                    // Refusals are kept too, but a stranger cannot write to the firm's history.
+                    sql(`do $$ begin
+                        if (select count(*) from public.audit_events where action='agent.version.denied' and user_id='${a.id}') < 8
+                            then raise exception 'missing refusals'; end if;
+                        if exists(select 1 from public.audit_events where action='agent.version.denied' and user_id='${b.id}')
+                            then raise exception 'outsider recorded'; end if;
+                    end; $$;`);
+                });
                 await send("test", 4);
                 await send("enable", 4);
                 await call(a, "/playbooks/" + book.id, { content: { name: bookName, rules: [] } }, "PUT");
                 await send("run", 4, { request_id: randomUUID() }, 409);
+                const version = (await call(a, route)).find(row => row.source_run === run.id).preset_revision;
+                const used = (await call(a, library)).versions.find(row => row.revision === version);
+                await call(a, library, { action: "retire", preset_id: used.id });
+                assert.equal((await send("run", 4, { request_id: randomUUID() }, 409)).code, "version_unavailable");
+                assert.equal((await call(a, route)).find(row => row.source_run === run.id).version_state, "retired");
             });
             return;
         }

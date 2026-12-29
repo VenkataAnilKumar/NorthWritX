@@ -16,6 +16,7 @@ import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/compo
 import { TABLE_CHECKBOX_CLASS } from "../shared/TablePrimitive";
 import { ModalTextarea } from "../modals/ModalTextarea";
 import { NoticeTools } from "./NoticeTools";
+import { NoticeVersions } from "./NoticeVersions";
 import { AttemptsField, NoticeTeamFields, criticNames, draftingNames, withdrawnChoices } from "./NoticeTeam";
 import { daysLabel, NoticeComparison } from "./NoticeComparison";
 import { NorthWritApiError } from "@/app/lib/northwritApi";
@@ -50,7 +51,7 @@ const lockedRules = [
     { icon: ServerOff, title: "No model or external service", description: "Checks follow fixed rules inside NorthWrit." },
 ];
 
-const emptyPages = { instructions: null, knowledge: null, skills: null, tools: null, guardrails: null };
+const emptyPages = { instructions: null, knowledge: null, skills: null, tools: null, guardrails: null, versions: null };
 
 type StudioProps = {
     /** Shows one Builder page at a time. Without it the whole form is on one page. */
@@ -81,6 +82,8 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
         void change(action, error => {
             if (error instanceof NorthWritApiError && error.code === "agent_withdrawn")
                 setValidation(userFacingApiError(error, "An administrator has withdrawn part of this setup."));
+            else if (error instanceof NorthWritApiError && error.code === "version_unavailable")
+                setValidation(userFacingApiError(error, "This version is suspended or retired."));
             else if (lostLibraryAccess(error)) unavailable();
             else if (error instanceof NorthWritApiError && error.status === 400) {
                 setValidation(userFacingApiError(error, "Check your settings and try again."));
@@ -234,16 +237,19 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             <p className="font-medium">{latest.name} · Version {latest.revision}</p>
             <p>Minimum excess · {latest.minimum_days} days</p>
             {latest.workflow && <p>{draftingNames[latest.workflow.team.drafting]} · {criticNames[latest.workflow.team.critic]}</p>}
-            {sources.length ? <NoticeCopy preset={latest} sources={sources} change={change} busy={busy || !!preview || dirty} />
+            {latest.state === "suspended" || latest.state === "retired" ? <p>This version is {latest.state}. {section
+                ? <><Link className={link} href={buildAgentProfileTabPath("versions")}>Open Versions</Link> to use it or another one.</> : "Save a new version to copy it."}</p>
+                : sources.length ? <NoticeCopy preset={latest} sources={sources} change={change} busy={busy || !!preview || dirty} />
                 : <p>No eligible review yet. <Link className={link} href="/agents?view=overview&start=contract">Start a Contract Review</Link> and return here when the private report is ready. No sharing is required.</p>}
             {preview ? <p>Finish the preview before copying or restoring.</p>
                 : dirty && <p>Save a new version or discard the draft before copying or restoring.</p>}
-            {data.versions.length > 1 && <>
+            {section ? <p><Link className={link} href={buildAgentProfileTabPath("versions")}>See all versions</Link></p>
+                : data.versions.length > 1 && <>
                 <FieldLabel htmlFor="preset-history">Previous versions</FieldLabel>
                 <select id="preset-history" disabled={busy || !!preview || dirty} value={restore}
                     className={FORM_CONTROL_GLASS_CLASS + " h-10"} onChange={event => setRestore(event.target.value)}>
                     <option value="">Choose an earlier version</option>
-                    {data.versions.slice(1).map(version => <option value={version.id} key={version.id}>
+                    {data.versions.slice(1).filter(version => version.state !== "suspended").map(version => <option value={version.id} key={version.id}>
                         {version.revision} · {version.name} · {version.minimum_days} days
                     </option>)}
                 </select>
@@ -334,6 +340,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                         rows={lockedRules.map(row => <ItemRow key={row.title} {...row} tag="Locked" />)} />
                 </>,
                 test: testPage,
+                versions: <NoticeVersions data={data} busy={busy} blocked={!!preview || dirty} write={write} />,
             }} />
     </div></>;
 

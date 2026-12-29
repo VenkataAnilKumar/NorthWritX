@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { checkProjectAccess } from "../../lib/access";
 import { can } from "../../lib/permissions";
-import { AGENT_WITHDRAWN, agentWithdrawn } from "../agent-library/agentLibrary.service";
+import { AGENT_WITHDRAWN, VERSION_UNAVAILABLE, agentWithdrawn, versionUnavailable } from "../agent-library/agentLibrary.service";
 import { memoPilot } from "../research/research.service";
 import type { NoticeAgentDecision, NoticeAgentSource, NoticeAgentResult, MatterAgentPage, MatterAgentRun, NoticeHandoff, NoticeTeam, NoticeIntake, NoticeRun, NoticeRunDecision, NoticeRunSummary } from "@northwrit/contracts";
 import { dbJobsEnabled } from "../../lib/dbq/runner";
@@ -53,6 +53,7 @@ async function operation<T extends NoticeRun | NoticeRunSummary[]>(
         p_run: id, p_action: action, p_data: input,
     });
     if (error?.code === AGENT_WITHDRAWN) return agentWithdrawn();
+    if (error?.code === VERSION_UNAVAILABLE) return versionUnavailable();
     if (error?.code === "P0002" || error?.code === "42501") return failure("not_found", "Review run unavailable.");
     if (error?.code === "P0001" || error?.code === "55P03")
         return failure("conflict", "The review, evidence or decision changed. Reload before continuing.");
@@ -155,6 +156,7 @@ export async function privateNoticeAgents(db: Db, actor: Pick<Context, "projectI
         p_project: actor.projectId, p_actor: actor.userId, p_data: parsed?.data ?? { action: "list" },
     });
     if (error?.code === AGENT_WITHDRAWN) return agentWithdrawn();
+    if (error?.code === VERSION_UNAVAILABLE) return versionUnavailable();
     if (error?.code === "P0002" || error?.code === "42501") return failure("not_found", "Private agent unavailable.");
     if (["P0001", "55P03", "23505"].includes(error?.code ?? ""))
         return failure("conflict", "Check the saved setup, original evidence and test result before continuing.");

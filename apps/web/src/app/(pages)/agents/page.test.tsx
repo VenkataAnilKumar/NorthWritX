@@ -1293,7 +1293,7 @@ it("shows one Builder page at a time and keeps unsaved edits between them", asyn
     expect(pages.getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
         ["/agents?view=builder&section=visual", "Visual Builder"], ["/agents?view=builder&section=instructions", "Instructions"], ["/agents?view=builder&section=knowledge", "Knowledge"],
         ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=tools", "Tools"], ["/agents?view=builder&section=guardrails", "Guardrails"],
-        ["/agents?view=builder&section=test", "Test & Save"],
+        ["/agents?view=builder&section=test", "Test & Save"], ["/agents?view=builder&section=versions", "Versions"],
     ]);
     const current = () => [...screen.getByRole("navigation", { name: "Agents sections" }).querySelectorAll("[aria-current]")]
         .map(el => el.textContent);
@@ -1502,6 +1502,59 @@ it("explains a withdrawn specialist in Builder and Legal Teams and offers the ot
     expect(screen.getByText(/withdrawn Work Product Drafting\. Choose another specialist\./)).toBeVisible();
     fireEvent.change(drafting, { target: { value: "findings-drafting@1" } });
     expect(screen.queryByText(/An administrator has withdrawn/)).toBeNull();
+});
+
+it("suspends, resumes, retires, restores and copies saved versions", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const version = (revision: number, state: string) => ({ id: "v" + revision, revision, state, name: "Preset " + revision,
+        minimum_days: revision, created_at: "2026-12-29T10:00:00Z" });
+    const library = { ...installed, versions: [version(3, "released"), version(2, "suspended"), version(1, "retired")],
+        version_events: [{ id: 1, event: "rolled_back", revision: 3, source_revision: 1, reason: null, actor: "editor@example.test", at: "2026-12-29T10:00:00Z",
+            test: null }] };
+    mocks.read.mockResolvedValue(library);
+    mocks.write.mockResolvedValue(library);
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    render(<AgentWorkspacePage />);
+    const list = within(await screen.findByRole("list", { name: "Versions" }));
+    expect(list.getAllByRole("button").map(el => el.getAttribute("aria-label"))).toEqual([
+        "Suspend version 3", "Retire version 3", "Copy version 3 to a new draft",
+        "Resume version 2", "Retire version 2", "Copy version 2 to a new draft",
+        "Restore version 1 as a new version", "Copy version 1 to a new draft"]);
+    expect(screen.getByText("Version 3 restored from version 1")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version 3" }));
+    const reason = screen.getByRole("textbox", { name: "Reason" });
+    expect(reason).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Suspend version" })).toBeDisabled();
+    fireEvent.change(reason, { target: { value: " Wrong ceiling " } });
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version" }));
+    expect(await screen.findByText("Version suspended.")).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "suspend", preset_id: "v3", reason: "Wrong ceiling" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Retire version 2" }));
+    expect(screen.getByText(/cannot be undone/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Retire version" }));
+    await screen.findByText("Version retired.");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "retire", preset_id: "v2" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy version 1 to a new draft" }));
+    await screen.findByText("Copied to a new private draft.");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "clone", revision: 3, preset_id: "v1" });
+});
+
+it("keeps stopping a version possible while a draft is open", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const versions = [2, 1].map(revision => ({ id: "v" + revision, revision, name: "Preset", minimum_days: 1 }));
+    mocks.read.mockResolvedValue({ ...installed, versions });
+    mocks.params = new URLSearchParams("view=builder&section=guardrails");
+    const view = render(<AgentWorkspacePage />);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Minimum days above the ceiling" }), { target: { value: "5" } });
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("button", { name: "Suspend version 2" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Restore version 1 as a new version" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Copy version 1 to a new draft" })).toBeDisabled();
+    expect(screen.getByText(/Save or discard your changes/)).toBeVisible();
 });
 
 it("lets an editor turn off a withdrawn tool but not turn it back on", async () => {

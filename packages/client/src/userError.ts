@@ -202,6 +202,7 @@ export const CODE_KINDS: Readonly<Record<string, UserErrorKind>> = {
     agent_withdrawn: "forbidden",
     upload_access_revoked: "forbidden",
     // Something else changed first
+    version_unavailable: "conflict",
     review_running: "conflict",
     review_stale: "conflict",
     approval_stale: "conflict",

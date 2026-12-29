@@ -130,6 +130,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             setMessage(({ policy: "Permissions saved.", install: "Added to My Agents.", remove: "Removed from My Agents.",
                 draft: "Private draft saved.", test: "Sample test complete. Draft saved.", discard: "Private draft discarded.",
                 save: "Private version saved.", restore: "Restored as a new version.",
+                clone: "Copied to a new private draft.", suspend: "Version suspended.", resume: "Version resumed.", retire: "Version retired.",
                 copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
             return true;
         } catch (cause) {

@@ -29,13 +29,20 @@ const input = z.object({
 export const AGENT_WITHDRAWN = "NW403";
 export const agentWithdrawn = () => failure("forbidden",
     "An administrator has withdrawn an agent, specialist or tool that this uses.", "agent_withdrawn");
+/** SQLSTATE raised when a suspended or retired version would start or continue work. */
+export const VERSION_UNAVAILABLE = "NW423";
+export const versionUnavailable = () => failure("conflict",
+    "This version is suspended or retired. Choose a released version in Agent Builder.", "version_unavailable");
+const reason = z.string().trim().min(3).max(200).regex(/^[^\u0000-\u001f\uD800-\uDFFF]+$/u);
 const component = z.enum(["notice-report@1", "work-product-drafting@1", "findings-drafting@1", "terms-critic@1", "completeness-critic@1", "notice-change@1"]);
 const command = z.discriminatedUnion("action", [
     z.object({ action: z.enum(["install", "remove"]), resource }).strict(),
     z.object({ action: z.literal("policy"), policy_revision: revision.or(z.literal(0)), withdrawn: z.array(component).max(component.options.length) }).strict(),
     z.object({ action: z.enum(["draft", "test"]), ...base, draft_id: z.string().uuid().nullable(), input }).strict(),
     z.object({ action: z.enum(["save", "discard"]), ...base, draft_id: z.string().uuid() }).strict(),
-    z.object({ action: z.literal("restore"), ...preset }).strict(),
+    z.object({ action: z.enum(["restore", "clone"]), ...preset }).strict(),
+    z.object({ action: z.literal("suspend"), preset_id: preset.preset_id, reason }).strict(),
+    z.object({ action: z.enum(["resume", "retire"]), preset_id: preset.preset_id, reason: reason.optional() }).strict(),
     z.object({ action: z.literal("copy"), ...preset, source_run: z.string().uuid(),
         private_checkpoint: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
 ]) satisfies z.ZodType<AgentLibraryAction>;
@@ -51,7 +58,13 @@ Promise<ServiceResult<AgentLibrary>> {
         p_actor: actor, p_org: org, p_data: parsed?.data ?? { action: "list" },
         p_memo: pilot && memoPilot(pilot, org, actor) ? pilot : null,
     });
+    // The database rolls a refused change back, so record the refusal here. Leave out callers without
+    // access, who must not be able to write to a firm's history.
+    if (error?.code && ["P0001", AGENT_WITHDRAWN, VERSION_UNAVAILABLE].includes(error.code) && parsed && "preset_id" in parsed.data)
+        await recordAudit(db, { userId: actor, userEmail: change?.email, orgId: org, action: "agent.version.denied", status: "failed",
+            detail: { requested: parsed.data.action, version_id: parsed.data.preset_id, code: error.code } });
     if (error?.code === AGENT_WITHDRAWN) return agentWithdrawn();
+    if (error?.code === VERSION_UNAVAILABLE) return versionUnavailable();
     if (error?.code === "P0002" || error?.code === "42501")
         return failure("not_found", "This resource is unavailable in your workspace.");
     if (["P0001", "55P03", "23505"].includes(error?.code ?? ""))

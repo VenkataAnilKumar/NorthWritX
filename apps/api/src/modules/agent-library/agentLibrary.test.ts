@@ -94,6 +94,25 @@ it("accepts only known components in a firm's policy and records each real chang
     expect(audit).toHaveBeenCalledOnce();
 });
 
+it("checks version changes and records a refused one", async () => {
+    const id = "10000000-0000-4000-8000-000000000002";
+    const suspend = { action: "suspend", preset_id: id, reason: "Wrong ceiling" };
+    for (const input of [{ ...suspend, reason: undefined }, { ...suspend, reason: "no" }, { ...suspend, reason: "x".repeat(201) },
+        { ...suspend, actor: "other" }, { action: "clone", preset_id: id }, { action: "retire", preset_id: "v1" }])
+        expect(await agentLibrary(db, "user", "firm", { input })).toMatchObject({ kind: "validation" });
+    expect(rpc).not.toHaveBeenCalled();
+    for (const input of [suspend, { action: "resume", preset_id: id }, { action: "clone", preset_id: id, revision: 2 }])
+        expect(await agentLibrary(db, "user", "firm", { input })).toMatchObject({ ok: true });
+    rpc.mockResolvedValueOnce({ error: { code: "P0002" } });
+    expect(await agentLibrary(db, "outsider", "firm", { input: suspend })).toMatchObject({ kind: "not_found" });
+    expect(audit).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({ error: { code: "NW423" } });
+    expect(await agentLibrary(db, "user", "firm", { input: { action: "restore", revision: 2, preset_id: id } }))
+        .toMatchObject({ kind: "conflict", code: "version_unavailable" });
+    expect(audit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ orgId: "firm", action: "agent.version.denied", status: "failed",
+        detail: { requested: "restore", version_id: id, code: "NW423" } }));
+});
+
 it("tells the user when an administrator has withdrawn part of the review", async () => {
     rpc.mockResolvedValueOnce({ error: { code: "NW403" } });
     expect(await agentLibrary(db, "user", "firm")).toMatchObject({ kind: "forbidden", code: "agent_withdrawn" });

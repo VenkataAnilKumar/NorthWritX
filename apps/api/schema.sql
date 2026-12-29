@@ -14366,6 +14366,9 @@ begin
     -- Checked on load and again before the report is stored, so a withdrawal stops queued and running work.
     r.status := 'partial';
     outcome := 'agent_withdrawn';
+  elsif public.notice_run_suspended(r.id,true) then
+    r.status := 'partial';
+    outcome := 'version_suspended';
   elsif p_report is null then
     return jsonb_build_object('id',r.id,'product_id',r.input->'product_id','version_id',r.input->'version_id',
       'finding',r.input->'finding','handoff',r.input->'handoff','goal',r.input->'goal');
@@ -14418,6 +14421,7 @@ declare
   expired boolean;
   saved jsonb;
   withdrawn text[];
+  suspended boolean;
   visible boolean;
   definition_v1 constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
     "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
@@ -14482,6 +14486,7 @@ begin
   if p_action='retry' or (p_action='save' and r.status='review') then
     -- Leave the run unchanged. Restoring the agent inside the review window restores the decision.
     perform public.require_agents(project.org_id,public.notice_requirements(r.input->'handoff'));
+    if public.notice_run_suspended(r.id,true) then raise exception 'version_unavailable' using errcode='NW423'; end if;
   end if;
   if p_action in ('start','delegate') and not current_scope then raise exception 'scope_changed';
   elsif p_action in ('read','start','delegate') then null;
@@ -14538,10 +14543,11 @@ begin
   expired := coalesce(r.status='review' and r.review_until<=clock_timestamp(),false);
   withdrawn := public.agent_withdrawn(project.org_id,public.notice_requirements(r.input->'handoff'),false);
   -- Withhold a prepared report on the same terms as changed evidence.
-  visible := current_scope and not expired and cardinality(withdrawn)=0;
+  suspended := public.notice_run_suspended(r.id,false);
+  visible := current_scope and not expired and cardinality(withdrawn)=0 and not suspended;
   return jsonb_build_object('id',r.id,'created_at',r.created_at,'status',r.status,
     'revision',r.revision,'events',r.events,'handoff',r.input->'handoff','report_id',r.report_id,'current_scope',current_scope,
-    'expired',expired,'withdrawn',to_jsonb(withdrawn),
+    'expired',expired,'withdrawn',to_jsonb(withdrawn),'suspended',suspended,
     'reviewer_instructions',case when visible and r.status='review' then
       (select v.workflow->>'instructions' from public.notice_agent_launches l
        join public.agent_preset_copies c on c.source_run=l.source_run
@@ -15119,6 +15125,7 @@ begin
     return (select coalesce(jsonb_agg(row_data order by created_at desc),'[]'::jsonb)
       from (select r.id as source_run,r.created_at,
           case when r.status='review' then r.review_until end as private_until,a.revision,a.task,a.minimum_days,a.state,v.workflow,v.revision as preset_revision,
+          case when v.retired_at is not null then 'retired' when v.suspended_at is not null then 'suspended' end as version_state,
           r.input->>'product_id' as product_id,r.input->>'version_id' as version_id
         from public.agent_runs r left join public.notice_agents a on a.source_run=r.id
         left join public.agent_preset_copies c on c.source_run=a.source_run
@@ -15160,6 +15167,12 @@ begin
   if action in ('save','test','enable','run') then
     perform public.require_agents(matter.org_id,
       public.notice_requirements(coalesce(procedure_config->'team',original.input->'handoff')));
+    perform 1 from public.agent_presets v join public.agent_preset_copies c on c.preset_id=v.id
+      where c.source_run=source for share of v;
+    if exists(select 1 from public.agent_presets v join public.agent_preset_copies c on c.preset_id=v.id
+      where c.source_run=source and (v.suspended_at is not null or v.retired_at is not null)) then
+      raise exception 'version_unavailable' using errcode='NW423';
+    end if;
   end if;
   if action in ('save','copy') then
     insert into public.notice_agents(source_run,revision,task,minimum_days,state)
@@ -15256,6 +15269,44 @@ alter table public.agent_preset_copies enable row level security;
 revoke all on public.agent_installations,public.agent_presets,public.agent_preset_copies
   from public,anon,authenticated,service_role;
 
+-- Migration date: 2026-12-29
+-- A suspended version stops new, queued and waiting work. A retired one only stops new work.
+-- Retiring keeps the suspension, so stopped work cannot continue through retirement.
+alter table public.agent_presets add column if not exists suspended_at timestamptz;
+alter table public.agent_presets add column if not exists retired_at timestamptz;
+
+-- One row per version change, with the sample test that allowed a release.
+create table if not exists public.agent_version_events (
+  id bigint generated always as identity primary key,
+  installation_id uuid not null references public.agent_installations(id) on delete cascade,
+  preset_id uuid not null references public.agent_presets(id) on delete cascade,
+  actor_id uuid references auth.users(id) on delete set null,
+  event text not null check (event in ('released','rolled_back','suspended','resumed','retired','cloned')),
+  source_revision integer,
+  reason text check (length(reason) between 3 and 200),
+  test jsonb,
+  policy_revision integer,
+  at timestamptz not null default clock_timestamp()
+);
+create index if not exists agent_version_events_installation on public.agent_version_events(installation_id,id desc);
+alter table public.agent_version_events enable row level security;
+revoke all on public.agent_version_events from public,anon,authenticated,service_role;
+
+-- Pass p_lock before protected work. The caller then finishes before a suspension, or sees it.
+create or replace function public.notice_run_suspended(p_run uuid,p_lock boolean)
+returns boolean language plpgsql security invoker set search_path='' as $$
+declare
+  version uuid;
+begin
+  select c.preset_id into version from public.notice_agent_launches l
+    join public.agent_preset_copies c on c.source_run=l.source_run where l.run_id=p_run;
+  if version is null then return false; end if;
+  if p_lock then perform 1 from public.agent_presets where id=version for share; end if;
+  return exists(select 1 from public.agent_presets where id=version and suspended_at is not null);
+end;
+$$;
+revoke all on function public.notice_run_suspended(uuid,boolean) from public,anon,authenticated,service_role;
+
 create or replace function public.agent_library(p_actor uuid,p_org uuid,p_memo uuid,p_data jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -15276,6 +15327,8 @@ declare
   overview jsonb;
   policy public.agent_policies%rowtype;
   next_policy text[];
+  version_event text;
+  source_revision integer;
   can_manage boolean := false;
   contract constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
     "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
@@ -15315,7 +15368,24 @@ begin
     update public.agent_installations set removed_at=clock_timestamp()
       where actor_id=p_actor and org_id is not distinct from p_org
         and resource=resource_key and removed_at is null;
-  elsif op in ('draft','test','discard','save','restore','copy') then
+  elsif op in ('suspend','resume','retire') then
+    select * into strict installation from public.agent_installations
+      where actor_id=p_actor and org_id is not distinct from p_org
+        and resource='contract-notice@1' and removed_at is null for update;
+    select * into strict preset from public.agent_presets
+      where id=(p_data->>'preset_id')::uuid and installation_id=installation.id for update;
+    -- An open draft never blocks these. Stopping a faulty version must always be possible.
+    if preset.retired_at is not null or (op='suspend' and preset.suspended_at is not null)
+      or (op='resume' and preset.suspended_at is null) then raise exception 'stale_version'; end if;
+    if op='resume' then
+      perform public.require_agents(p_org,case when preset.workflow is null then array['notice-report@1']
+        else public.notice_requirements(preset.workflow->'team') end);
+    end if;
+    update public.agent_presets set
+      suspended_at=case op when 'suspend' then clock_timestamp() when 'resume' then null else suspended_at end,
+      retired_at=case when op='retire' then clock_timestamp() end where id=preset.id;
+    version_event := case op when 'suspend' then 'suspended' when 'resume' then 'resumed' else 'retired' end;
+  elsif op in ('draft','test','discard','save','restore','clone','copy') then
     select * into strict installation from public.agent_installations
       where actor_id=p_actor and org_id is not distinct from p_org
         and resource='contract-notice@1' and removed_at is null for update;
@@ -15366,17 +15436,36 @@ begin
         perform public.require_agents(p_org,public.notice_requirements(candidate#>'{workflow,team}'));
         if candidate#>>'{result,status}' is distinct from 'passed' then raise exception 'test_required'; end if;
         insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
-          values(installation.id,candidate->>'name',(candidate->>'minimum_days')::integer,active_revision+1,candidate->'workflow');
+          values(installation.id,candidate->>'name',(candidate->>'minimum_days')::integer,active_revision+1,candidate->'workflow')
+          returning * into preset;
+        version_event := 'released';
+        outcome := (candidate->'result')||jsonb_build_object('sample',candidate->'sample');
       end if;
       update public.agent_installations set builder_draft=null where id=installation.id;
     else
       select * into strict preset from public.agent_presets
         where id=(p_data->>'preset_id')::uuid and installation_id=installation.id;
-      if op='restore' then
+      -- Resume a suspended version instead, so its history shows who lifted the stop.
+      if op in ('restore','copy') and preset.suspended_at is not null
+        or op='copy' and preset.retired_at is not null then
+        raise exception 'version_unavailable' using errcode='NW423';
+      end if;
+      if op='clone' then
+        -- Settings only. The new draft needs its own test and carries no Matter, grant or approval.
+        update public.agent_installations set builder_draft=jsonb_build_object('id',gen_random_uuid(),
+          'name',left('Copy of '||preset.name,80),'minimum_days',preset.minimum_days,'result',null,
+          'workflow',coalesce(preset.workflow,'{"instructions":"","team":{"drafting":"work-product-drafting@1","critic":"terms-critic@1","max_passes":3}}'),
+          'sample','{"original":30,"amended":47,"ceiling":45,"missing_schedule":false}'::jsonb) where id=installation.id;
+        version_event := 'cloned';
+      elsif op='restore' then
         perform public.require_agents(p_org,case when preset.workflow is null then array['notice-report@1']
           else public.notice_requirements(preset.workflow->'team') end);
         insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
-          values(installation.id,preset.name,preset.minimum_days,active_revision+1,preset.workflow);
+          values(installation.id,preset.name,preset.minimum_days,active_revision+1,preset.workflow)
+          returning id into source_id;
+        source_revision := preset.revision;
+        preset.id := source_id;
+        version_event := 'rolled_back';
       else
         if preset.revision<>active_revision then raise exception 'stale_preset'; end if;
         source_id := (p_data->>'source_run')::uuid;
@@ -15393,6 +15482,11 @@ begin
       end if;
     end if;
   elsif op<>'list' then raise exception 'invalid_action';
+  end if;
+  if version_event is not null then
+    insert into public.agent_version_events(installation_id,preset_id,actor_id,event,source_revision,reason,test,policy_revision)
+      values(installation.id,preset.id,p_actor,version_event,source_revision,p_data->>'reason',outcome,
+        coalesce((select max(l.revision) from public.agent_policies l where l.org_id=p_org),0));
   end if;
 
   -- Apply the same role and exact definition checks as matter_agent_runs.
@@ -15434,10 +15528,18 @@ begin
         and (resource='contract-notice@1' or memo_allowed) order by resource),
     'draft',(select builder_draft from public.agent_installations i where i.actor_id=p_actor
       and i.org_id is not distinct from p_org and i.resource='contract-notice@1' and i.removed_at is null),
-    'versions',array(select jsonb_build_object('id',v.id,'name',v.name,'minimum_days',v.minimum_days,'revision',v.revision,'workflow',v.workflow)
+    'versions',array(select jsonb_build_object('id',v.id,'name',v.name,'minimum_days',v.minimum_days,'revision',v.revision,'workflow',v.workflow,
+        'created_at',v.created_at,'state',case when v.retired_at is not null then 'retired'
+          when v.suspended_at is not null then 'suspended' else 'released' end)
       from public.agent_presets v join public.agent_installations i on i.id=v.installation_id
       where i.actor_id=p_actor and i.org_id is not distinct from p_org and i.removed_at is null
         and i.resource='contract-notice@1' order by v.revision desc limit 20),
+    'version_events',array(select to_jsonb(e) from (
+      select h.id,h.event,h.source_revision,h.reason,h.test,h.at,v.revision,u.email as actor
+      from public.agent_version_events h join public.agent_presets v on v.id=h.preset_id
+      join public.agent_installations i on i.id=h.installation_id left join auth.users u on u.id=h.actor_id
+      where i.actor_id=p_actor and i.org_id is not distinct from p_org and i.removed_at is null
+        and i.resource='contract-notice@1' order by h.id desc limit 20) e),
     'copied_to',matter_id
   );
 end;
@@ -15694,5 +15796,6 @@ insert into public.schema_migrations (filename) values
   ('20261223_02_agent_builder.sql'),
   ('20261227_01_private_review_reuse.sql'),
   ('20261229_01_agent_permissions.sql'),
-  ('20261229_02_agent_tools.sql')
+  ('20261229_02_agent_tools.sql'),
+  ('20261229_03_agent_versions.sql')
 on conflict (filename) do nothing;

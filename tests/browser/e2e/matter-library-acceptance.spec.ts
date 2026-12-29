@@ -282,7 +282,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     if (inboxEnabled) {
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
-            for (const name of ["Visual Builder", "Instructions", "Knowledge", "Skills", "Tools", "Guardrails", "Test & Save"]) {
+            for (const name of ["Visual Builder", "Instructions", "Knowledge", "Skills", "Tools", "Guardrails", "Test & Save", "Versions"]) {
                 await openBuilderPage(name);
                 expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
                 await page.screenshot({ path: test.info().outputPath("agent-page-" + name.split(" ")[0] + "-" + width + ".png"), animations: "disabled" });
@@ -535,8 +535,33 @@ test("install, configure and run a private notice preset through LexHub", async 
         await tool.click();
         await button("Save permissions").click();
         await expect(main.getByText("Restored Change from the original period.")).toBeVisible();
-        await page.getByRole("link", { name: "Back to main menu" }).click();
-        await page.goto(original!, { waitUntil: "domcontentloaded" });
+        // Suspend the version behind the private run, then resume it and open the same report.
+        await sections.getByRole("link", { name: "Agent Builder" }).click();
+        await openBuilderPage("Versions");
+        await button("Suspend version 1").click();
+        await expect(button("Suspend version")).toBeDisabled();
+        await main.getByLabel("Reason").fill("Checking the ceiling");
+        await main.getByLabel("Reason").press("Enter");
+        await expect(main.getByText("Version 1 suspended")).toBeVisible();
+        await expect(main.getByText("Checking the ceiling")).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("agent-versions-suspended.png"), animations: "disabled" });
+        const openRun = async (href: string) => {
+            await sections.getByRole("link", { name: "Tasks & Runs" }).click();
+            const { pathname, search } = new URL(href, page.url());
+            await main.locator(`a[href="${pathname + search}"]`).first().click();
+            await expect(page).toHaveURL(url => url.pathname + url.search === pathname + search, { timeout: 30000 });
+        };
+        await openRun(run);
+        await expect(main.getByText(/You suspended the version that started this review/)).toBeVisible({ timeout: 60000 });
+        await expect(button("Save report to Matter")).toHaveCount(0);
+        await main.getByRole("link", { name: "Agent Builder", exact: true }).click();
+        await button("Resume version 1").click();
+        await button("Resume version").click();
+        await expect(main.getByText("Version 1 resumed")).toBeVisible();
+        await openRun(run);
+        await expect(button("Save report to Matter")).toBeVisible({ timeout: 60000 });
+        await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Agents", exact: true }).click();
+        await openRun(original!);
         await expect(button("Save report to Matter")).toBeVisible({ timeout: 60000 });
     }
     await button("Stop run").click();
