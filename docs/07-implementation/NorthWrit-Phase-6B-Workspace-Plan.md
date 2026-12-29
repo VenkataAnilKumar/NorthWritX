@@ -201,7 +201,7 @@ The inbox build flag enables the sidebar. Opening Agents replaces the menu in th
 
 A reviewer returning to one setting had to find it in a single long form. LobeHub gives each part of an agent its own page and keeps one editing session, with the Builder docked beside it. [LibreChat](https://www.librechat.ai/docs/features/agents) uses one side form. On December 29, 2026 the product owner chose LobeHub for the Builder and Sim for a later visual builder.
 
-With the inbox flag on and Contract Review installed, Agent Builder has five pages listed under it in the sidebar. A page picker replaces that list on phones.
+With the inbox flag on and Contract Review installed, Agent Builder lists these pages under it in the sidebar. The [Visual Builder](#phase-6b8--visual-builder--ag05-and-ag14) was added next. A page picker replaces that list on phones.
 
 | Page | Settings |
 | --- | --- |
@@ -216,6 +216,22 @@ The description panel opens beside the page when there is room and follows it on
 **Acceptance.** Edits survive moving between pages and reach one test request. A blocked test links to the setting that needs attention. Two tabs, a lost response and an unsaved proposal behave as before. There is no horizontal page overflow at 320, 390 and 1440 pixels.
 
 **Verification, December 29, 2026.** All 4,589 web tests, type checking and repository checks passed. The signed-in browser journey passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers, dark mode for these pages and live AI were not checked. No reviewer timing has been collected.
+
+### Phase 6B.8 · Visual Builder · AG05 and AG14
+
+A reviewer could change each setting but could not see where a review stops or which step a setting belongs to. [Harvey](https://help.harvey.ai/articles/workflow-builder) shows a workflow as linked steps, including logic steps. On December 29, 2026 the product owner asked for a visual builder based on [Sim](../../apps/web/src/app/components/agents/sim/README.md) and approved starting it before the pilot. This first part draws the existing Contract Review. The rest of AG14, adding and connecting steps, stays deferred because the server can only run this fixed review.
+
+**Agent Builder → Visual Builder** shows seven steps from Matter evidence to Your decision.
+
+- Selecting a step opens its settings beside the canvas, or below it on narrow screens. They are the same fields as on the other pages and share the same unsaved draft.
+- **Report rule** lists the conditions in the order the server checks them. A missing schedule comes first when Completeness Review is selected, then the minimum days. Each stop leads to **No report**.
+- After a sample test, the canvas highlights the steps it reached and states the result in words. Any edit clears the highlight.
+- Steps cannot be moved, added, removed or reconnected. Nothing new is stored.
+- All steps are buttons in reading order, so the canvas works from the keyboard. [React Flow's own keyboard handling](https://reactflow.dev/learn/advanced-use/accessibility) is turned off because it is for moving nodes.
+
+**Acceptance.** Only stops that the settings apply appear. Each test result follows a line that is on the canvas. A finger drag scrolls the page until the zoom changes.
+
+**Verification, December 29, 2026.** All 4,592 web tests, type checking and repository checks passed. The signed-in browser journey passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. It opened a step from the keyboard, edited it, and followed a passed and a stopped sample test on the canvas. Touch scrolling, dark mode and the 320-pixel canvas were checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
 
 ### Data flow for the first delivery
 

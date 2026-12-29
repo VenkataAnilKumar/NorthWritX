@@ -1,10 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AgentLibrary, AgentLibraryAction, BuilderInput, NoticeTeam } from "@northwrit/contracts";
-import { ArrowRight, BookOpenCheck, FileCheck2, FilePlus2, FileText, FlaskConical, LockKeyhole, Play, Scale, ServerOff, UserRoundCheck } from "lucide-react";
+import { ArrowRight, BookOpenCheck, FileCheck2, FilePenLine, FilePlus2, Files, FileText, FlaskConical, ListChecks, LockKeyhole, Play, Scale, ServerOff, Split, UserRoundCheck } from "lucide-react";
 import type { NoticeProposal } from "@/app/lib/noticeProposal";
+import type { NoticeStep } from "./NoticeCanvas";
+import { PreviewEditor } from "./sim/PreviewEditor";
 import { NoticeCopy } from "./NoticeCopy";
 import { NoticeTask } from "./NoticeTask";
 import { AgentPageIntro } from "./AgentPageIntro";
@@ -27,6 +30,10 @@ const sampleFields = [
     ["original", "Original notice days"], ["amended", "Amended notice days"], ["ceiling", "Playbook ceiling"],
 ] as const;
 
+const NoticeCanvas = dynamic(() => import("./NoticeCanvas"), {
+    ssr: false, loading: () => <p role="status" className="text-muted-foreground">Loading the steps…</p>,
+});
+
 const requiredEvidence = [
     { icon: FileText, title: "Agreement clause", description: "The original notice clause, pinned to one document version." },
     { icon: FilePlus2, title: "Amendment clause", description: "The clause that changes the notice period, pinned to one document version." },
@@ -41,6 +48,8 @@ const lockedRules = [
     { icon: FlaskConical, title: "Tested in each Matter", description: "A copy must pass a test on the Matter's own evidence before you can enable it." },
     { icon: ServerOff, title: "No model, tools or external service", description: "Checks follow fixed rules inside NorthWrit." },
 ];
+
+const emptyPages = { instructions: null, knowledge: null, skills: null, guardrails: null };
 
 type StudioProps = {
     /** Shows one Builder page at a time. Without it the whole form is on one page. */
@@ -103,6 +112,13 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
     }
     // The panel starts open where it fits beside the page.
     const [describe, setDescribe] = useState(() => !!section && window.innerWidth >= 1200);
+    const [step, setStep] = useState<NoticeStep>();
+    const stepHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => { stepHeading.current?.focus(); }, [step]);
+    function closeStep() {
+        document.querySelector<HTMLElement>(`[data-block-id="${step}"]`)?.focus();
+        setStep(undefined);
+    }
     const [restore, setRestore] = useState("");
     const sources = [...(data.private_sources ?? []), ...data.sources];
     const installed = data.installed.includes("contract-notice@1");
@@ -232,6 +248,33 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
         }} />;
     const status = edited ? "Unsaved changes" : draft ? "Private draft" : latest ? "Private version " + latest.revision : "New private preset";
 
+    const teamFields = (only?: "drafting" | "critic") => <NoticeTeamFields team={team} attempts={false} only={only} disabled={locked}
+        change={next => edit({ ...next, comparison: !!next.comparison })} />;
+    const attemptsField = <AttemptsField team={team} disabled={locked} change={next => edit({ max_passes: next.max_passes })} />;
+    const evidenceList = <ToolListGroup title="Required evidence" desc="A review cannot start until all three are chosen in the Matter."
+        rows={requiredEvidence.map(row => <ItemRow key={row.title} {...row} tag="Required" />)} />;
+    const steps = {
+        evidence: { icon: Files, name: "Matter evidence", body: evidenceList },
+        check: { icon: FileCheck2, name: "Evidence Review", body: <p>Checks the two notice clauses you select. This step has no settings.</p> },
+        compare: { icon: BookOpenCheck, name: "Contract Review", body: <>
+            <p>Compares the amendment with your playbook limit.</p>{comparisonField}
+        </> },
+        rule: { icon: Split, name: "Report rule", body: <>
+            <p>Decides whether a report is prepared. The conditions are checked from top to bottom.</p>{minimumField}
+            <p className="text-muted-foreground">A reported missing schedule also stops the review when Completeness Review is the review specialist.</p>
+        </> },
+        draft: { icon: FilePenLine, name: draftingNames[drafting], body: teamFields("drafting") },
+        critic: { icon: ListChecks, name: criticNames[critic], body: <>{teamFields("critic")}{attemptsField}</> },
+        decision: { icon: UserRoundCheck, name: "Your decision", body: <p>The report stays private unless you choose to share it. This step cannot be removed.</p> },
+    };
+    const testPage = <>
+        {name.trim().length < 3 && <p><Link className={link} href={buildAgentProfileTabPath("instructions")}>Name the preset</Link> to run the test.</p>}
+        {!/^\d{1,3}$/.test(days) && <p><Link className={link} href={buildAgentProfileTabPath("guardrails")}>Correct the minimum days</Link> to run the test.</p>}
+        <section className="agent-paper space-y-4"><h3>Test with sample terms</h3>{sampleTest}</section>
+        <section className="agent-paper space-y-4"><h3>Use a saved version</h3>{savedVersions}</section>
+    </>;
+    const openStep = section === "visual" && step ? steps[step] : undefined;
+
     if (section) return <>{recovery}<div hidden={recovering} className="[overflow-wrap:anywhere]">
         <AgentProfileView active={section} name={name.trim() || "New Contract Review preset"} headingRef={heading}
             status={<p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground" role="status">
@@ -242,31 +285,39 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                     Changes applied. <Link className={link} href={buildAgentProfileTabPath("test")}>Test the example</Link> before saving a version.
                 </p>}
             builder={describeTask} builderOpen={describe} disabled={busy || !!preview}
-            onToggleBuilder={() => setDescribe(open => !open)}
-            pages={{
+            onToggleBuilder={() => {
+                setStep(undefined);
+                setDescribe(open => !!openStep || !open);
+            }}
+            detail={openStep && <PreviewEditor headingRef={stepHeading} icon={openStep.icon} name={openStep.name} onClose={closeStep}>
+                {openStep.body}
+            </PreviewEditor>}
+            // The step panel shows the same fields as four of the pages, so only one set is on the page.
+            pages={section === "visual" ? { ...emptyPages, test: testPage, visual: <>
+                <NoticeCanvas days={days} team={team} result={result} selected={step} select={setStep} disabled={busy || !!preview} />
+                <p className="text-muted-foreground">{result ? "Highlighted steps show your last sample test, which "
+                    + (result.status === "passed" ? "would prepare a report. " : result.status === "missing_schedule"
+                        ? "stopped at the missing schedule. " : "was below the minimum. ")
+                    : "Test the example to see which path it takes. "}
+                    <Link className={link} href={buildAgentProfileTabPath("test")}>Open Test & Save</Link></p>
+            </> } : {
+                visual: null,
                 instructions: identityFields,
                 knowledge: <>
-                    <ToolListGroup title="Required evidence" desc="A review cannot start until all three are chosen in the Matter."
-                        rows={requiredEvidence.map(row => <ItemRow key={row.title} {...row} tag="Required" />)} />
+                    {evidenceList}
                     {comparisonField}
                 </>,
                 skills: <>
                     <ToolListGroup title="Always on" rows={fixedSkills.map(row => <ItemRow key={row.title} {...row} tag="Fixed" />)} />
-                    <NoticeTeamFields team={team} attempts={false} disabled={locked}
-                        change={next => edit({ ...next, comparison: !!next.comparison })} />
+                    {teamFields()}
                 </>,
                 guardrails: <>
                     {minimumField}
-                    <AttemptsField team={team} disabled={locked} change={next => edit({ max_passes: next.max_passes })} />
+                    {attemptsField}
                     <ToolListGroup title="Locked" desc="These apply to every Contract Review preset."
                         rows={lockedRules.map(row => <ItemRow key={row.title} {...row} tag="Locked" />)} />
                 </>,
-                test: <>
-                    {name.trim().length < 3 && <p><Link className={link} href={buildAgentProfileTabPath("instructions")}>Name the preset</Link> to run the test.</p>}
-                    {!/^\d{1,3}$/.test(days) && <p><Link className={link} href={buildAgentProfileTabPath("guardrails")}>Correct the minimum days</Link> to run the test.</p>}
-                    <section className="agent-paper space-y-4"><h3>Test with sample terms</h3>{sampleTest}</section>
-                    <section className="agent-paper space-y-4"><h3>Use a saved version</h3>{savedVersions}</section>
-                </>,
+                test: testPage,
             }} />
     </div></>;
 

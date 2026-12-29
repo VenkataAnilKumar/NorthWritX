@@ -1114,7 +1114,7 @@ it("shows one Builder page at a time and keeps unsaved edits between them", asyn
     expect(await screen.findByRole("heading", { name: "Instructions" })).toBeVisible();
     const pages = within(screen.getByRole("group", { name: "Agent Builder" }));
     expect(pages.getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
-        ["/agents?view=builder&section=instructions", "Instructions"], ["/agents?view=builder&section=knowledge", "Knowledge"],
+        ["/agents?view=builder&section=visual", "Visual Builder"], ["/agents?view=builder&section=instructions", "Instructions"], ["/agents?view=builder&section=knowledge", "Knowledge"],
         ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=guardrails", "Guardrails"],
         ["/agents?view=builder&section=test", "Test & Save"],
     ]);
@@ -1144,6 +1144,43 @@ it("shows one Builder page at a time and keeps unsaved edits between them", asyn
         name: "Supplier", minimum_days: 2, workflow: { instructions: "", team: { drafting: "work-product-drafting@1",
             critic: "completeness-critic@1", max_passes: 4, comparison: "notice-change@1" } },
     }) }));
+});
+
+it("edits a review from its steps on the canvas", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    mocks.params = new URLSearchParams("view=builder&section=visual");
+    mocks.read.mockResolvedValue(installed);
+    const view = render(<AgentWorkspacePage />);
+    const canvas = within(await screen.findByRole("group", { name: "Contract Review steps" }));
+    const steps = () => canvas.getAllByRole("button").filter(el => el.hasAttribute("aria-pressed"));
+    expect(steps().map(el => el.querySelector("span > span")?.textContent)).toEqual(["Matter evidence", "Evidence Review",
+        "Contract Review", "Report rule", "Work Product Drafting", "Term Review", "Your decision"]);
+    expect(screen.getByText(/Test the example to see which path/)).toBeVisible();
+
+    fireEvent.click(canvas.getByRole("button", { name: /Report rule/ }));
+    const panel = within(screen.getByRole("region", { name: "Report rule" }));
+    expect(panel.getByRole("heading")).toHaveFocus();
+    fireEvent.change(panel.getByLabelText("Minimum days above the ceiling"), { target: { value: "2" } });
+    expect(canvas.getByText("Under 2 days above limit")).toBeInTheDocument();
+    fireEvent.change(panel.getByLabelText("Minimum days above the ceiling"), { target: { value: "0" } });
+    expect(canvas.queryByText("No report")).toBeNull();
+    fireEvent.change(panel.getByLabelText("Minimum days above the ceiling"), { target: { value: "2" } });
+
+    fireEvent.click(canvas.getByRole("button", { name: /Term Review/ }));
+    const critic = within(screen.getByRole("region", { name: "Term Review" }));
+    expect(critic.queryByLabelText("Drafting specialist")).toBeNull();
+    fireEvent.change(critic.getByLabelText("Review specialist"), { target: { value: "completeness-critic@1" } });
+    expect(canvas.getByText("Schedule missing")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close step" }));
+    expect(canvas.getByRole("button", { name: /Completeness Review/ })).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "Completeness Review" })).toBeNull();
+
+    mocks.params = new URLSearchParams("view=builder&section=guardrails");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("2");
+    expect(mocks.write).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
 });
 
 it("links the test page to the settings that block it", async () => {

@@ -15,6 +15,8 @@ interface AgentProfileViewProps {
   builder: ReactNode;
   builderOpen: boolean;
   disabled?: boolean;
+  /** Settings for the item selected on the page. They take the panel's place while open. */
+  detail?: ReactNode;
   headingRef: Ref<HTMLHeadingElement>;
   name: string;
   notice?: ReactNode;
@@ -28,6 +30,7 @@ const AgentProfileView = ({
   active,
   builder,
   builderOpen,
+  detail,
   disabled,
   headingRef,
   name,
@@ -36,6 +39,7 @@ const AgentProfileView = ({
   pages,
   status,
 }: AgentProfileViewProps) => {
+  const showBuilder = builderOpen && !detail;
   const tab = AGENT_PROFILE_TABS.find(({ value }) => value === active)!;
 
   return (
@@ -46,17 +50,17 @@ const AgentProfileView = ({
         <AgentProfileTabs active={active} />
         <button
           aria-controls="agent-builder-panel"
-          aria-expanded={builderOpen}
+          aria-expanded={showBuilder}
           className="agent-chip ms-auto"
           disabled={disabled}
           type="button"
           onClick={onToggleBuilder}
         >
           <BotMessageSquareIcon aria-hidden size={16} />
-          {builderOpen ? 'Hide description' : 'Describe changes'}
+          {showBuilder ? 'Hide description' : 'Describe changes'}
         </button>
       </div>
-      <div className={styles.columns} data-open={builderOpen}>
+      <div className={styles.columns} data-open={showBuilder || !!detail}>
         <section aria-labelledby="agent-profile-title" className={styles.page}>
           <header>
             <h2 className={styles.title} id="agent-profile-title" ref={headingRef} tabIndex={-1}>
@@ -74,11 +78,12 @@ const AgentProfileView = ({
         <aside
           aria-label="Describe agent"
           className={styles.builder}
-          hidden={!builderOpen}
+          hidden={!showBuilder}
           id="agent-builder-panel"
         >
           {builder}
         </aside>
+        {detail && <div className={styles.builder}>{detail}</div>}
       </div>
     </div>
   );

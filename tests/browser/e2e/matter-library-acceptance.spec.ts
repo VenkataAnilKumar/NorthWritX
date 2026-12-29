@@ -212,12 +212,34 @@ test("install, configure and run a private notice preset through LexHub", async 
     if (inboxEnabled) {
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
-            for (const name of ["Instructions", "Knowledge", "Skills", "Guardrails", "Test & Save"]) {
+            for (const name of ["Visual Builder", "Instructions", "Knowledge", "Skills", "Guardrails", "Test & Save"]) {
                 await openBuilderPage(name);
                 expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
                 await page.screenshot({ path: test.info().outputPath("agent-page-" + name.split(" ")[0] + "-" + width + ".png"), animations: "disabled" });
             }
         }
+    }
+    // Select a step on the canvas by keyboard and by touch-sized layout, then edit it beside the canvas.
+    const canvas = main.getByRole("group", { name: "Contract Review steps" });
+    if (inboxEnabled) {
+        await openBuilderPage("Visual Builder");
+        await expect(canvas.locator("button[aria-pressed]")).toHaveCount(7);
+        await expect(canvas.locator(".react-flow__edge-path")).toHaveCount(7);
+        await canvas.getByRole("button", { name: /Report rule/ }).press("Enter");
+        const panel = main.getByRole("region", { name: "Report rule" });
+        await expect(panel.getByRole("heading")).toBeFocused();
+        await minimum.fill("4");
+        await expect(canvas.getByText("Under 4 days above limit")).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-step-1440.png"), animations: "disabled" });
+        await minimum.fill("2");
+        await panel.getByRole("button", { name: "Close step" }).press("Enter");
+        await expect(canvas.getByRole("button", { name: /Report rule/ })).toBeFocused();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await canvas.getByRole("button", { name: /Findings Drafting/ }).click();
+        await expect(main.getByRole("region", { name: "Findings Drafting" }).getByRole("heading")).toBeInViewport();
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-step-390.png"), animations: "disabled" });
+        await button("Close step").click();
+        await page.setViewportSize({ width: 1440, height: 900 });
     }
     await openBuilderPage("Skills");
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
@@ -325,10 +347,24 @@ test("install, configure and run a private notice preset through LexHub", async 
     await button("Test example").click();
     await expect(main.getByText(/would prepare a report/)).toBeVisible();
     await expect(main.getByText("Change from original (days) · 17")).toBeVisible();
+    if (inboxEnabled) {
+        await openBuilderPage("Visual Builder");
+        await expect(main.getByText(/last sample test, which would prepare a report/)).toBeVisible();
+        await expect(canvas.locator("button[data-on-path=true]")).toHaveCount(7);
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-passed-1440.png"), animations: "disabled" });
+        await openBuilderPage("Test & Save");
+    }
     await main.getByLabel("A schedule is missing").check();
     await expect(button("Save private version")).toBeDisabled();
     await button("Test example").click();
     await expect(main.getByText(/stopped at the missing schedule/)).toBeVisible();
+    if (inboxEnabled) {
+        await openBuilderPage("Visual Builder");
+        await expect(canvas.locator("button[data-on-path=true]")).toHaveCount(4);
+        await expect(canvas.locator("div[data-on-path=true]", { hasText: "No report" })).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-stopped-1440.png"), animations: "disabled" });
+        await openBuilderPage("Test & Save");
+    }
     await expect(button("Save private version")).toBeDisabled();
     await main.getByLabel("A schedule is missing").uncheck();
     await button("Test example").click();

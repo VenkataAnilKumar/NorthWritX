@@ -1,9 +1,9 @@
 // Copyright (c) 2024/06/17 - current LobeHub LLC. All rights reserved.
 // Modified for NorthWrit. See ../README.md and ../LICENSE.
 import type { LucideIcon } from 'lucide-react';
-import { BookOpenIcon, FileTextIcon, FlaskConicalIcon, ShieldCheckIcon, SparklesIcon } from 'lucide-react';
+import { BookOpenIcon, FileTextIcon, FlaskConicalIcon, ShieldCheckIcon, SparklesIcon, WorkflowIcon } from 'lucide-react';
 
-export type AgentProfileTab = 'instructions' | 'knowledge' | 'skills' | 'guardrails' | 'test';
+export type AgentProfileTab = 'visual' | 'instructions' | 'knowledge' | 'skills' | 'guardrails' | 'test';
 
 interface AgentProfileTabOption {
   description: string;
@@ -14,6 +14,12 @@ interface AgentProfileTabOption {
 
 // List a page only once its settings can be saved or tested.
 export const AGENT_PROFILE_TABS: AgentProfileTabOption[] = [
+  {
+    description: 'See how a review runs. Select a step to open its settings.',
+    icon: WorkflowIcon,
+    label: 'Visual Builder',
+    value: 'visual',
+  },
   {
     description: 'Name this preset and leave notes for the person who reviews its reports.',
     icon: FileTextIcon,

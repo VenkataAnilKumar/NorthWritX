@@ -70,7 +70,7 @@ Owners and editors can use agents. Viewers can open the Matter and need editor a
 
 ### Describe a notice review
 
-If your workspace has the Agents sidebar, Agent Builder has five pages: **Instructions**, **Knowledge**, **Skills**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
+If your workspace has the Agents sidebar, Agent Builder has six pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
 
 In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes** if the description is hidden. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
 

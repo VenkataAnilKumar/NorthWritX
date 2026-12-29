@@ -49,12 +49,14 @@ export function AttemptsField({ team, change, disabled }: TeamFieldProps) {
     </div>;
 }
 
-export function NoticeTeamFields({ team, change, disabled, attempts = true }: TeamFieldProps & { attempts?: boolean }) {
+export function NoticeTeamFields({ team, change, disabled, attempts = true, only }: TeamFieldProps & {
+    attempts?: boolean; only?: "drafting" | "critic";
+}) {
     const id = useId();
     return <fieldset disabled={disabled} className="min-w-0 space-y-3 text-sm">
-        <legend className="font-medium">Drafting and review</legend>
-        <div className="grid gap-4 md:grid-cols-2">
-            <div className="min-w-0 space-y-1">
+        <legend className={only ? "sr-only" : "font-medium"}>Drafting and review</legend>
+        <div className={only ? undefined : "grid gap-4 md:grid-cols-2"}>
+            {only !== "critic" && <div className="min-w-0 space-y-1">
                 <FieldLabel htmlFor={id + "-draft"}>Drafting specialist</FieldLabel>
                 <select id={id + "-draft"} className={FORM_CONTROL_GLASS_CLASS} value={team.drafting}
                     onChange={event => change({ ...team, drafting: event.target.value as NoticeTeam["drafting"] })}>
@@ -63,8 +65,8 @@ export function NoticeTeamFields({ team, change, disabled, attempts = true }: Te
                 <p className="text-muted-foreground">{team.drafting === "findings-drafting@1"
                     ? "Include the cited comparison without suggesting wording."
                     : "Suggest wording for counsel when the notice period exceeds the ceiling."}</p>
-            </div>
-            <div className="min-w-0 space-y-1">
+            </div>}
+            {only !== "drafting" && <div className="min-w-0 space-y-1">
                 <FieldLabel htmlFor={id + "-critic"}>Review specialist</FieldLabel>
                 <select id={id + "-critic"} className={FORM_CONTROL_GLASS_CLASS} value={team.critic}
                     onChange={event => change({ ...team, critic: event.target.value as NoticeTeam["critic"] })}>
@@ -73,7 +75,7 @@ export function NoticeTeamFields({ team, change, disabled, attempts = true }: Te
                 <p className="text-muted-foreground">Check claims, citations and the calculation. {team.critic === "completeness-critic@1"
                     ? "Stop if you report a missing schedule."
                     : "Flag any missing schedule you report for counsel."}</p>
-            </div>
+            </div>}
         </div>
         {attempts && <AttemptsField team={team} change={change} />}
     </fieldset>;
