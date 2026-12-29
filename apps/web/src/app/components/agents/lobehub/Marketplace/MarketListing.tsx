@@ -100,4 +100,3 @@ export const MarketRow = ({
     {children && <div className={styles.rowActions}>{children}</div>}
   </li>
 );
-
