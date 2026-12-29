@@ -1172,8 +1172,8 @@ export type NoticeAgentResult = Pick<NoticeAgentSource, "source_run" | "task" | 
     sample?: NoticeReviewResult; run_id?: string;
 };
 
-/** The versioned skill and specialists an administrator can withdraw. */
-export type AgentComponent = "notice-report@1" | NoticeTeam["drafting"] | NoticeTeam["critic"];
+/** The versioned skill, specialists and optional tools an administrator can withdraw. */
+export type AgentComponent = "notice-report@1" | NoticeTeam["drafting"] | NoticeTeam["critic"] | NonNullable<NoticeTeam["comparison"]>;
 export type AgentPolicy = {
     revision: number; withdrawn: AgentComponent[]; can_manage: boolean;
     /** Newest first. Null unless the reader can manage the policy. */

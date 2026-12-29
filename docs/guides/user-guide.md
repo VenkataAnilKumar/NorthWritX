@@ -51,13 +51,13 @@ If preparation is interrupted, use **Retry preparation** while attempts remain. 
 
 Owners and administrators of a firm workspace with the Agents sidebar can open **Agents → Permissions**. Everything is allowed until you change it.
 
-1. Turn off a skill or specialist to withdraw it. The page tells you if Contract Review can no longer run.
+1. Turn off a skill, specialist or tool to withdraw it. The page tells you if Contract Review can no longer run.
 2. Select **Save permissions**. It applies to everyone in the workspace straight away.
 3. To restore it, turn it back on and save again. **Recent changes** shows who changed what.
 
 Withdrawing a part stops queued and running reviews that use it. A report waiting for a decision is withheld. If you restore the part before the review deadline, the decision comes back. Reports already saved to a Matter stay there, and editors can still make their own notice comparison. These permissions do not cover Research Memo.
 
-If a page says an administrator has withdrawn an agent or specialist, choose another specialist or ask your administrator.
+If a page says an administrator has withdrawn an agent, specialist or tool, choose another specialist, turn the tool off in **Agent Builder → Tools** or ask your administrator.
 
 ### Resume a private review
 
@@ -85,7 +85,7 @@ Owners and editors can use agents. Viewers can open the Matter and need editor a
 
 ### Describe a notice review
 
-If your workspace has the Agents sidebar, Agent Builder has six pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
+If your workspace has the Agents sidebar, Agent Builder has seven pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Tools**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. **Tools** lists what each specialist does and has a switch for the one step you can leave out. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
 
 In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes** if the description is hidden. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
 

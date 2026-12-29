@@ -14303,8 +14303,8 @@ revoke all on function public.notice_run_checkpoint(public.agent_runs) from publ
 create table if not exists public.agent_policies (
   org_id uuid not null references public.organizations(id) on delete cascade,
   revision integer not null check (revision>0),
-  withdrawn text[] not null check (array_position(withdrawn,null) is null and withdrawn <@ array[
-    'notice-report@1','work-product-drafting@1','findings-drafting@1','terms-critic@1','completeness-critic@1']),
+  withdrawn text[] not null check (array_position(withdrawn,null) is null and withdrawn <@ array['notice-report@1','work-product-drafting@1',
+    'findings-drafting@1','terms-critic@1','completeness-critic@1','notice-change@1']),
   changed_by uuid references auth.users(id) on delete set null,
   changed_at timestamptz not null default clock_timestamp(),
   primary key (org_id,revision)
@@ -14312,11 +14312,11 @@ create table if not exists public.agent_policies (
 alter table public.agent_policies enable row level security;
 revoke all on public.agent_policies from public,anon,authenticated,service_role;
 
--- The skill and specialists a Contract Review uses. Older handoffs have no critic.
+-- The skill, specialists and optional tools a Contract Review uses. Older handoffs have no critic.
 create or replace function public.notice_requirements(p_team jsonb)
 returns text[] language sql immutable set search_path='' as $$
   select array_remove(array['notice-report@1',coalesce(p_team->>'drafting','work-product-drafting@1'),
-    p_team->>'critic'],null);
+    p_team->>'critic',p_team->>'comparison'],null);
 $$;
 revoke all on function public.notice_requirements(jsonb) from public,anon,authenticated,service_role;
 
@@ -15693,5 +15693,6 @@ insert into public.schema_migrations (filename) values
   ('20261223_01_notice_review_teams.sql'),
   ('20261223_02_agent_builder.sql'),
   ('20261227_01_private_review_reuse.sql'),
-  ('20261229_01_agent_permissions.sql')
+  ('20261229_01_agent_permissions.sql'),
+  ('20261229_02_agent_tools.sql')
 on conflict (filename) do nothing;

@@ -297,6 +297,18 @@ A start or decision and a policy change take a lock on the same organization, so
 
 **Verification, December 29, 2026.** All 4,610 web tests, the API tests, type checking, lint and repository checks passed. The [database exercise](../../apps/api/scripts/verify-matter-agents.cjs) passed on a fresh schema and on one upgraded from the previous release. It covered members, another firm's user, a personal workspace, two administrators saving at once, and withdrawals before a start, while queued, while running and while a report waited. The signed-in library journey passed with both switches on, with only LexHub on and with both off. The team journey passed with both on. Each used real Postgres, permissions and a production web build with synthetic Matters in Linux Chromium. With the inbox flag on, the library journey withdrew the skill from the keyboard, found the waiting report withheld in its Matter, restored the skill and saw the report return. Its first run failed because the new steps reloaded the app too often and reached the API request limit. The test now uses links and Back, and the limit is unchanged. Dark mode was not checked for this page. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
 
+### Phase 6B.12 · Tools · AG05 and AS05
+
+**Problem.** An editor could not see what each specialist may do, and an administrator could stop a whole specialist but not one operation. [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet) recommends an allow list for each tool. [Harvey](https://eu.help.harvey.ai/release-notes/simplified-sharing-in-agent-builder) documents who may run or edit an agent, and no control for each tool was found. LobeHub gives each agent a Tools page with one switch per tool. NorthWrit adopts that page for its own operations.
+
+**What an editor sees.** **Agent Builder → Tools** lists the operations of each specialist in the chosen team. One is optional today, the change from the original notice period, and it has the only switch. The rest are marked Required because the worker rejects a review without them. The setting moved here from Knowledge and stays available on its Visual Builder step. Replacement wording follows the drafting specialist, so the page links to Skills.
+
+**What an administrator controls.** **Permissions** has a Tools group. Withdrawing the change from the original period stops only setups and reviews that include it, at the same moments as a [withdrawn specialist](#phase-6b11--agent-permissions--as05-ag03-and-ag10). An editor can turn the tool off and test again. [The migration](../../apps/api/migrations/20261229_02_agent_tools.sql) adds the tool to the list the database checks.
+
+**Limits.** No tool sends, files or reads anything outside NorthWrit. Outside tools wait for Phase 6C. A switch for a required operation would do nothing, so none is shown.
+
+@@TOOLSVERIFY@@
+
 ### Data flow for the first delivery
 
 Read [the authorized library](../../apps/api/migrations/20261227_01_private_review_reuse.sql#L238-L254) through [the existing hook](../../apps/web/src/app/components/agents/useAgentLibrary.ts). It supplies up to ten recent rows, up to ten pending decisions and a separate pending total. Preserve deadline order, deduplicate by run ID and label searches as limited to loaded rows. Keep full history accessible by Matter. Derive updates from authorized runs only. New assignment feeds require separate approval. Enable the existing activity refresh behaviour while Agent Inbox is visible.

@@ -104,6 +104,8 @@ Upstream marketplace services, community content, install counts, connectors and
 
 ## Phase 6B.11 · Agent permissions
 
+The Tools page follows `src/routes/(main)/agent/profile/features/ToolsEditor/index.tsx` and reuses ToolListGroup and ItemRow. NoticeTools holds the operations and is NorthWrit code.
+
 The Permissions page reuses the files above. No new upstream files or package dependencies.
 
 | Classification | Files | Changes |

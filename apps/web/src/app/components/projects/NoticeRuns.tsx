@@ -19,7 +19,7 @@ const historyLabels = {
     missing_schedule: "Report withheld because you identified a missing schedule.",
     delegated: "Contract review delegated by Assistant", confirmed: "Inputs confirmed", checking: "Checking evidence", rescheduled: "Worker retry scheduled",
     worker_failed: "Worker failed", scope_changed: "Evidence changed", prepared: "Private report prepared",
-    expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", agent_withdrawn: "Stopped because an administrator withdrew this agent", saved: "Shared with Matter",
+    expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", agent_withdrawn: "Stopped because an administrator withdrew part of this review", saved: "Shared with Matter",
 };
 
 type Props = {
@@ -132,7 +132,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
             {rejection && <p role="alert">{rejection} Check the inputs and start a new review.</p>}
             {run.handoff?.critic && run.status === "review" && run.current_scope && !run.expired && !withdrawn &&
                 <p>{criticNames[run.handoff.critic]} checked this draft against the selected evidence. Your decision is still required.</p>}
-            {withdrawn && <p role="alert">An administrator has withdrawn an agent this review uses. The report is withheld and cannot be shared.</p>}
+            {withdrawn && <p role="alert">An administrator has withdrawn part of this review. The report is withheld and cannot be shared.</p>}
             {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
             {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
                 <div className="@container">

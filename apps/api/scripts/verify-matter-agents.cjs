@@ -200,6 +200,34 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 await post(a, { action: "save", revision: 0, draft_id: passed.id }, 403);
                 assert.deepEqual((await call(a, library)).versions, []);
                 await post(a, { action: "discard", revision: 0, draft_id: passed.id });
+
+                // One optional tool: only setups that use it stop.
+                const measured = { ...input, workflow: { instructions: "", team: { ...team, comparison: "notice-change@1" } } };
+                await withdraw([]);
+                const using = (await post(a, { action: "test", revision: 0, draft_id: null, input: measured })).draft;
+                assert.equal(using.result.delta, 17);
+                await withdraw(["notice-change@1"]);
+                await post(a, { action: "save", revision: 0, draft_id: using.id }, 403);
+                await post(a, { action: "test", revision: 0, draft_id: using.id, input: measured }, 403);
+                const without = (await post(a, { action: "test", revision: 0, draft_id: using.id, input })).draft;
+                assert.equal(without.result.status, "passed");
+                assert.equal(without.result.delta, null);
+                await post(a, { action: "discard", revision: 0, draft_id: without.id });
+                const plain = await settled((await begin(team)).id, "review");
+                assert.deepEqual(plain.withdrawn, []);
+                await decide(path + "/notice-runs/" + plain.id, { action: "cancel", revision: 1 });
+                // Only a private preset can put the tool in a run, so pin it on a finished one to check the worker's gate.
+                sql(`begin;
+                    do $$ declare job uuid; claimed timestamptz := clock_timestamp(); begin
+                        insert into public.db_jobs(kind,status,attempts,claimed_at) values('contract.notice','running',1,claimed) returning id into job;
+                        update public.agent_runs set status='running',job_id=job,input=jsonb_set(input,'{handoff,comparison}','"notice-change@1"')
+                            where id='${waiting.id}';
+                        if public.prepare_notice_run(job,1,claimed,null) is not null then raise exception 'withdrawn tool loaded'; end if;
+                        if not exists(select 1 from public.agent_runs where id='${waiting.id}' and status='partial'
+                            and events->-1->>'event'='agent_withdrawn') then raise exception 'withdrawn tool did not stop the run'; end if;
+                    end; $$;
+                    rollback;`);
+
                 await withdraw(["notice-report@1"]);
                 await post(a, { action: "remove", resource: "contract-notice@1" });
                 await post(a, { action: "install", resource: "contract-notice@1" }, 403);

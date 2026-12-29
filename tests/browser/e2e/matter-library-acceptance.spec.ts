@@ -282,7 +282,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     if (inboxEnabled) {
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
-            for (const name of ["Visual Builder", "Instructions", "Knowledge", "Skills", "Guardrails", "Test & Save"]) {
+            for (const name of ["Visual Builder", "Instructions", "Knowledge", "Skills", "Tools", "Guardrails", "Test & Save"]) {
                 await openBuilderPage(name);
                 expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
                 await page.screenshot({ path: test.info().outputPath("agent-page-" + name.split(" ")[0] + "-" + width + ".png"), animations: "disabled" });
@@ -506,7 +506,7 @@ test("install, configure and run a private notice preset through LexHub", async 
         await expect(main.getByText("Withdrew Notice period comparison.")).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("agent-permissions-saved.png"), animations: "disabled" });
         await backToReview();
-        await expect(main.getByText(/An administrator has withdrawn an agent this review uses/)).toBeVisible({ timeout: 60000 });
+        await expect(main.getByText(/An administrator has withdrawn part of this review/)).toBeVisible({ timeout: 60000 });
         await expect(button("Save report to Matter")).toHaveCount(0);
         await expect(main.getByRole("region", { name: "Private report" })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("agent-withdrawn-review.png"), animations: "disabled" });
@@ -516,6 +516,27 @@ test("install, configure and run a private notice preset through LexHub", async 
         await button("Save permissions").click();
         await expect(main.getByText("Restored Notice period comparison.")).toBeVisible();
         await backToReview();
+        // Withdraw one optional tool. The waiting report does not use it, so it stays available.
+        const tool = main.getByRole("switch", { name: "Allow Change from the original period" });
+        await openPermissions();
+        await tool.click();
+        await button("Save permissions").click();
+        await expect(main.getByText("Withdrew Change from the original period.")).toBeVisible();
+        await sections.getByRole("link", { name: "Agent Builder" }).click();
+        await openBuilderPage("Tools");
+        const include = main.getByRole("switch", { name: "Include change from the original notice period" });
+        await expect(include).toBeChecked();
+        await expect(main.getByText(/Turn it off to continue/)).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("agent-tool-withdrawn.png"), animations: "disabled" });
+        await include.press("Space");
+        await expect(include).toBeDisabled();
+        await sections.getByRole("link", { name: "Permissions" }).click();
+        await expect(tool).not.toBeChecked();
+        await tool.click();
+        await button("Save permissions").click();
+        await expect(main.getByText("Restored Change from the original period.")).toBeVisible();
+        await page.getByRole("link", { name: "Back to main menu" }).click();
+        await page.goto(original!, { waitUntil: "domcontentloaded" });
         await expect(button("Save report to Matter")).toBeVisible({ timeout: 60000 });
     }
     await button("Stop run").click();

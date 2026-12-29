@@ -28,11 +28,11 @@ const input = z.object({
 /** SQLSTATE raised by require_agents. */
 export const AGENT_WITHDRAWN = "NW403";
 export const agentWithdrawn = () => failure("forbidden",
-    "An administrator has withdrawn this agent or specialist in your workspace.", "agent_withdrawn");
-const component = z.enum(["notice-report@1", "work-product-drafting@1", "findings-drafting@1", "terms-critic@1", "completeness-critic@1"]);
+    "An administrator has withdrawn an agent, specialist or tool that this uses.", "agent_withdrawn");
+const component = z.enum(["notice-report@1", "work-product-drafting@1", "findings-drafting@1", "terms-critic@1", "completeness-critic@1", "notice-change@1"]);
 const command = z.discriminatedUnion("action", [
     z.object({ action: z.enum(["install", "remove"]), resource }).strict(),
-    z.object({ action: z.literal("policy"), policy_revision: revision.or(z.literal(0)), withdrawn: z.array(component).max(5) }).strict(),
+    z.object({ action: z.literal("policy"), policy_revision: revision.or(z.literal(0)), withdrawn: z.array(component).max(component.options.length) }).strict(),
     z.object({ action: z.enum(["draft", "test"]), ...base, draft_id: z.string().uuid().nullable(), input }).strict(),
     z.object({ action: z.enum(["save", "discard"]), ...base, draft_id: z.string().uuid() }).strict(),
     z.object({ action: z.literal("restore"), ...preset }).strict(),

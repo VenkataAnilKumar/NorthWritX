@@ -1275,7 +1275,7 @@ it.each([
     expect(screen.getByRole("link", { name: "Test the example" })).toHaveAttribute("href", "/agents?view=builder&section=test");
     expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue(days);
     expect(screen.getByLabelText("Drafting specialist")).toHaveValue(drafting);
-    expect((screen.getByLabelText(/Include change from/) as HTMLInputElement).checked).toBe(comparison);
+    expect(screen.getByRole("switch", { name: /Include change from/, hidden: true })).toHaveAttribute("aria-checked", String(comparison));
     expect(mocks.write).not.toHaveBeenCalled();
 });
 
@@ -1292,7 +1292,7 @@ it("shows one Builder page at a time and keeps unsaved edits between them", asyn
     const pages = within(screen.getByRole("group", { name: "Agent Builder" }));
     expect(pages.getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
         ["/agents?view=builder&section=visual", "Visual Builder"], ["/agents?view=builder&section=instructions", "Instructions"], ["/agents?view=builder&section=knowledge", "Knowledge"],
-        ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=guardrails", "Guardrails"],
+        ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=tools", "Tools"], ["/agents?view=builder&section=guardrails", "Guardrails"],
         ["/agents?view=builder&section=test", "Test & Save"],
     ]);
     const current = () => [...screen.getByRole("navigation", { name: "Agents sections" }).querySelectorAll("[aria-current]")]
@@ -1312,8 +1312,13 @@ it("shows one Builder page at a time and keeps unsaved edits between them", asyn
     fireEvent.change(screen.getByRole("combobox", { name: "Review specialist" }), { target: { value: "completeness-critic@1" } });
 
     open("knowledge");
-    expect(screen.getAllByText("Required")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("checkbox", { name: /Include change from/ }));
+    expect(within(screen.getByRole("region", { name: "Required evidence" })).getAllByText("Required")).toHaveLength(3);
+
+    open("tools");
+    expect(screen.getByRole("region", { name: "Completeness Review" })).toBeVisible();
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("switch", { name: /Include change from/ }));
+    expect(screen.getByRole("switch", { name: /Include change from/ })).toBeChecked();
 
     open("test");
     fireEvent.click(screen.getByRole("button", { name: "Test example" }));
@@ -1373,7 +1378,7 @@ it("links the test page to the settings that block it", async () => {
 
 it("falls back to Instructions, and lists no Builder pages before Contract Review is installed", async () => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
-    mocks.params = new URLSearchParams("view=builder&section=tools");
+    mocks.params = new URLSearchParams("view=builder&section=models");
     mocks.read.mockResolvedValueOnce(installed);
     const view = render(<AgentWorkspacePage />);
     expect(await screen.findByRole("heading", { name: "Instructions" })).toBeVisible();
@@ -1417,7 +1422,7 @@ it("stages permission changes, saves them once with their revision and lists wha
     const nav = within(screen.getByRole("navigation", { name: "Agents sections" }));
     const findings = await screen.findByRole("switch", { name: "Allow Findings Drafting" });
     expect(nav.getByRole("link", { name: "Permissions" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getAllByRole("switch")).toHaveLength(6);
     expect(screen.getByRole("button", { name: "Save permissions" })).toBeDisabled();
 
     fireEvent.click(findings);
@@ -1463,7 +1468,7 @@ it("shows members the permissions without controls, history or a menu entry", as
     mocks.read.mockResolvedValue(withPolicy({ revision: 2, withdrawn: ["terms-critic@1"], can_manage: false, history: null }));
     render(<AgentWorkspacePage />);
     expect(await screen.findByText(/Only owners and administrators/)).toBeVisible();
-    expect(screen.getAllByText("Allowed")).toHaveLength(4);
+    expect(screen.getAllByText("Allowed")).toHaveLength(5);
     expect(screen.getByText("Withdrawn")).toBeVisible();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save permissions" })).toBeNull();
@@ -1497,6 +1502,37 @@ it("explains a withdrawn specialist in Builder and Legal Teams and offers the ot
     expect(screen.getByText(/withdrawn Work Product Drafting\. Choose another specialist\./)).toBeVisible();
     fireEvent.change(drafting, { target: { value: "findings-drafting@1" } });
     expect(screen.queryByText(/An administrator has withdrawn/)).toBeNull();
+});
+
+it("lets an editor turn off a withdrawn tool but not turn it back on", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const team = { drafting: "findings-drafting@1", critic: "terms-critic@1", max_passes: 2, comparison: "notice-change@1" };
+    const versions = [{ id: "v1", name: "Supplier", minimum_days: 1, revision: 1, workflow: { instructions: "", team } }];
+    mocks.read.mockResolvedValue(withPolicy({ withdrawn: ["notice-change@1"] }, { ...installed, versions }));
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("link", { name: "Turn it off in Tools" })).toHaveAttribute("href", "/agents?view=builder&section=tools");
+    expect(screen.getByRole("button", { name: "Test example" })).toBeDisabled();
+    mocks.params = new URLSearchParams("view=builder&section=tools");
+    view.rerender(<AgentWorkspacePage />);
+    const tool = screen.getByRole("switch", { name: /Include change from/ });
+    fireEvent.click(tool);
+    expect(tool).not.toBeChecked();
+    expect(tool).toBeDisabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("button", { name: "Test example" })).toBeEnabled();
+});
+
+it("says Contract Review still runs when only a tool is withdrawn", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "permissions");
+    mocks.read.mockResolvedValue(withPolicy({}));
+    render(<AgentWorkspacePage />);
+    fireEvent.click(await screen.findByRole("switch", { name: "Allow Change from the original period" }));
+    expect(screen.getByText(/^Withdraw Change from the original period\./)).toBeVisible();
+    expect(screen.queryByText(/cannot run without|No one can start/)).toBeNull();
 });
 
 it("keeps Builder edits when a specialist is withdrawn during a test", async () => {
