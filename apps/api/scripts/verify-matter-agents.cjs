@@ -528,6 +528,98 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                             then raise exception 'outsider recorded'; end if;
                     end; $$;`);
                 });
+                await check("An administrator decides which setups the firm can use, and withdrawing one stops its work", async () => {
+                    const post = (user, body, code = 200) => call(user, library, body, "POST", [code]);
+                    const { versions } = await call(a, library);
+                    const [newest, latest] = versions;
+                    const submit = (version, extra = {}) => ({ action: "submit", preset_id: version.id, summary: "Checks supplier notice periods", ...extra });
+                    const decide = (release, decision, extra = {}) => ({ action: "decide", release_id: release.id, decision, ...extra });
+                    sql(`insert into public.org_members(org_id,user_id,role) values('${orgA.id}','${b.id}','member')`);
+                    await post(b, { action: "install", resource: "contract-notice@1" });
+                    await post(a, submit(latest, { summary: "Too short" }), 400);
+                    await post(b, submit(latest), 404);
+                    await post(a, submit(versions.find(v => v.state === "retired")), 409);
+                    let firm = (await post(a, submit(latest))).firm;
+                    assert.deepEqual([firm.mine[0].state, firm.mine[0].revision, firm.listings.length], ["submitted", 1, 0]);
+                    await post(a, submit(latest), 409);
+                    await post(a, submit(newest), 409);
+
+                    // A member can neither see the queue nor decide. An unapproved setup cannot be used.
+                    const waiting = firm.reviews[0];
+                    assert.deepEqual((await call(b, library)).firm, { listings: [], mine: [], reviews: null });
+                    await post(b, decide(waiting, "approve"), 404);
+                    await post(b, { action: "cancel_release", release_id: waiting.id }, 404);
+                    await post(b, { action: "adopt", revision: 0, release_id: waiting.id }, 409);
+                    await post(a, decide(waiting, "reject"), 400);
+                    firm = (await post(a, decide(waiting, "reject", { reason: "Explain the limit" }))).firm;
+                    assert.deepEqual([firm.mine[0].state, firm.mine[0].reason], ["rejected", "Explain the limit"]);
+                    firm = (await post(a, submit(latest))).firm;
+                    const [first] = firm.reviews;
+                    const both = await Promise.all([1, 2].map(() => call(a, library, decide(first, "approve"), "POST", [200, 409])));
+                    assert.equal(both.filter(row => row.firm).length, 1);
+
+                    // A colleague gets the settings as a private version. The author's instructions stay private.
+                    const [offer] = (await call(b, library)).firm.listings;
+                    assert.deepEqual([offer.revision, offer.author, offer.mine, offer.adopted], [2, a.email, false, null]);
+                    await post(a, { action: "adopt", revision: newest.revision, release_id: offer.id }, 404);
+                    const adopted = await post(b, { action: "adopt", revision: 0, release_id: offer.id });
+                    assert.deepEqual([adopted.versions[0].revision, adopted.versions[0].shared, adopted.versions[0].minimum_days], [1, true, latest.minimum_days]);
+                    assert.deepEqual(adopted.versions[0].workflow, { instructions: "", team: latest.workflow.team });
+                    assert.doesNotMatch(JSON.stringify(adopted), /Confirm the notice address/);
+                    assert.deepEqual(adopted.firm.listings[0].adopted, { version: 1, release: 2 });
+                    await post(b, submit(adopted.versions[0]), 409);
+
+                    // A new release is offered as an update. A withdrawn part blocks it.
+                    const second = (await post(a, submit(newest))).firm.reviews[0];
+                    await post(a, decide(second, "approve"));
+                    await post(b, { action: "adopt", revision: 1, release_id: first.id }, 409);
+                    const { policy } = await call(a, library);
+                    const stop = await post(a, { action: "policy", policy_revision: policy.revision, withdrawn: [second.team.critic] });
+                    await post(b, { action: "adopt", revision: 1, release_id: second.id }, 403);
+                    await post(a, { action: "policy", policy_revision: stop.policy.revision, withdrawn: policy.withdrawn });
+                    const updated = await post(b, { action: "adopt", revision: 1, release_id: second.id });
+                    assert.deepEqual(updated.versions.map(v => v.revision), [2, 1]);
+
+                    // Withdrawing the newest release stops its copies and offers the earlier one again.
+                    await post(b, { action: "withdraw_release", release_id: second.id, reason: "Wrong limit" }, 404);
+                    await post(a, { action: "withdraw_release", release_id: second.id }, 400);
+                    await post(a, { action: "withdraw_release", release_id: second.id, reason: "Wrong limit" });
+                    const after = await call(b, library);
+                    assert.deepEqual(after.versions.map(v => v.state), ["withdrawn", "released"]);
+                    assert.equal(after.firm.listings[0].id, first.id);
+                    for (const action of ["restore", "clone"])
+                        await post(b, { action, revision: 2, preset_id: after.versions[0].id }, 409);
+
+                    // The same rule on a finished review. Its version is pinned to the release to stand in for a colleague's copy.
+                    const pin = value => sql(`update public.agent_presets set release_id=${value} where id='${latest.id}'`);
+                    pin("'" + first.id + "'");
+                    assert.equal((await call(a, routeRun)).release_withdrawn, false);
+                    await post(a, { action: "withdraw_release", release_id: first.id, reason: "No longer used" });
+                    const held = await call(a, routeRun);
+                    assert.deepEqual([held.release_withdrawn, held.report, held.finding, held.checkpoint], [true, null, null, null]);
+                    await call(a, routeRun + "/decisions", { action: "save", revision: 1, checkpoint: result.checkpoint }, "POST", [409]);
+                    await send("test", 4, {}, 409);
+                    assert.equal((await call(a, route)).find(row => row.source_run === run.id).version_state, "withdrawn");
+                    sql(`begin;
+                        do $$ declare job uuid; claimed timestamptz := clock_timestamp(); begin
+                            insert into public.db_jobs(kind,status,attempts,claimed_at) values('contract.notice','running',1,claimed) returning id into job;
+                            update public.agent_runs set status='running',job_id=job where id='${started.run_id}';
+                            if public.prepare_notice_run(job,1,claimed,null) is not null then raise exception 'withdrawn setup loaded'; end if;
+                            if not exists(select 1 from public.agent_runs where id='${started.run_id}' and status='partial'
+                                and events->-1->>'event'='release_withdrawn') then raise exception 'withdrawal did not stop the run'; end if;
+                        end; $$;
+                        rollback;`);
+                    pin("null");
+                    assert.equal((await call(a, routeRun)).report, result.report);
+                    assert.deepEqual((await call(a, "/agent-library?workspace=personal")).firm, null);
+                    sql(`delete from public.org_members where org_id='${orgA.id}' and user_id='${b.id}'`);
+                    await call(b, library, undefined, "GET", [404]);
+                    sql(`do $$ begin if has_table_privilege('service_role','public.agent_releases','SELECT')
+                        or has_table_privilege('authenticated','public.agent_releases','INSERT')
+                        or has_function_privilege('service_role','public.notice_release_withdrawn(uuid)','EXECUTE')
+                        or (select count(*) from public.audit_events where action='org.agent_release.changed' and org_id='${orgA.id}')<>8
+                        then raise exception 'shared setups are exposed or unaudited'; end if; end; $$;`);
+                });
                 await send("test", 4);
                 await send("enable", 4);
                 await call(a, "/playbooks/" + book.id, { content: { name: bookName, rules: [] } }, "PUT");

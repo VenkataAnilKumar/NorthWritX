@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AgentComponent, AgentLibraryAction, AgentPolicy } from "@northwrit/contracts";
 import { FilePenLine, GraduationCap, ListChecks, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { PillButtonUI, ToggleSwitchUI } from "@northwrit/ui";
@@ -49,7 +49,9 @@ function describeChange(before: AgentComponent[], after: AgentComponent[]) {
         .filter(Boolean).join(". ") + ".";
 }
 
-export function AgentPermissions({ policy, busy, change }: {
+export function AgentPermissions({ policy, busy, change, children }: {
+    /** Shown before the change history. */
+    children?: ReactNode;
     policy?: AgentPolicy; busy: boolean; change: (action: AgentLibraryAction) => Promise<boolean>;
 }) {
     const saved = policy?.withdrawn ?? [];
@@ -84,6 +86,7 @@ export function AgentPermissions({ policy, busy, change }: {
                     {dirty && <PillButtonUI tone="white" disabled={busy} onClick={() => setWithdrawn(saved)}>Discard changes</PillButtonUI>}
                 </div>
             </section>
+            {children}
             <section aria-label="Recent changes" className="space-y-2">
                 <h3 className="font-medium">Recent changes</h3>
                 {!history.length ? <p className="text-muted-foreground">Nothing has been withdrawn in this workspace.</p>

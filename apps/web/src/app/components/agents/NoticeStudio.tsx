@@ -83,7 +83,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             if (error instanceof NorthWritApiError && error.code === "agent_withdrawn")
                 setValidation(userFacingApiError(error, "An administrator has withdrawn part of this setup."));
             else if (error instanceof NorthWritApiError && error.code === "version_unavailable")
-                setValidation(userFacingApiError(error, "This version is suspended or retired."));
+                setValidation(userFacingApiError(error, "This version is suspended, retired or withdrawn."));
             else if (lostLibraryAccess(error)) unavailable();
             else if (error instanceof NorthWritApiError && error.status === 400) {
                 setValidation(userFacingApiError(error, "Check your settings and try again."));
@@ -237,7 +237,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             <p className="font-medium">{latest.name} · Version {latest.revision}</p>
             <p>Minimum excess · {latest.minimum_days} days</p>
             {latest.workflow && <p>{draftingNames[latest.workflow.team.drafting]} · {criticNames[latest.workflow.team.critic]}</p>}
-            {latest.state === "suspended" || latest.state === "retired" ? <p>This version is {latest.state}. {section
+            {latest.state && latest.state !== "released" ? <p>This version is {latest.state}. {section
                 ? <><Link className={link} href={buildAgentProfileTabPath("versions")}>Open Versions</Link> to use it or another one.</> : "Save a new version to copy it."}</p>
                 : sources.length ? <NoticeCopy preset={latest} sources={sources} change={change} busy={busy || !!preview || dirty} />
                 : <p>No eligible review yet. <Link className={link} href="/agents?view=overview&start=contract">Start a Contract Review</Link> and return here when the private report is ready. No sharing is required.</p>}
@@ -249,7 +249,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                 <select id="preset-history" disabled={busy || !!preview || dirty} value={restore}
                     className={FORM_CONTROL_GLASS_CLASS + " h-10"} onChange={event => setRestore(event.target.value)}>
                     <option value="">Choose an earlier version</option>
-                    {data.versions.slice(1).filter(version => version.state !== "suspended").map(version => <option value={version.id} key={version.id}>
+                    {data.versions.slice(1).filter(version => version.state !== "suspended" && version.state !== "withdrawn").map(version => <option value={version.id} key={version.id}>
                         {version.revision} · {version.name} · {version.minimum_days} days
                     </option>)}
                 </select>
@@ -340,7 +340,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                         rows={lockedRules.map(row => <ItemRow key={row.title} {...row} tag="Locked" />)} />
                 </>,
                 test: testPage,
-                versions: <NoticeVersions key={data.version_events?.[0]?.id} data={data} busy={busy} blocked={!!preview || dirty} write={write} />,
+                versions: <NoticeVersions key={data.version_events?.[0]?.id + "-" + data.firm?.mine[0]?.id} data={data} busy={busy} blocked={!!preview || dirty} write={write} />,
             }} />
     </div></>;
 

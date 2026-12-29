@@ -920,6 +920,8 @@ export type NoticeRun = NoticeRunSummary & {
   withdrawn?: AgentComponent[];
   /** The version that started this review is suspended. Its report is withheld until its owner resumes it. */
   suspended?: boolean;
+  /** An administrator withdrew the shared setup that started this review. */
+  release_withdrawn?: boolean;
   review_until: string | null;
   finding: Omit<NoticeReviewResult, "saved"> | null;
   report: string | null;
@@ -927,7 +929,7 @@ export type NoticeRun = NoticeRunSummary & {
   events: {
     at: string; revision: number; attempt?: number;
     event: "critique_passed" | "unsupported_claim" | "missing_schedule" | "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
-      "prepared" | "expired" | "cancelled" | "retried" | "saved" | "agent_withdrawn" | "version_suspended";
+      "prepared" | "expired" | "cancelled" | "retried" | "saved" | "agent_withdrawn" | "version_suspended" | "release_withdrawn";
   }[];
 };
 
@@ -1162,7 +1164,7 @@ export type NoticeAgentSource = {
     private_until?: string | null;
     workflow?: NoticeWorkflow | null;
     preset_revision?: number | null;
-    version_state?: "suspended" | "retired" | null;
+    version_state?: "suspended" | "retired" | "withdrawn" | null;
     source_run: string; product_id: string; version_id: string; created_at: string;
     task: string | null; minimum_days: number | null; revision: number | null;
     state: "draft" | "tested" | "failed" | "active" | null;
@@ -1189,9 +1191,23 @@ export type LibraryRun = {
     product_id: string | null; version_id: string | null;
 };
 export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number; workflow?: NoticeWorkflow | null;
-    created_at?: string; state?: "released" | "suspended" | "retired";
+    created_at?: string; state?: "released" | "suspended" | "retired" | "withdrawn";
+    /** Copied from a setup the firm approved. */
+    shared?: boolean;
     /** Your own Matter reviews started from this version. */
     runs?: { started: number; prepared: number; rejected: number } };
+/** A setup shared with the firm. Settings only: no private instructions, Matter or access. */
+type FirmSetup = { id: string; revision: number; name: string; summary: string; minimum_days: number; team: NoticeTeam; author: string | null };
+export type FirmListing = FirmSetup & {
+    listing_id: string; decided_at: string; mine: boolean;
+    /** The reader's newest version copied from this setup, and the release it came from. */
+    adopted: { version: number; release: number } | null;
+};
+export type FirmRelease = {
+    id: string; revision: number; name: string; state: "submitted" | "cancelled" | "rejected" | "approved" | "withdrawn";
+    reason: string | null; submitted_at: string; decided_at: string | null; version: number | null;
+};
+export type FirmReview = FirmSetup & Omit<FirmRelease, "version"> & { decided_by: string | null };
 /** One saved version on the fixed synthetic examples, under the current firm policy. */
 export type AgentEvaluation = {
     preset_id: string; revision: number; example_set: string; elapsed_ms: number; at: string;
@@ -1199,7 +1215,7 @@ export type AgentEvaluation = {
 };
 export type AgentVersionEvent = {
     id: number; revision: number; at: string; actor: string | null; reason: string | null; source_revision: number | null;
-    event: "released" | "rolled_back" | "suspended" | "resumed" | "retired" | "cloned";
+    event: "released" | "rolled_back" | "suspended" | "resumed" | "retired" | "cloned" | "adopted";
     /** The passing sample test that allowed a release. */
     test: (NonNullable<BuilderDraft["result"]> & { sample: BuilderInput["sample"] }) | null;
 };
@@ -1217,6 +1233,8 @@ export type AgentLibrary = {
     recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
     private_sources?: LibraryRun[];
     memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; version_events?: AgentVersionEvent[];
+    /** Null in a personal workspace. Reviews are null unless the reader can decide them. */
+    firm?: { listings: FirmListing[]; mine: FirmRelease[]; reviews: FirmReview[] | null } | null;
     evaluations?: AgentEvaluation[]; examples?: (BuilderInput["sample"] & { id: string })[]; copied_to: string | null;
 };
 export type AgentLibraryAction =
@@ -1226,6 +1244,12 @@ export type AgentLibraryAction =
     | { action: "save" | "discard"; revision: number; draft_id: string }
     | { action: "restore" | "clone"; revision: number; preset_id: string }
     | { action: "evaluate"; preset_ids: string[] }
+    | { action: "submit"; preset_id: string; summary: string }
+    | { action: "cancel_release"; release_id: string }
+    | { action: "decide"; release_id: string; decision: "approve" }
+    | { action: "decide"; release_id: string; decision: "reject"; reason: string }
+    | { action: "withdraw_release"; release_id: string; reason: string }
+    | { action: "adopt"; revision: number; release_id: string }
     | { action: "suspend"; preset_id: string; reason: string }
     | { action: "resume" | "retire"; preset_id: string; reason?: string }
     | { action: "copy"; revision: number; preset_id: string; source_run: string; private_checkpoint?: string };

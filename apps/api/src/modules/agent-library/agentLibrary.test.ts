@@ -114,6 +114,29 @@ it("checks version changes and records a refused one", async () => {
         detail: { requested: "restore", version_id: id, code: "NW423" } }));
 });
 
+it("requires a reason to send a shared setup back and records each firm decision", async () => {
+    const id = "10000000-0000-4000-8000-000000000002";
+    const reject = { action: "decide", release_id: id, decision: "reject", reason: "Limit is too high" };
+    for (const input of [{ ...reject, reason: undefined }, { ...reject, decision: "approve" }, { ...reject, decision: "publish" },
+        { action: "submit", preset_id: id, summary: "Too short" }, { action: "submit", preset_id: id, summary: "A clear purpose", audience: "public" },
+        { action: "withdraw_release", release_id: id }, { action: "adopt", release_id: id }, { action: "cancel_release", release_id: "r1" }])
+        expect(await agentLibrary(db, "admin", "firm", { input })).toMatchObject({ kind: "validation" });
+    expect(rpc).not.toHaveBeenCalled();
+    const accepted = [[reject, { change: "reject", release_id: id }],
+        [{ action: "decide", release_id: id, decision: "approve" }, { change: "approve", release_id: id }],
+        [{ action: "submit", preset_id: id, summary: "Checks supplier notice periods" }, { change: "submit", version_id: id }],
+        [{ action: "cancel_release", release_id: id }, { change: "cancel_release", release_id: id }],
+        [{ action: "withdraw_release", release_id: id, reason: "Replaced" }, { change: "withdraw_release", release_id: id }]] as const;
+    for (const [input, detail] of accepted) {
+        expect(await agentLibrary(db, "admin", "firm", { input })).toMatchObject({ ok: true });
+        expect(audit).toHaveBeenLastCalledWith(db, expect.objectContaining({ orgId: "firm", action: "org.agent_release.changed",
+            detail: { org_id: "firm", ...detail } }));
+    }
+    // Using a shared setup changes only the reader's own versions.
+    expect(await agentLibrary(db, "user", "firm", { input: { action: "adopt", revision: 1, release_id: id } })).toMatchObject({ ok: true });
+    expect(audit).toHaveBeenCalledTimes(accepted.length);
+});
+
 it("tells the user when an administrator has withdrawn part of the review", async () => {
     rpc.mockResolvedValueOnce({ error: { code: "NW403" } });
     expect(await agentLibrary(db, "user", "firm")).toMatchObject({ kind: "forbidden", code: "agent_withdrawn" });

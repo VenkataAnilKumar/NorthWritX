@@ -32,10 +32,18 @@ export const agentWithdrawn = () => failure("forbidden",
 /** SQLSTATE raised when a suspended or retired version would start or continue work. */
 export const VERSION_UNAVAILABLE = "NW423";
 export const versionUnavailable = () => failure("conflict",
-    "This version is suspended or retired. Choose a released version in Agent Builder.", "version_unavailable");
+    "This version is suspended, retired or withdrawn. Choose another version in Agent Builder.", "version_unavailable");
 const reason = z.string().trim().min(3).max(200).regex(/^[^\u0000-\u001f\uD800-\uDFFF]+$/u);
 const component = z.enum(["notice-report@1", "work-product-drafting@1", "findings-drafting@1", "terms-critic@1", "completeness-critic@1", "notice-change@1"]);
-const command = z.discriminatedUnion("action", [
+const release_id = z.string().uuid();
+const command = z.union([z.discriminatedUnion("decision", [
+    z.object({ action: z.literal("decide"), release_id, decision: z.literal("approve") }).strict(),
+    z.object({ action: z.literal("decide"), release_id, decision: z.literal("reject"), reason }).strict(),
+]), z.discriminatedUnion("action", [
+    z.object({ action: z.literal("submit"), preset_id: preset.preset_id, summary: z.string().trim().min(10).max(300).regex(/^[^\u0000-\u001f\uD800-\uDFFF]+$/u) }).strict(),
+    z.object({ action: z.literal("cancel_release"), release_id }).strict(),
+    z.object({ action: z.literal("withdraw_release"), release_id, reason }).strict(),
+    z.object({ action: z.literal("adopt"), ...base, release_id }).strict(),
     z.object({ action: z.enum(["install", "remove"]), resource }).strict(),
     z.object({ action: z.literal("policy"), policy_revision: revision.or(z.literal(0)), withdrawn: z.array(component).max(component.options.length) }).strict(),
     z.object({ action: z.enum(["draft", "test"]), ...base, draft_id: z.string().uuid().nullable(), input }).strict(),
@@ -46,7 +54,7 @@ const command = z.discriminatedUnion("action", [
     z.object({ action: z.enum(["resume", "retire"]), preset_id: preset.preset_id, reason: reason.optional() }).strict(),
     z.object({ action: z.literal("copy"), ...preset, source_run: z.string().uuid(),
         private_checkpoint: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
-]) satisfies z.ZodType<AgentLibraryAction>;
+])]) satisfies z.ZodType<AgentLibraryAction>;
 
 export async function agentLibrary(db: Db, actor: string, workspace: string,
     change?: { input: unknown; email?: string | null }):
@@ -76,5 +84,12 @@ Promise<ServiceResult<AgentLibrary>> {
     if (parsed?.data.action === "policy" && org && library.policy && library.policy.revision > parsed.data.policy_revision)
         await recordAudit(db, { userId: actor, userEmail: change?.email, orgId: org, action: "org.agent_permissions.changed",
             detail: { org_id: org, revision: library.policy.revision, withdrawn: library.policy.withdrawn } });
+    // The release rows hold the change. This copy puts it in the firm's activity history.
+    if (parsed && org && ["submit", "decide", "withdraw_release", "cancel_release"].includes(parsed.data.action)) {
+        const { action } = parsed.data;
+        await recordAudit(db, { userId: actor, userEmail: change?.email, orgId: org, action: "org.agent_release.changed", detail: {
+            org_id: org, change: action === "decide" && "decision" in parsed.data ? parsed.data.decision : action,
+            ...("release_id" in parsed.data ? { release_id: parsed.data.release_id } : "preset_id" in parsed.data && { version_id: parsed.data.preset_id }) } });
+    }
     return ok(library);
 }

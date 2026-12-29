@@ -14369,6 +14369,9 @@ begin
   elsif public.notice_run_suspended(r.id,true) then
     r.status := 'partial';
     outcome := 'version_suspended';
+  elsif public.notice_release_withdrawn(r.id) then
+    r.status := 'partial';
+    outcome := 'release_withdrawn';
   elsif p_report is null then
     return jsonb_build_object('id',r.id,'product_id',r.input->'product_id','version_id',r.input->'version_id',
       'finding',r.input->'finding','handoff',r.input->'handoff','goal',r.input->'goal');
@@ -14486,7 +14489,7 @@ begin
   if p_action='retry' or (p_action='save' and r.status='review') then
     -- Leave the run unchanged. Restoring the agent inside the review window restores the decision.
     perform public.require_agents(project.org_id,public.notice_requirements(r.input->'handoff'));
-    if public.notice_run_suspended(r.id,true) then raise exception 'version_unavailable' using errcode='NW423'; end if;
+    if public.notice_run_suspended(r.id,true) or public.notice_release_withdrawn(r.id) then raise exception 'version_unavailable' using errcode='NW423'; end if;
   end if;
   if p_action in ('start','delegate') and not current_scope then raise exception 'scope_changed';
   elsif p_action in ('read','start','delegate') then null;
@@ -14544,10 +14547,12 @@ begin
   withdrawn := public.agent_withdrawn(project.org_id,public.notice_requirements(r.input->'handoff'),false);
   -- Withhold a prepared report on the same terms as changed evidence.
   suspended := public.notice_run_suspended(r.id,false);
-  visible := current_scope and not expired and cardinality(withdrawn)=0 and not suspended;
+  visible := current_scope and not expired and cardinality(withdrawn)=0 and not suspended
+    and not public.notice_release_withdrawn(r.id);
   return jsonb_build_object('id',r.id,'created_at',r.created_at,'status',r.status,
     'revision',r.revision,'events',r.events,'handoff',r.input->'handoff','report_id',r.report_id,'current_scope',current_scope,
     'expired',expired,'withdrawn',to_jsonb(withdrawn),'suspended',suspended,
+    'release_withdrawn',public.notice_release_withdrawn(r.id),
     'reviewer_instructions',case when visible and r.status='review' then
       (select v.workflow->>'instructions' from public.notice_agent_launches l
        join public.agent_preset_copies c on c.source_run=l.source_run
@@ -15125,7 +15130,8 @@ begin
     return (select coalesce(jsonb_agg(row_data order by created_at desc),'[]'::jsonb)
       from (select r.id as source_run,r.created_at,
           case when r.status='review' then r.review_until end as private_until,a.revision,a.task,a.minimum_days,a.state,v.workflow,v.revision as preset_revision,
-          case when v.retired_at is not null then 'retired' when v.suspended_at is not null then 'suspended' end as version_state,
+          case when (select f.state from public.agent_releases f where f.id=v.release_id)='withdrawn' then 'withdrawn'
+            when v.retired_at is not null then 'retired' when v.suspended_at is not null then 'suspended' end as version_state,
           r.input->>'product_id' as product_id,r.input->>'version_id' as version_id
         from public.agent_runs r left join public.notice_agents a on a.source_run=r.id
         left join public.agent_preset_copies c on c.source_run=a.source_run
@@ -15170,7 +15176,8 @@ begin
     perform 1 from public.agent_presets v join public.agent_preset_copies c on c.preset_id=v.id
       where c.source_run=source for share of v;
     if exists(select 1 from public.agent_presets v join public.agent_preset_copies c on c.preset_id=v.id
-      where c.source_run=source and (v.suspended_at is not null or v.retired_at is not null)) then
+      left join public.agent_releases f on f.id=v.release_id
+      where c.source_run=source and (v.suspended_at is not null or v.retired_at is not null or f.state='withdrawn')) then
       raise exception 'version_unavailable' using errcode='NW423';
     end if;
   end if;
@@ -15308,6 +15315,49 @@ $$;
 revoke all on function public.notice_run_suspended(uuid,boolean) from public,anon,authenticated,service_role;
 
 -- Migration date: 2026-12-29
+-- An editor's version shared with the firm. Each row is one submission and never changes its settings.
+-- Private reviewer instructions, Matters and access are not part of it. Withdrawing the newest approved
+-- release brings the one before it back to the listing.
+create table if not exists public.agent_releases (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  listing_id uuid not null,
+  revision integer not null check (revision>0),
+  source_preset uuid references public.agent_presets(id) on delete set null,
+  name text not null check (length(name) between 3 and 80),
+  summary text not null check (length(summary) between 10 and 300),
+  minimum_days integer not null check (minimum_days between 0 and 999),
+  team jsonb not null,
+  state text not null default 'submitted' check (state in ('submitted','cancelled','rejected','approved','withdrawn')),
+  submitted_by uuid references auth.users(id) on delete set null,
+  submitted_at timestamptz not null default clock_timestamp(),
+  decided_by uuid references auth.users(id) on delete set null,
+  decided_at timestamptz,
+  reason text check (length(reason) between 3 and 200),
+  unique (listing_id,revision)
+);
+create unique index if not exists agent_releases_open on public.agent_releases(listing_id) where state='submitted';
+create unique index if not exists agent_releases_source on public.agent_releases(source_preset) where state in ('submitted','approved');
+create index if not exists agent_releases_org on public.agent_releases(org_id,submitted_at desc);
+alter table public.agent_releases enable row level security;
+revoke all on public.agent_releases from public,anon,authenticated,service_role;
+alter table public.agent_presets add column if not exists release_id uuid references public.agent_releases(id) on delete set null;
+create index if not exists agent_presets_release on public.agent_presets(release_id) where release_id is not null;
+alter table public.agent_version_events drop constraint if exists agent_version_events_event_check;
+alter table public.agent_version_events add constraint agent_version_events_event_check
+  check (event in ('released','rolled_back','suspended','resumed','retired','cloned','adopted'));
+
+-- Callers hold a share lock on the organization first, so a withdrawal finishes before or after their work.
+create or replace function public.notice_release_withdrawn(p_run uuid)
+returns boolean language sql stable security invoker set search_path='' as $$
+  select exists(select 1 from public.notice_agent_launches l
+    join public.agent_preset_copies c on c.source_run=l.source_run
+    join public.agent_presets v on v.id=c.preset_id
+    join public.agent_releases f on f.id=v.release_id where l.run_id=p_run and f.state='withdrawn');
+$$;
+revoke all on function public.notice_release_withdrawn(uuid) from public,anon,authenticated,service_role;
+
+-- Migration date: 2026-12-29
 -- One rule for the Builder's sample test and for comparing versions.
 create or replace function public.notice_sample_result(p_minimum integer,p_team jsonb,p_sample jsonb)
 returns jsonb language sql immutable set search_path='' as $$
@@ -15366,6 +15416,7 @@ declare
   memo_allowed boolean := false;
   overview jsonb;
   policy public.agent_policies%rowtype;
+  release public.agent_releases%rowtype;
   next_policy text[];
   version_event text;
   source_revision integer;
@@ -15375,7 +15426,7 @@ declare
   memo constant jsonb := '{"workflow":"research-ai@1","agent":"research@2","policy":"ontario-local@1","provider":"ollama","model":"qwen2.5:3b","max_output_tokens":112}';
 begin
   select email into strict email_address from auth.users where id=p_actor;
-  if op='policy' then
+  if op in ('policy','decide','withdraw_release') then
     -- Take the stronger lock first. Two administrators then wait in turn instead of deadlocking.
     perform 1 from public.organizations where id=p_org for no key update;
   end if;
@@ -15425,6 +15476,36 @@ begin
       suspended_at=case op when 'suspend' then clock_timestamp() when 'resume' then null else suspended_at end,
       retired_at=case when op='retire' then clock_timestamp() end where id=preset.id;
     version_event := case op when 'suspend' then 'suspended' when 'resume' then 'resumed' else 'retired' end;
+  elsif op='submit' then
+    if p_org is null then raise no_data_found; end if;
+    select * into strict installation from public.agent_installations
+      where actor_id=p_actor and org_id=p_org and resource='contract-notice@1' and removed_at is null for update;
+    select * into strict preset from public.agent_presets
+      where id=(p_data->>'preset_id')::uuid and installation_id=installation.id;
+    if preset.suspended_at is not null or preset.retired_at is not null then
+      raise exception 'version_unavailable' using errcode='NW423';
+    end if;
+    -- A colleague's setup is already shared. An early version without a team cannot be described.
+    if preset.release_id is not null or preset.workflow is null then raise exception 'invalid_release'; end if;
+    perform public.require_agents(p_org,public.notice_requirements(preset.workflow->'team'));
+    insert into public.agent_releases(org_id,listing_id,revision,source_preset,name,summary,minimum_days,team,submitted_by)
+      values(p_org,installation.id,coalesce((select max(f.revision) from public.agent_releases f where f.listing_id=installation.id),0)+1,
+        preset.id,preset.name,p_data->>'summary',preset.minimum_days,preset.workflow->'team',p_actor);
+  elsif op in ('decide','withdraw_release','cancel_release') then
+    select * into strict release from public.agent_releases
+      where id=(p_data->>'release_id')::uuid and org_id=p_org for update;
+    -- The author may take back a submission. Only an administrator decides what the firm can use.
+    if op='cancel_release' then
+      if release.submitted_by is distinct from p_actor then raise no_data_found; end if;
+    elsif not can_manage then raise no_data_found;
+    end if;
+    if release.state<>(case when op='withdraw_release' then 'approved' else 'submitted' end) then raise exception 'stale_release'; end if;
+    if p_data->>'decision'='approve' then
+      perform public.require_agents(p_org,public.notice_requirements(release.team));
+    end if;
+    update public.agent_releases set decided_by=p_actor,decided_at=clock_timestamp(),reason=p_data->>'reason',
+      state=case when op='cancel_release' then 'cancelled' when op='withdraw_release' then 'withdrawn'
+        when p_data->>'decision'='approve' then 'approved' else 'rejected' end where id=release.id;
   elsif op='evaluate' then
     select * into strict installation from public.agent_installations
       where actor_id=p_actor and org_id is not distinct from p_org
@@ -15446,7 +15527,7 @@ begin
         on conflict(preset_id,example_set,policy_revision) do update set at=excluded.at;
     end loop;
     source_id := null;
-  elsif op in ('draft','test','discard','save','restore','clone','copy') then
+  elsif op in ('draft','test','discard','save','restore','clone','copy','adopt') then
     select * into strict installation from public.agent_installations
       where actor_id=p_actor and org_id is not distinct from p_org
         and resource='contract-notice@1' and removed_at is null for update;
@@ -15497,12 +15578,25 @@ begin
         outcome := (candidate->'result')||jsonb_build_object('sample',candidate->'sample');
       end if;
       update public.agent_installations set builder_draft=null where id=installation.id;
+    elsif op='adopt' then
+      select f.* into strict release from public.agent_releases f
+        where f.id=(p_data->>'release_id')::uuid and f.org_id=p_org and f.listing_id<>installation.id;
+      -- Only the newest approved release is offered.
+      if release.id is distinct from (select f.id from public.agent_releases f
+        where f.listing_id=release.listing_id and f.state='approved' order by f.revision desc limit 1) then raise exception 'stale_release'; end if;
+      perform public.require_agents(p_org,public.notice_requirements(release.team));
+      insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow,release_id)
+        values(installation.id,release.name,release.minimum_days,active_revision+1,
+          jsonb_build_object('instructions','','team',release.team),release.id) returning * into preset;
+      source_revision := release.revision;
+      version_event := 'adopted';
     else
       select * into strict preset from public.agent_presets
         where id=(p_data->>'preset_id')::uuid and installation_id=installation.id;
       -- Resume a suspended version instead, so its history shows who lifted the stop.
       if op in ('restore','copy') and preset.suspended_at is not null
-        or op='copy' and preset.retired_at is not null then
+        or op='copy' and preset.retired_at is not null
+        or exists(select 1 from public.agent_releases f where f.id=preset.release_id and f.state='withdrawn') then
         raise exception 'version_unavailable' using errcode='NW423';
       end if;
       if op='clone' then
@@ -15515,8 +15609,8 @@ begin
       elsif op='restore' then
         perform public.require_agents(p_org,case when preset.workflow is null then array['notice-report@1']
           else public.notice_requirements(preset.workflow->'team') end);
-        insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
-          values(installation.id,preset.name,preset.minimum_days,active_revision+1,preset.workflow)
+        insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow,release_id)
+          values(installation.id,preset.name,preset.minimum_days,active_revision+1,preset.workflow,preset.release_id)
           returning id into source_id;
         source_revision := preset.revision;
         preset.id := source_id;
@@ -15584,7 +15678,9 @@ begin
     'draft',(select builder_draft from public.agent_installations i where i.actor_id=p_actor
       and i.org_id is not distinct from p_org and i.resource='contract-notice@1' and i.removed_at is null),
     'versions',array(select jsonb_build_object('id',v.id,'name',v.name,'minimum_days',v.minimum_days,'revision',v.revision,'workflow',v.workflow,
-        'created_at',v.created_at,'state',case when v.retired_at is not null then 'retired'
+        'created_at',v.created_at,'shared',v.release_id is not null,'state',case
+          when (select f.state from public.agent_releases f where f.id=v.release_id)='withdrawn' then 'withdrawn'
+          when v.retired_at is not null then 'retired'
           when v.suspended_at is not null then 'suspended' else 'released' end,
         'runs',(select jsonb_build_object('started',count(*),
             'prepared',count(*) filter (where r.events @> '[{"event":"prepared"}]'),
@@ -15594,6 +15690,26 @@ begin
       from public.agent_presets v join public.agent_installations i on i.id=v.installation_id
       where i.actor_id=p_actor and i.org_id is not distinct from p_org and i.removed_at is null
         and i.resource='contract-notice@1' order by v.revision desc limit 20),
+    'firm',case when p_org is not null then jsonb_build_object(
+      'listings',array(select to_jsonb(x) from (
+        select distinct on (f.listing_id) f.id,f.listing_id,f.revision,f.name,f.summary,f.minimum_days,f.team,f.decided_at,u.email as author,
+          coalesce(f.submitted_by=p_actor,false) as mine,
+          (select jsonb_build_object('version',v.revision,'release',g.revision) from public.agent_presets v
+            join public.agent_releases g on g.id=v.release_id join public.agent_installations i on i.id=v.installation_id
+            where g.listing_id=f.listing_id and i.actor_id=p_actor and i.org_id=p_org and i.removed_at is null
+              and v.retired_at is null order by v.revision desc limit 1) as adopted
+        from public.agent_releases f left join auth.users u on u.id=f.submitted_by
+        where f.org_id=p_org and f.state='approved' order by f.listing_id,f.revision desc) x order by x.name,x.id),
+      'mine',array(select to_jsonb(x) from (
+        select f.id,f.revision,f.name,f.state,f.reason,f.submitted_at,f.decided_at,v.revision as version
+        from public.agent_releases f left join public.agent_presets v on v.id=f.source_preset
+        where f.org_id=p_org and f.submitted_by=p_actor order by f.submitted_at desc limit 10) x),
+      'reviews',case when can_manage then to_jsonb(array(select to_jsonb(x) from (
+        select f.id,f.revision,f.name,f.summary,f.minimum_days,f.team,f.state,f.reason,f.submitted_at,f.decided_at,
+          a.email as author,d.email as decided_by
+        from public.agent_releases f left join auth.users a on a.id=f.submitted_by left join auth.users d on d.id=f.decided_by
+        where f.org_id=p_org and f.state<>'cancelled'
+        order by f.state='submitted' desc,f.state='approved' desc,f.submitted_at desc limit 50) x)) end) end,
     'evaluations',array(select to_jsonb(e) from (
       select v.id as preset_id,v.revision,l.example_set,l.results,l.elapsed_ms,l.at from public.agent_evaluations l
       join public.agent_presets v on v.id=l.preset_id join public.agent_installations i on i.id=v.installation_id
@@ -15865,5 +15981,6 @@ insert into public.schema_migrations (filename) values
   ('20261229_01_agent_permissions.sql'),
   ('20261229_02_agent_tools.sql'),
   ('20261229_03_agent_versions.sql'),
-  ('20261229_04_agent_evaluations.sql')
+  ('20261229_04_agent_evaluations.sql'),
+  ('20261229_05_firm_agents.sql')
 on conflict (filename) do nothing;

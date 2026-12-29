@@ -125,7 +125,7 @@ function Setup({ source, projectId, path, busy, setBusy, update, refresh }: {
     return <>
         {source.workflow && <div className="space-y-2 [overflow-wrap:anywhere]">
             <h3 className="font-medium">Copied workflow · Version {source.preset_revision}</h3>
-            {source.version_state && <p role="note">You {source.version_state} this version, so this setup cannot {source.version_state === "suspended"
+            {source.version_state && <p role="note">{source.version_state === "withdrawn" ? "An administrator withdrew this version" : "You " + source.version_state + " this version"}, so this setup cannot {source.version_state === "suspended"
                 ? "be tested or run until you resume it." : "be tested or run again. Copy a newer version instead."}</p>}
             <p>{draftingNames[source.workflow.team.drafting]} · {criticNames[source.workflow.team.critic]} · Up to {source.workflow.team.max_passes} attempts</p>
             {source.workflow.team.comparison && <p>Include change from the original notice period</p>}

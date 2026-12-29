@@ -20,7 +20,7 @@ const historyLabels = {
     delegated: "Contract review delegated by Assistant", confirmed: "Inputs confirmed", checking: "Checking evidence", rescheduled: "Worker retry scheduled",
     worker_failed: "Worker failed", scope_changed: "Evidence changed", prepared: "Private report prepared",
     expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", agent_withdrawn: "Stopped because an administrator withdrew part of this review",
-    version_suspended: "Stopped because you suspended this version", saved: "Shared with Matter",
+    version_suspended: "Stopped because you suspended this version", release_withdrawn: "Stopped because an administrator withdrew this setup", saved: "Shared with Matter",
 };
 
 type Props = {
@@ -102,6 +102,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
     const blocked = disabled || saving;
     const limit = run?.handoff?.max_passes ?? 5;
     const withdrawn = !!run?.withdrawn?.length && !["completed", "cancelled"].includes(run.status);
+    const released = !!run?.release_withdrawn && !["completed", "cancelled"].includes(run.status);
     const suspended = !!run?.suspended && !["completed", "cancelled"].includes(run.status);
     const last = run?.events.at(-1)?.event;
     const rejection = last === "unsupported_claim" || last === "missing_schedule" ? historyLabels[last] : null;
@@ -132,9 +133,10 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                 </ol>
             </details>}
             {rejection && <p role="alert">{rejection} Check the inputs and start a new review.</p>}
-            {run.handoff?.critic && run.status === "review" && run.current_scope && !run.expired && !withdrawn && !suspended &&
+            {run.handoff?.critic && run.status === "review" && run.current_scope && !run.expired && !withdrawn && !suspended && !released &&
                 <p>{criticNames[run.handoff.critic]} checked this draft against the selected evidence. Your decision is still required.</p>}
             {withdrawn && <p role="alert">An administrator has withdrawn part of this review. The report is withheld and cannot be shared.</p>}
+            {released && <p role="alert">An administrator withdrew the shared setup that started this review. The report is withheld and cannot be shared.</p>}
             {suspended && <p role="alert">You suspended the version that started this review. The report is withheld until you resume it in <Link className="underline underline-offset-4" href="/agents?view=builder&section=versions">Agent Builder</Link>.</p>}
             {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
             {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
@@ -170,7 +172,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                     })}>Save report to Matter</PillButtonUI>
                 </section>
             </>}
-            {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope && !rejection && !withdrawn && !suspended &&
+            {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope && !rejection && !withdrawn && !suspended && !released &&
                 (run.revision < limit ? <PillButtonUI tone="white" disabled={blocked}
                     onClick={() => void decide({ action: "retry", revision: run.revision })}>Retry preparation</PillButtonUI>
                     : <p>Start a new review to check these inputs again.</p>)}

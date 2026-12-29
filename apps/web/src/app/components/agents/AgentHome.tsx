@@ -8,6 +8,7 @@ import { PillButtonUI } from "@northwrit/ui";
 import type { AgentLibraryAction } from "@northwrit/contracts";
 import { AgentInbox } from "./AgentInbox";
 import { AgentPermissions } from "./AgentPermissions";
+import { FirmReviews, FirmSetups } from "./FirmSetups";
 import { AgentOverview } from "./AgentOverview";
 import { useWorkspace } from "@/app/contexts/WorkspaceContext";
 import { changeAgentLibrary } from "@/app/lib/northwritApi";
@@ -121,7 +122,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             if (!active.current) return false;
             // These leave the draft alone, so unsaved Builder edits stay. Keep the draft this tab knows about.
             // Its next save then conflicts if another tab replaced it.
-            const keepEdits = ["suspend", "resume", "retire", "evaluate"].includes(action.action);
+            const keepEdits = ["suspend", "resume", "retire", "evaluate", "submit", "cancel_release"].includes(action.action);
             setData(current => keepEdits && current ? { ...result, draft: current.draft } : result);
             // Reset after a confirmed write only. Adopting a newer baseline
             // during recovery must leave the local editor mounted.
@@ -134,7 +135,8 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 draft: "Private draft saved.", test: "Sample test complete. Draft saved.", discard: "Private draft discarded.",
                 save: "Private version saved.", restore: "Restored as a new version.",
                 clone: "Copied to a new private draft.", suspend: "Version suspended.", resume: "Version resumed.", retire: "Version retired.",
-                evaluate: "Comparison ready.",
+                evaluate: "Comparison ready.", submit: "Sent to an administrator for approval.", cancel_release: "Sharing cancelled.",
+                decide: "Decision saved.", withdraw_release: "Setup withdrawn.", adopt: "Saved as your next version. Test it in a Matter before enabling.",
                 copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
             return true;
         } catch (cause) {
@@ -150,6 +152,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
 
     const pendingCount = data?.pending_count;
     const canManage = data?.policy?.can_manage;
+    const reviewCount = data?.firm?.reviews?.filter(row => row.state === "submitted").length;
     const withdrawn = data?.policy?.withdrawn;
     // The Builder pages need an installed preset to edit.
     const section = inboxEnabled && view === "builder" && data?.installed.includes("contract-notice@1")
@@ -158,8 +161,8 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const page = useRef<HTMLDivElement>(null);
     useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [view, section, teamTab, listing]);
     const sidebar = useMemo(() => marketplace ? <MarketNav active={view as CatalogKind} labels={catalogSections} />
-        : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} manage={canManage} profileTab={section} />,
-        [marketplace, view, pendingCount, canManage, section]);
+        : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} manage={canManage} reviewCount={reviewCount} profileTab={section} />,
+        [marketplace, view, pendingCount, canManage, reviewCount, section]);
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
@@ -176,9 +179,12 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     : view === "runs" || view === "approvals"
                     ? <ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
                     : !data ? !error && <Loading panels builder={view === "builder"} />
-                    : view === "permissions" ? <AgentPermissions key={editorKey + "-" + data.policy?.revision} policy={data.policy} change={change} busy={busy} />
+                    : view === "permissions" ? <AgentPermissions key={editorKey + "-" + data.policy?.revision} policy={data.policy} change={change} busy={busy}>
+                        <FirmReviews data={data} busy={busy} change={change} />
+                    </AgentPermissions>
                     : marketplace ? <LexHubCatalog view={view as CatalogKind} listing={listing} data={data} change={change} busy={busy} />
-                    : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
+                    : catalogView ? <><StarterCatalog view={view} data={data} change={change} busy={busy} />
+                        {inboxEnabled && view === "mine" && <FirmSetups data={data} busy={busy} change={change} />}</>
                     : view === "resources" ? <SkillResources data={data} />
                     : <NoticeStudio key={editorKey} section={section} workspace={workspace} data={data} change={change} busy={busy}
                         unavailable={unavailable} adopt={setData} />}

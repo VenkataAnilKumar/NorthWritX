@@ -1570,6 +1570,94 @@ it("keeps stopping a version possible while a draft is open", async () => {
         input: expect.objectContaining({ minimum_days: 5 }) }));
 });
 
+const sharedTeam = { drafting: "findings-drafting@1", critic: "terms-critic@1", max_passes: 2 };
+const release = (id: string, fields = {}) => ({ id, revision: 1, name: "Supplier check", summary: "Checks supplier notice periods", minimum_days: 2,
+    team: sharedTeam, author: "author@example.test", state: "submitted", reason: null, submitted_at: "2026-12-29T10:00:00Z", decided_at: null, decided_by: null, ...fields });
+
+it("shares a saved version for approval and shows what happened to it", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const versions = [3, 2, 1].map(revision => ({ id: "v" + revision, revision, name: "Preset " + revision, minimum_days: 1, shared: revision === 1,
+        workflow: { instructions: "", team: sharedTeam } }));
+    const firm = { listings: [], reviews: null, mine: [release("r1", { version: 2, state: "approved" })] };
+    mocks.read.mockResolvedValue({ ...installed, versions, firm });
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    render(<AgentWorkspacePage />);
+    await screen.findByRole("list", { name: "Versions" });
+    // Version 2 is already approved and version 1 came from a colleague.
+    expect(screen.getAllByRole("button", { name: /^Share / }).map(el => el.getAttribute("aria-label"))).toEqual(["Share version 3 with your firm"]);
+    expect(screen.getByText("From your firm")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Share version 3 with your firm" }));
+    expect(screen.getByText(/Colleagues see its name, “Preset 3”/)).toBeVisible();
+    const field = screen.getByRole("textbox", { name: "What it is for" });
+    fireEvent.change(field, { target: { value: " short " } });
+    expect(screen.getByRole("button", { name: "Send for approval" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: " Checks supplier notice " } });
+    mocks.write.mockResolvedValue({ ...installed, versions, firm: { ...firm, mine: [release("r2", { version: 3, revision: 2 }), ...firm.mine] } });
+    fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
+    expect(await screen.findByText("Sent to an administrator for approval.")).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "submit", preset_id: "v3", summary: "Checks supplier notice" });
+    const mine = within(screen.getByRole("region", { name: "Shared with your firm" }));
+    expect(mine.getByText("Waiting for approval")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Share / })).toBeNull();
+    fireEvent.click(mine.getByRole("button", { name: "Cancel sharing release 2" }));
+    await waitFor(() => expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "cancel_release", release_id: "r2" }));
+});
+
+it("lets an administrator approve, send back or withdraw a shared setup", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const library = (state: string) => ({ ...installed, policy: { revision: 0, withdrawn: [], can_manage: true, history: [] },
+        firm: { listings: [], mine: [], reviews: [release("r2", { state }), release("r1", { state: "approved", name: "Lease check" })] } });
+    mocks.read.mockResolvedValue(library("submitted"));
+    mocks.write.mockResolvedValue(library("rejected"));
+    mocks.params = new URLSearchParams("view=permissions");
+    render(<AgentWorkspacePage />);
+    const setups = within(await screen.findByRole("region", { name: "Shared setups" }));
+    expect(screen.getByRole("link", { name: /^Permissions/ })).toHaveAccessibleDescription("1 pending");
+    fireEvent.click(setups.getByRole("button", { name: "Send back Supplier check" }));
+    const send = setups.getByRole("button", { name: "Send back" });
+    expect(send).toBeDisabled();
+    fireEvent.change(setups.getByRole("textbox", { name: "What needs to change" }), { target: { value: "Explain the limit" } });
+    fireEvent.click(send);
+    await screen.findByText("Decision saved.");
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "decide", release_id: "r2", decision: "reject", reason: "Explain the limit" });
+    // The row is decided, so neither form stays open on it.
+    const decided = within(screen.getByRole("region", { name: "Shared setups" }));
+    expect(decided.queryByRole("textbox")).toBeNull();
+    fireEvent.click(decided.getByRole("button", { name: "Withdraw Lease check release 1" }));
+    expect(decided.getByText(/cannot be undone/)).toBeVisible();
+    fireEvent.change(decided.getByRole("textbox", { name: "Reason" }), { target: { value: "Replaced" } });
+    fireEvent.click(decided.getByRole("button", { name: "Withdraw setup" }));
+    await waitFor(() => expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "withdraw_release", release_id: "r1", reason: "Replaced" }));
+});
+
+it("offers approved setups from the firm in My Agents and LexHub", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const listings = [release("r1", { listing_id: "l1", mine: false, adopted: null }),
+        release("r2", { listing_id: "l2", name: "Lease check", revision: 2, mine: false, adopted: { version: 1, release: 1 } }),
+        release("r3", { listing_id: "l3", name: "NDA check", mine: true, adopted: null })];
+    const library = { ...installed, versions: [{ id: "v1", revision: 1, name: "Preset", minimum_days: 1, shared: true }], firm: { listings, mine: [], reviews: null } };
+    mocks.read.mockResolvedValue(library);
+    mocks.write.mockResolvedValue(library);
+    mocks.params = new URLSearchParams("view=mine");
+    const view = render(<AgentWorkspacePage />);
+    const firm = within(await screen.findByRole("region", { name: "From your firm" }));
+    expect(firm.getAllByRole("button").map(el => el.getAttribute("aria-label"))).toEqual(["Use Supplier check", "Update Lease check"]);
+    expect(firm.getByText("Shared by you")).toBeVisible();
+    fireEvent.click(firm.getByRole("button", { name: "Use Supplier check" }));
+    expect(await screen.findByText(/Saved as your next version/)).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "adopt", revision: 1, release_id: "r1" });
+    view.unmount();
+
+    // A withdrawn part or a missing installation leaves the listing readable but unusable.
+    mocks.params = new URLSearchParams();
+    mocks.read.mockResolvedValue({ ...library, installed: [], policy: { revision: 1, withdrawn: ["terms-critic@1"], can_manage: false, history: null } });
+    render(<LexHubPage />);
+    const shop = within(await screen.findByRole("region", { name: "From your firm" }));
+    for (const button of shop.getAllByRole("button")) expect(button).toBeDisabled();
+    expect(shop.getByText(/Add Contract Review to My Agents/)).toBeVisible();
+});
+
 it("compares two versions on the same examples and marks the differences", async () => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
     const versions = [3, 2, 1].map(revision => ({ id: "v" + revision, revision, name: "Preset", minimum_days: revision,
