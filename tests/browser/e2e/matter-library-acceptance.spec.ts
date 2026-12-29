@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 test("install, configure and run a private notice preset through LexHub", async ({ page }) => {
     test.setTimeout(600_000);
@@ -29,6 +29,14 @@ test("install, configure and run a private notice preset through LexHub", async 
     // With the switch on, the main sidebar shows the sections in place of its menu.
     const nav = page.getByRole("navigation", { name: "Agents sections" });
     const back = page.getByRole("link", { name: "Back to main menu" });
+    // With the switch on, the Builder shows one page of settings at a time.
+    async function openBuilderPage(name: string, target: Page = page) {
+        if (!inboxEnabled) return;
+        const picker = target.getByRole("combobox", { name: "Builder page" });
+        if (await picker.isVisible()) await picker.selectOption({ label: name });
+        else await target.getByRole("navigation", { name: "Agents sections" }).getByRole("link", { name, exact: true }).click();
+        await expect(target.getByRole("heading", { name, exact: true, level: 2 })).toBeVisible();
+    }
     async function openMainMenu() {
         if (!inboxEnabled) return;
         await back.click();
@@ -153,8 +161,11 @@ test("install, configure and run a private notice preset through LexHub", async 
     });
     const task = main.getByRole("textbox", { name: "Describe a notice review" });
     const minimum = main.getByLabel("Minimum days above the ceiling");
-    await expect(task).toBeHidden();
-    await button("Describe changes").click();
+    if (inboxEnabled) await expect(task).toBeVisible();
+    else {
+        await expect(task).toBeHidden();
+        await button("Describe changes").click();
+    }
     await task.fill("Show findings only. Email the supplier.");
     await button("Review setup").click();
     await expect(main.getByRole("heading", { name: "Clarify your request" })).toBeFocused();
@@ -187,20 +198,34 @@ test("install, configure and run a private notice preset through LexHub", async 
     }
     await button("Review setup").press("Enter");
     await expect(main.getByRole("heading", { name: "Proposed settings" })).toBeFocused();
-    await expect(minimum).toHaveCount(0);
+    if (inboxEnabled) await expect(minimum).toBeDisabled();
+    else await expect(minimum).toHaveCount(0);
     expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.keyboard.press("Tab");
     await expect(button("Apply changes")).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(main.getByLabel("Preset name")).toBeFocused();
+    await expect(inboxEnabled ? main.getByRole("heading", { name: "Instructions" }) : main.getByLabel("Preset name")).toBeFocused();
     await expect(minimum).toHaveValue("2");
     await expect(main.getByLabel("Drafting specialist")).toHaveValue("findings-drafting@1");
     await expect(main.getByLabel("Private reviewer instructions")).toHaveValue(note);
     await page.setViewportSize({ width: 1440, height: 900 });
+    if (inboxEnabled) {
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const name of ["Instructions", "Knowledge", "Skills", "Guardrails", "Test & Save"]) {
+                await openBuilderPage(name);
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+                await page.screenshot({ path: test.info().outputPath("agent-page-" + name.split(" ")[0] + "-" + width + ".png"), animations: "disabled" });
+            }
+        }
+    }
+    await openBuilderPage("Skills");
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
+    await openBuilderPage("Guardrails");
     await main.getByLabel("Maximum preparation attempts").selectOption("2");
     await expect(main.getByText("Unsaved changes", { exact: true })).toBeVisible();
     expect(libraryWrites).toBe(0);
+    await openBuilderPage("Test & Save");
     await button("Save private draft").click();
     await expect(main.getByText(/Private draft saved.*Test the example/)).toBeVisible({ timeout: 30000 });
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -218,13 +243,18 @@ test("install, configure and run a private notice preset through LexHub", async 
         const testOther = second.getByRole("button", { name: "Test example", exact: true });
         await expect(otherMinimum).toHaveValue("2", { timeout: 60000 });
         await page.setViewportSize({ width: 390, height: 844 });
+        await openBuilderPage("Guardrails");
         await minimum.fill("3");
+        await openBuilderPage("Guardrails", other);
         await otherMinimum.fill("1");
+        await openBuilderPage("Instructions", other);
         await otherNote.fill("Confirm the recipient in the amendment.");
+        await openBuilderPage("Test & Save", other);
         await testOther.click();
         await expect(second.getByRole("button", { name: "Save private version" })).toBeEnabled();
         const comparison = main.getByRole("region", { name: "Draft recovery" });
         const stale = page.waitForResponse(r => r.url().includes("/api/agent-library?") && r.status() === 409);
+        await openBuilderPage("Test & Save");
         await button("Test example").click();
         await stale;
         await expect(comparison.getByText("Confirm the recipient in the amendment.")).toBeVisible();
@@ -239,8 +269,11 @@ test("install, configure and run a private notice preset through LexHub", async 
         expect(libraryWrites).toBe(before);
 
         // Change the baseline again before this tab retests its reapplied edit.
+        await openBuilderPage("Guardrails", other);
         await otherMinimum.fill("2");
+        await openBuilderPage("Instructions", other);
         await otherNote.fill(note);
+        await openBuilderPage("Test & Save", other);
         await testOther.click();
         await expect(second.getByRole("button", { name: "Save private version" })).toBeEnabled();
         await button("Test example").click();
@@ -270,21 +303,24 @@ test("install, configure and run a private notice preset through LexHub", async 
     expect(committed).toBe(true);
     expect(libraryWrites).toBe(beforeLoss + 1);
     await expect(button("Save private version")).toBeEnabled();
-    await button("Describe changes").click();
+    if (!await task.isVisible()) await button("Describe changes").click();
     await task.fill("At least 4 days above the playbook limit.");
     await button("Review setup").click();
     const proposed = main.getByLabel("Proposed minimum days above the limit");
     await expect(proposed).toHaveValue("4");
     await proposed.fill("3");
     await expect(main.getByText("Manually adjusted")).toBeVisible();
-    await expect(minimum).toHaveCount(0);
+    if (inboxEnabled) await expect(minimum).toBeDisabled();
+    else await expect(minimum).toHaveCount(0);
     await button("Apply changes").click();
     await expect(minimum).toHaveValue("3");
     await expect(button("Save private version")).toBeDisabled();
     await expect(main.getByText(/would prepare a report/)).toHaveCount(0);
     await button("Test example").click();
     await expect(main.getByText(/Below the minimum/)).toBeVisible();
-    await main.getByLabel("Minimum days above the ceiling").fill("2");
+    await openBuilderPage("Guardrails");
+    await minimum.fill("2");
+    await openBuilderPage("Test & Save");
     await expect(button("Save private version")).toBeDisabled();
     await button("Test example").click();
     await expect(main.getByText(/would prepare a report/)).toBeVisible();

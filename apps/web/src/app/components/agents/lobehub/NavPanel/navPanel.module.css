@@ -60,6 +60,13 @@
   gap: 1px;
 }
 
+.nested {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-inline-start: 16px;
+}
+
 .heading {
   overflow: hidden;
 
@@ -134,6 +141,10 @@
     gap: 0;
     justify-content: center;
     padding-inline: 0;
+  }
+
+  .nested {
+    padding-inline-start: 0;
   }
 
   .title,

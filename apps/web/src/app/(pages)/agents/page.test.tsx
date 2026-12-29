@@ -1094,10 +1094,82 @@ it.each([
     expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("9");
     fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    expect(screen.getByRole("heading", { name: "Instructions" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Test the example" })).toHaveAttribute("href", "/agents?view=builder&section=test");
     expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue(days);
     expect(screen.getByLabelText("Drafting specialist")).toHaveValue(drafting);
     expect((screen.getByLabelText(/Include change from/) as HTMLInputElement).checked).toBe(comparison);
     expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("shows one Builder page at a time and keeps unsaved edits between them", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=builder");
+    mocks.read.mockResolvedValue(installed);
+    const view = render(<AgentWorkspacePage />);
+    const open = (section: string) => {
+        mocks.params = new URLSearchParams("view=builder&section=" + section);
+        view.rerender(<AgentWorkspacePage />);
+    };
+    expect(await screen.findByRole("heading", { name: "Instructions" })).toBeVisible();
+    const pages = within(screen.getByRole("group", { name: "Agent Builder" }));
+    expect(pages.getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
+        ["/agents?view=builder&section=instructions", "Instructions"], ["/agents?view=builder&section=knowledge", "Knowledge"],
+        ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=guardrails", "Guardrails"],
+        ["/agents?view=builder&section=test", "Test & Save"],
+    ]);
+    const current = () => [...screen.getByRole("navigation", { name: "Agents sections" }).querySelectorAll("[aria-current]")]
+        .map(el => el.textContent);
+    expect(current()).toEqual(["Instructions"]);
+    fireEvent.change(screen.getByRole("textbox", { name: "Preset name" }), { target: { value: "Supplier" } });
+    expect(screen.queryByRole("textbox", { name: "Minimum days above the ceiling" })).toBeNull();
+
+    open("guardrails");
+    expect(current()).toEqual(["Guardrails"]);
+    expect(screen.queryByRole("textbox", { name: "Preset name" })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Minimum days above the ceiling" }), { target: { value: "2" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Maximum preparation attempts" }), { target: { value: "4" } });
+    expect(screen.getByText("You decide what is shared")).toBeVisible();
+
+    open("skills");
+    fireEvent.change(screen.getByRole("combobox", { name: "Review specialist" }), { target: { value: "completeness-critic@1" } });
+
+    open("knowledge");
+    expect(screen.getAllByText("Required")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Include change from/ }));
+
+    open("test");
+    fireEvent.click(screen.getByRole("button", { name: "Test example" }));
+    expect(mocks.write).toHaveBeenCalledWith("firm", expect.objectContaining({ action: "test", input: expect.objectContaining({
+        name: "Supplier", minimum_days: 2, workflow: { instructions: "", team: { drafting: "work-product-drafting@1",
+            critic: "completeness-critic@1", max_passes: 4, comparison: "notice-change@1" } },
+    }) }));
+});
+
+it("links the test page to the settings that block it", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    mocks.read.mockResolvedValue(installed);
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("link", { name: "Name the preset" })).toHaveAttribute("href", "/agents?view=builder&section=instructions");
+    expect(screen.getByRole("button", { name: "Test example" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Minimum days above the ceiling"), { target: { value: "two" } });
+    expect(screen.getByRole("link", { name: "Correct the minimum days" })).toHaveAttribute("href", "/agents?view=builder&section=guardrails");
+});
+
+it("falls back to Instructions, and lists no Builder pages before Contract Review is installed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=builder&section=tools");
+    mocks.read.mockResolvedValueOnce(installed);
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("heading", { name: "Instructions" })).toBeVisible();
+    fireEvent.change(screen.getByRole("combobox", { name: "Builder page" }), { target: { value: "skills" } });
+    expect(mocks.push).toHaveBeenCalledWith("/agents?view=builder&section=skills");
+    view.unmount();
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("link", { name: "Open LexHub" })).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Agent Builder" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Agent Builder" })).toHaveAttribute("aria-current", "page");
 });
 
 it("protects an edited description and rejects unsupported instructions added to a suggestion", async () => {

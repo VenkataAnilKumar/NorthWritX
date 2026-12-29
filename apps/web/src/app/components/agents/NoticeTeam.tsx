@@ -33,9 +33,23 @@ export const criticNames = {
     "completeness-critic@1": "Completeness Review",
 };
 
-export function NoticeTeamFields({ team, change, disabled }: {
-    team: NoticeTeam; change: (next: NoticeTeam) => void; disabled?: boolean;
-}) {
+type TeamFieldProps = { team: NoticeTeam; change: (next: NoticeTeam) => void; disabled?: boolean };
+
+export function AttemptsField({ team, change, disabled }: TeamFieldProps) {
+    const id = useId();
+    return <div className="space-y-3 text-sm">
+        <div className="max-w-xs">
+            <FieldLabel htmlFor={id}>Maximum preparation attempts</FieldLabel>
+            <select id={id} value={team.max_passes} disabled={disabled} className={FORM_CONTROL_GLASS_CLASS}
+                onChange={event => change({ ...team, max_passes: Number(event.target.value) })}>
+                {[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}
+            </select>
+        </div>
+        <p className="text-muted-foreground">Includes the first attempt. You must request each retry. A rejected draft requires a new review.</p>
+    </div>;
+}
+
+export function NoticeTeamFields({ team, change, disabled, attempts = true }: TeamFieldProps & { attempts?: boolean }) {
     const id = useId();
     return <fieldset disabled={disabled} className="min-w-0 space-y-3 text-sm">
         <legend className="font-medium">Drafting and review</legend>
@@ -61,14 +75,7 @@ export function NoticeTeamFields({ team, change, disabled }: {
                     : "Flag any missing schedule you report for counsel."}</p>
             </div>
         </div>
-        <div className="max-w-xs">
-            <FieldLabel htmlFor={id + "-passes"}>Maximum preparation attempts</FieldLabel>
-            <select id={id + "-passes"} value={team.max_passes} className={FORM_CONTROL_GLASS_CLASS}
-                onChange={event => change({ ...team, max_passes: Number(event.target.value) })}>
-                {[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}
-            </select>
-        </div>
-        <p className="text-muted-foreground">Includes the first attempt. You must request each retry. A rejected draft requires a new review.</p>
+        {attempts && <AttemptsField team={team} change={change} />}
     </fieldset>;
 }
 

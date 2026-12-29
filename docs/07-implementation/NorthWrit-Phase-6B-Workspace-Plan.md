@@ -197,6 +197,26 @@ The inbox build flag enables the sidebar. Opening Agents replaces the menu in th
 
 **Local verification.** On December 29, 2026 the web suite ran 4,586 tests. One existing Settings export test exceeded its expected polling count while the machine was under load, then passed three times alone. Type checks and scoped lint passed. The connected library journey passed in Linux Chromium against production web builds with the flag on and with it off, using real sign-in, an isolated database and synthetic Matters. With the flag on it opened the sections from the main sidebar, returned through the back arrow, reached LexHub from the main menu, and used the sidebar at 320 and 390 pixels, collapsed and at 1440 pixels. The dark theme was inspected in a screenshot. The run used a scratch copy with `xlsx` 0.18.5 because the pinned package host was unreachable. The collapsed icon spacing was adjusted after that run. Windows, live model execution and commercial licensing remain open.
 
+### Phase 6B.7 · Agent Builder pages · AG05 and AG09
+
+A reviewer returning to one setting had to find it in a single long form. LobeHub gives each part of an agent its own page and keeps one editing session, with the Builder docked beside it. [LibreChat](https://www.librechat.ai/docs/features/agents) uses one side form. On December 29, 2026 the product owner chose LobeHub for the Builder and Sim for a later visual builder.
+
+With the inbox flag on and Contract Review installed, Agent Builder has five pages listed under it in the sidebar. A page picker replaces that list on phones.
+
+| Page | Settings |
+| --- | --- |
+| Instructions | Preset name and private reviewer notes. |
+| Knowledge | Required evidence and the comparison with the original notice period. Versions are chosen in the Matter. |
+| Skills | The two fixed checks, the drafting specialist and the review specialist. |
+| Guardrails | Minimum days, preparation attempts and three rules that cannot be changed. |
+| Test & Save | Synthetic test, private versions, restore and copy to a Matter. |
+
+The description panel opens beside the page when there is room and follows it on narrow screens. Applying a proposal changes the form only. Links use `view=builder&section=`. An unknown section opens Instructions. All pages share the existing form, API, draft recovery and version records. Models and Tools have no page because neither can be set yet. Firm-wide publishing is not available, so the last page is named for what it does. With the flag off, the single form is unchanged.
+
+**Acceptance.** Edits survive moving between pages and reach one test request. A blocked test links to the setting that needs attention. Two tabs, a lost response and an unsaved proposal behave as before. There is no horizontal page overflow at 320, 390 and 1440 pixels.
+
+**Verification, December 29, 2026.** All 4,589 web tests, type checking and repository checks passed. The signed-in browser journey passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers, dark mode for these pages and live AI were not checked. No reviewer timing has been collected.
+
 ### Data flow for the first delivery
 
 Read [the authorized library](../../apps/api/migrations/20261227_01_private_review_reuse.sql#L238-L254) through [the existing hook](../../apps/web/src/app/components/agents/useAgentLibrary.ts). It supplies up to ten recent rows, up to ten pending decisions and a separate pending total. Preserve deadline order, deduplicate by run ID and label searches as limited to loaded rows. Keep full history accessible by Matter. Derive updates from authorized runs only. New assignment feeds require separate approval. Enable the existing activity refresh behaviour while Agent Inbox is visible.

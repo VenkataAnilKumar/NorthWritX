@@ -57,3 +57,17 @@ These files come from [AgentSidebar](https://github.com/lobehub/lobehub/tree/326
 | Integrated | AgentHome, ActivityWorkspace, AppSidebar | Existing routes, permissions, pending count and views remain NorthWrit code. |
 
 Upstream topics, tasks, profile routes, permissions and global stores are excluded.
+
+## Phase 6B.7 · Agent Builder pages
+
+These files come from [agent/profile](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/routes/%28main%29/agent/profile), [AgentProfileTabs](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentProfileTabs) and [ProfileEditor](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/ProfileEditor). The terms and maintenance owner above apply. No new package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentProfile/index.tsx, AgentProfile/profile.module.css | Keep the header, one page at a time, the shared editing session and the docked Builder. Replace stores, edit locks and lazy routes with NorthWrit form state. Follow the page on narrow screens instead of opening a drawer. |
+| Adapted | AgentProfile/tabOptions.ts, AgentProfile/AgentProfileTabs.tsx | Keep the page list, URL per page and phone picker. List only pages with working NorthWrit settings. |
+| Adapted | ProfileEditor/ItemRow.tsx, ProfileEditor/ToolListGroup.tsx, ProfileEditor/rows.module.css | Keep the icon tile, title, description, tag and divided list. Remove detail panels, folding, counts and add controls. |
+| Adapted | AgentSidebar/ProfileNav.tsx | List the Builder pages under Agent Builder while it is open. |
+| Integrated | NoticeStudio, NoticeTeam, AgentHome | Existing fields, validation, tests, versions and recovery remain NorthWrit code. |
+
+Upstream engine, environment, credential, tool, market and sharing pages are excluded.

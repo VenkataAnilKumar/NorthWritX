@@ -12,7 +12,13 @@ import {
   UsersIcon,
   WrenchIcon,
 } from 'lucide-react';
+import { Fragment } from 'react';
 
+import {
+  AGENT_PROFILE_TABS,
+  type AgentProfileTab,
+  buildAgentProfileTabPath,
+} from '../AgentProfile/tabOptions';
 import NavItem from '../NavPanel/NavItem';
 import styles from '../NavPanel/navPanel.module.css';
 import SideBarLayout from '../NavPanel/SideBarLayout';
@@ -40,14 +46,16 @@ interface ProfileNavProps {
   active: string;
   labels: Record<AgentTab, string>;
   pendingCount?: number;
+  /** The open Builder page. The Builder pages are listed while one is open. */
+  profileTab?: AgentProfileTab;
 }
 
-const ProfileNav = ({ active, labels, pendingCount }: ProfileNavProps) => {
+const ProfileNav = ({ active, labels, pendingCount, profileTab }: ProfileNavProps) => {
   const renderItem = (tab: AgentTab) => {
     const pending = tab === 'approvals' ? pendingCount : undefined;
     return (
       <NavItem
-        active={tab === active}
+        active={tab === active && !(tab === 'builder' && profileTab)}
         description={pending === undefined ? undefined : `${pending} pending`}
         href={`/agents?view=${tab}`}
         icon={TAB_ICONS[tab]}
@@ -73,7 +81,24 @@ const ProfileNav = ({ active, labels, pendingCount }: ProfileNavProps) => {
               {group.label}
             </span>
           )}
-          {group.tabs.map(renderItem)}
+          {group.tabs.map((tab) => (
+            <Fragment key={tab}>
+              {renderItem(tab)}
+              {tab === 'builder' && profileTab && (
+                <div aria-label={labels.builder} className={styles.nested} role="group">
+                  {AGENT_PROFILE_TABS.map(({ icon, label, value }) => (
+                    <NavItem
+                      active={value === profileTab}
+                      href={buildAgentProfileTabPath(value)}
+                      icon={icon}
+                      key={value}
+                      title={label}
+                    />
+                  ))}
+                </div>
+              )}
+            </Fragment>
+          ))}
         </div>
       ))}
       footer={renderItem('resources')}

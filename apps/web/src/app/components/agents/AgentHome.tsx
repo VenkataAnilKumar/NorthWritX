@@ -18,6 +18,7 @@ import { SkillResources, StarterCatalog } from "./StarterCatalog";
 import { ContractTeam } from "./NoticeTeam";
 import { NoticeStudio } from "./NoticeStudio";
 import AgentSidebar from "./lobehub/AgentSidebar/ProfileNav";
+import { resolveAgentProfileTab } from "./lobehub/AgentProfile/tabOptions";
 import NavPanelPortal from "./lobehub/NavPanel/NavPanelPortal";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
@@ -134,16 +135,21 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     }
 
     const pendingCount = data?.pending_count;
-    const sidebar = useMemo(() => <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} />,
-        [view, pendingCount]);
+    // The Builder pages need an installed preset to edit.
+    const section = inboxEnabled && view === "builder" && data?.installed.includes("contract-notice@1")
+        ? resolveAgentProfileTab(params.get("section")) : undefined;
+    const page = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [section]);
+    const sidebar = useMemo(() => <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} profileTab={section} />,
+        [view, pendingCount, section]);
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
-    const content = <div key={view} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
+    const content = <div key={view} ref={page} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
         {error && <div className="mx-5 mb-3" role="alert">{error} <PillButtonUI tone="white" disabled={busy} onClick={refresh}>Refresh</PillButtonUI></div>}
         {message && <p className="mx-5 mb-3" role="status">{message}</p>}
         {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
-            <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+            <div className={`mx-auto space-y-6 p-4 sm:p-6 ${section ? "max-w-6xl" : "max-w-5xl"}`}>
                 {intake ? <MatterDirectory contract />
                     : view === "inbox" ? <AgentInbox data={data} refresh={refresh} failed={!!error} />
                     : view === "teams" ? <ContractTeam />
@@ -152,7 +158,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     : !data ? !error && <Loading panels builder={view === "builder"} />
                     : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
                     : view === "resources" ? <SkillResources data={data} />
-                    : <NoticeStudio key={editorKey} workspace={workspace} data={data} change={change} busy={busy}
+                    : <NoticeStudio key={editorKey} section={section} workspace={workspace} data={data} change={change} busy={busy}
                         unavailable={unavailable} adopt={setData} />}
             </div>}
     </div>;

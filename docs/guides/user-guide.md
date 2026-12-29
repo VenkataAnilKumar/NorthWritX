@@ -70,7 +70,9 @@ Owners and editors can use agents. Viewers can open the Matter and need editor a
 
 ### Describe a notice review
 
-In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes**. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
+If your workspace has the Agents sidebar, Agent Builder has five pages: **Instructions**, **Knowledge**, **Skills**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
+
+In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes** if the description is hidden. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
 
 In the local Builder evaluation, the empty description offers three examples instead of **Use example**. **Flag supplier exceptions** suggests a two-day minimum and findings only. **Draft wording for any excess** suggests a one-day minimum and proposed language. **Compare every amendment** removes the minimum and includes the change from the original. Selecting an example fills the editor. Clear the text to see all three again.
 
