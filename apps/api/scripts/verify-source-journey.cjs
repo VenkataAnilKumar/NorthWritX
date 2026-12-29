@@ -33,6 +33,7 @@ const workProducts = acceptance || args.includes('--work-products');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
 const filingChecks = args.includes('--research-filings');
+const reportFilings = args.includes('--report-filings');
 const researchRuns = args.includes('--research-runs');
 const researchBrowser = args.includes('--research-browser');
 const researchOntario = args.includes('--research-ontario');
@@ -134,6 +135,7 @@ async function cleanup() {
 async function main() {
     assert(!teamBrowser || !args.includes('--agent-library-browser'), 'Run the team and library browser checks separately');
     assert(!builderOnly || (!acceptance && !memoBrowser && !routingBrowser && !researchBrowser && !shieldBrowser && !memoLive && !routingLive && !workProducts && !shieldLive && !researchRuns && !filingChecks), 'Run --agent-builder separately');
+    assert(!reportFilings || (!builderOnly && !acceptance && !memoLive && !routingLive && !workProducts && !shieldLive && !researchRuns && !researchBrowser && !filingChecks), 'Run --report-filings separately');
     assert(!memoBrowser || memoLive, 'Use --memo-browser with --memo-live');
     assert(!memoLive || (!acceptance && !routingLive && !workProducts && !shieldLive && !researchBrowser && !researchRuns && !filingChecks), 'Run --memo-live separately');
     assert(!routingBrowser || routingLive, 'Use --routing-browser with --routing-live');
@@ -271,7 +273,7 @@ alter role supabase_auth_admin set search_path=auth;`);
         SUPABASE_URL:gatewayUrl,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_SECRET_KEY:service,FRONTEND_URL:connectedBrowser ?`http://127.0.0.1:${webPort}`:apiUrl,
         STORAGE_DRIVER:'fs',STORAGE_FS_ROOT:path.join(work,'storage'),BACKEND_PUBLIC_URL:apiUrl,API_PUBLIC_URL:apiUrl,
         DOWNLOAD_SIGNING_SECRET:secret(),USER_API_KEYS_ENCRYPTION_SECRET:secret(),AUTH_HANDOFF_ENCRYPTION_SECRET:secret(),
-        WORKERS_MODE:builderOnly || memoLive || routingLive || workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
+        WORKERS_MODE:reportFilings || builderOnly || memoLive || routingLive || workProducts || researchRuns || filingChecks?'none':'inline',SENTRY_DISABLED:'true',TMPDIR:work,UPLOAD_PROCESSING_TEMP_DIR:path.join(work,'processing'),
         TSX_TSCONFIG_PATH:path.join(repo,'apps/api/tsconfig.json')};
     if (acceptance) {
         apiEnv.OLLAMA_BASE_URL = gatewayUrl + '/model/v1';
@@ -402,6 +404,27 @@ alter role supabase_auth_admin set search_path=auth;`);
                         matterId: matterA.id, owner: { email: a.email, password: a.password },
                     } });
             } : undefined });
+        evidence.status = 'passed';
+        return;
+    }
+    if (reportFilings) {
+        // Google is replaced by a server on this machine, for these processes only. See stand-in-drive.cjs.
+        const { createStandInDrive, serveStandInDrive } = require('./stand-in-drive.cjs');
+        const drive = createStandInDrive('reviewer@example.test');
+        const served = await serveStandInDrive(drive);
+        evidence.runtime.google_drive = 'local stand-in; Google itself was not contacted';
+        try {
+            await restartApi({ NODE_OPTIONS: '--require ' + path.join(repo, 'apps/api/scripts/stand-in-drive.cjs'), NORTHWRIT_STAND_IN_DRIVE: served.url,
+                GOOGLE_DRIVE_OAUTH_CLIENT_ID: 'stand-in', GOOGLE_DRIVE_OAUTH_CLIENT_SECRET: 'stand-in',
+                DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
+            await startWorker();
+            await require('./verify-report-filings.cjs').verifyReportFilings({ a, b, orgA, matterA, call, rest, check, docx, upload, until, sql, drive,
+                secret: apiEnv.USER_API_KEYS_ENCRYPTION_SECRET, startWorker, killWorker: async () => {
+                    const exited = new Promise(resolve => worker.once('exit', resolve));
+                    worker.kill('SIGKILL');
+                    await exited;
+                } });
+        } finally { await served.close(); }
         evidence.status = 'passed';
         return;
     }

@@ -11,6 +11,7 @@ import { assistantRoutingRouter } from "./modules/assistant-routing/assistantRou
 import { researchRouter } from "./modules/research/research.routes";
 import { workProductsRouter } from "./modules/work-products/workProducts.routes";
 import { agentLibraryRouter } from "./modules/agent-library/agentLibrary.routes";
+import { reportFilingRouter } from "./modules/report-filing/reportFiling.routes";
 import { projectsRouter } from "./modules/projects/projects.routes";
 import { orgsRouter } from "./modules/orgs/orgs.routes";
 import { projectChatRouter } from "./modules/project-chat/projectChat.routes";
@@ -337,6 +338,7 @@ app.use("/projects/:projectId/work-products", workProductsRouter);
 app.use("/projects/:projectId/research", researchRouter);
 app.use("/projects/:projectId/workflow-suggestions", assistantRoutingRouter);
 app.use("/agent-library", agentLibraryRouter);
+app.use("/report-filings", reportFilingRouter);
 app.use("/projects", projectsRouter);
 app.use("/orgs", orgsRouter);
 app.use("/projects/:projectId/chat", projectChatRouter);

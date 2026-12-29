@@ -54,6 +54,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "org.logo.removed": "Logo removed",
   "org.router_models.updated": "Models updated",
   "org.agent_permissions.changed": "Agent permissions changed",
+  "org.app.changed": "App setting changed",
+  "report.filing.approved": "Report filing approved",
   "org.departure.item.transferred": "Departed work transferred",
   "org.departure.item.archived": "Departed work archived",
   "org.departure.item.recovered": "Departed work recovered",

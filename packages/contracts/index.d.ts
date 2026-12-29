@@ -1224,6 +1224,40 @@ export type NoticeScheduleAction =
     | { action: "pause" | "resume" | "delete"; source_run: string; revision: number }
     | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "daily" | "weekdays" }
     | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "weekly" | "monthly"; day: number };
+/** People lists everyone else who can open files in the folder. */
+export type FilingFolder = {
+    id: string; name: string; people: string[]; unavailable?: "shared_drive" | "read_only" | "link" | "unknown";
+};
+export type FilingFolders = { account: string; folders: FilingFolder[]; more: boolean };
+export type ReportFiling = {
+    id: string; state: "review" | "queued" | "dispatching" | "partial" | "filed" | "cancelled" | "expired" | "blocked";
+    reason: "app_off" | "report_changed" | "connection_changed" | "folder_changed" | "rejected" | "worker_failed"
+        | "unknown" | "missing" | "mismatch" | null;
+    checkpoint: string; expires_at: string; file_sha256: string; size: number;
+    destination: { account: string; filename: string; folder: { id: string; name: string; people: string[]; is_new: boolean } };
+    /** Looking for the copy in Drive. Nothing is sent. */
+    checking: boolean;
+    /** The same copy is offered again after Drive reported that it has none. */
+    resend: boolean;
+    receipt: { file_id: string; sha256: string; url: string | null; at: string } | null;
+    events: { at: string; event: "prepared" | "approved" | "cancelled" | "expired" | "sending" | "filed" | "blocked" | "check_requested"
+        | "not_found" | "outcome_unknown" | "worker_failed"; reason?: ReportFiling["reason"] }[];
+};
+export type FilingReport = {
+    version_id: string; product_id: string; project_id: string; title: string; revision: number; matter: string;
+    approval_id: string; approved_at: string;
+    /** The approval, reviewer and evidence still allow a new filing. */
+    ready: boolean; filing: ReportFiling | null; filed_by_other: boolean | null;
+};
+export type ReportFilings = {
+    policy: { enabled: boolean; revision: number; can_manage: boolean; changed_at: string | null; changed_by: string | null };
+    connection: { state: "unconfigured" | "disconnected" | "restricted" | "ready"; account: string | null };
+    reports: FilingReport[];
+};
+export type ReportFilingAction =
+    | { action: "policy"; enabled: boolean; revision: number }
+    | { action: "prepare"; version_id: string; approval_id: string; folder: { id: string } | { name: string } }
+    | { action: "approve" | "cancel" | "check" | "renew"; filing_id: string; checkpoint: string };
 /** One saved version on the fixed synthetic examples, under the current firm policy. */
 export type AgentEvaluation = {
     preset_id: string; revision: number; example_set: string; elapsed_ms: number; at: string;
