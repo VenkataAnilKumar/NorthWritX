@@ -3,7 +3,7 @@ import type { NoticeScheduleAction, NoticeSchedules } from "@northwrit/contracts
 import type { Db } from "../../lib/supabase";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { PERSONAL_WORKSPACE } from "../../lib/workspace";
-import { AGENT_WITHDRAWN, agentWithdrawn, VERSION_UNAVAILABLE, versionUnavailable } from "./agentLibrary.service";
+import { AGENT_WITHDRAWN, agentWithdrawn, VERSION_UNAVAILABLE, versionUnavailable } from "./agentLibrary.errors";
 
 function knownZone(value: string) {
     try {

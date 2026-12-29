@@ -16,7 +16,7 @@
 import { anyWorkerEnabled, startWorkers, stopWorkers } from "./workers";
 import { dbJobsEnabled, startDbJobRunner, stopDbJobRunner } from "./lib/dbq/runner";
 import { createPollFailureGate } from "./lib/observability/pollFailureGate";
-import { dispatchNoticeSchedules } from "./modules/agent-library/agentSchedules.service";
+import { dispatchNoticeSchedules } from "./modules/agent-library/agentLibrary.service";
 import {
     DB_JOB_HANDLERS,
     DB_JOB_FAILURE_HOOKS,

@@ -15,7 +15,7 @@ vi.mock("../workers", () => ({
   startWorkers: mocks.startWorkers,
   stopWorkers: mocks.stopWorkers,
 }));
-vi.mock("../modules/agent-library/agentSchedules.service", () => ({ dispatchNoticeSchedules: mocks.schedules }));
+vi.mock("../modules/agent-library/agentLibrary.service", () => ({ dispatchNoticeSchedules: mocks.schedules }));
 vi.mock("../lib/dbq/runner", () => ({
   dbJobsEnabled: mocks.jobsEnabled,
   startDbJobRunner: mocks.startDbJobRunner,

@@ -4,8 +4,7 @@ import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { createServerSupabase } from "../../lib/supabase";
 import { resolveWorkspaceFilter, sendWorkspaceFailure } from "../../lib/workspace";
 import { sendServiceFailure } from "../../lib/serviceResult";
-import { agentLibrary } from "./agentLibrary.service";
-import { noticeSchedules } from "./agentSchedules.service";
+import { agentLibrary, noticeSchedules } from "./agentLibrary.service";
 
 export const agentLibraryRouter = Router();
 const handle = (schedules: boolean) => asyncRoute(async (req, res) => {

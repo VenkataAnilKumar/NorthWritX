@@ -1,9 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Db } from "../../lib/supabase";
-import { dispatchNoticeSchedules, noticeSchedules } from "./agentSchedules.service";
+import { dispatchNoticeSchedules, noticeSchedules } from "./agentLibrary.schedules";
 
-vi.mock("../research/research.service", () => ({ memoPilot: vi.fn() }));
-vi.mock("../../lib/audit", () => ({ recordAudit: vi.fn() }));
 const rpc = vi.fn();
 const db = { rpc } as unknown as Db;
 const save = { action: "save", source_run: "10000000-0000-4000-8000-000000000001", revision: 0, frequency: "weekly", day: 1,

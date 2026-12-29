@@ -5,6 +5,10 @@ import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serv
 import { PERSONAL_WORKSPACE } from "../../lib/workspace";
 import { recordAudit } from "../../lib/audit";
 import { memoPilot } from "../research/research.service";
+import { AGENT_WITHDRAWN, agentWithdrawn, VERSION_UNAVAILABLE, versionUnavailable } from "./agentLibrary.errors";
+
+export { AGENT_WITHDRAWN, agentWithdrawn, VERSION_UNAVAILABLE, versionUnavailable } from "./agentLibrary.errors";
+export { dispatchNoticeSchedules, noticeSchedules } from "./agentLibrary.schedules";
 
 const resource = z.enum(["contract-notice@1", "research-ai@1"]);
 const revision = z.number().int().min(1).max(2147483646);
@@ -25,14 +29,6 @@ const input = z.object({
     }).strict(),
     sample: z.object({ original: days, amended: days, ceiling: days, missing_schedule: z.boolean() }).strict(),
 }).strict();
-/** SQLSTATE raised by require_agents. */
-export const AGENT_WITHDRAWN = "NW403";
-export const agentWithdrawn = () => failure("forbidden",
-    "An administrator has withdrawn an agent, specialist or tool that this uses.", "agent_withdrawn");
-/** SQLSTATE raised when a suspended or retired version would start or continue work. */
-export const VERSION_UNAVAILABLE = "NW423";
-export const versionUnavailable = () => failure("conflict",
-    "This version is suspended, retired or withdrawn. Choose another version in Agent Builder.", "version_unavailable");
 const reason = z.string().trim().min(3).max(200).regex(/^[^\u0000-\u001f\uD800-\uDFFF]+$/u);
 const component = z.enum(["notice-report@1", "work-product-drafting@1", "findings-drafting@1", "terms-critic@1", "completeness-critic@1", "notice-change@1"]);
 const release_id = z.string().uuid();
