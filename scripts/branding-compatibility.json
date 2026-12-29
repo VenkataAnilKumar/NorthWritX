@@ -203,7 +203,7 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "9f8a651ba860a3e1b9c9320aee0f3eef78ee0df85f4b874ee97e8ee5c2d01256",
+      "sha256": "59dc34e6a61c7774283d69204ab8f7bcf75d70688e995089962f4308ea978a5b",
       "reason": "Historical provenance, upstream identity, or original-to-NorthWrit transformation inputs"
     },
     {
