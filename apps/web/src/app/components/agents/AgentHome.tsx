@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bot, Blocks, Plus } from "lucide-react";
 import { PillButtonUI } from "@northwrit/ui";
 import type { AgentLibraryAction } from "@northwrit/contracts";
@@ -18,6 +18,7 @@ import { SkillResources, StarterCatalog } from "./StarterCatalog";
 import { ContractTeam } from "./NoticeTeam";
 import { NoticeStudio } from "./NoticeStudio";
 import AgentSidebar from "./lobehub/AgentSidebar/ProfileNav";
+import NavPanelPortal from "./lobehub/NavPanel/NavPanelPortal";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
     runs: "Runs", approvals: "Approvals", resources: "Resources" };
@@ -132,6 +133,9 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
         }
     }
 
+    const pendingCount = data?.pending_count;
+    const sidebar = useMemo(() => <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} />,
+        [view, pendingCount]);
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
@@ -173,10 +177,8 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     setTaskKey(n => n + 1);
                 }}><Plus size={16} aria-hidden /> New task</button>}
         </header>
-        {inboxEnabled ? <div className="flex min-h-0 flex-1 flex-col @min-[951px]:flex-row">
-            <AgentSidebar ref={sectionNav} active={view} labels={inboxSections} pendingCount={data?.pending_count} />
-            {content}
-        </div> : content}
+        {inboxEnabled && <NavPanelPortal title="Agents">{sidebar}</NavPanelPortal>}
+        {content}
         <footer className="flex shrink-0 items-center justify-between border-t border-border px-5 py-2 text-xs text-muted-foreground">
             <span>NorthWrit</span>
             {!catalog && <Link className="inline-flex items-center gap-1.5 hover:underline" href="/lexhub"><Blocks aria-hidden size={14} />Explore LexHub</Link>}

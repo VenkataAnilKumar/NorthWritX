@@ -12,11 +12,10 @@ import {
   UsersIcon,
   WrenchIcon,
 } from 'lucide-react';
-import type { Ref } from 'react';
 
-import NavItem from './NavItem';
-import SideBarLayout from './SideBarLayout';
-import styles from './sidebar.module.css';
+import NavItem from '../NavPanel/NavItem';
+import styles from '../NavPanel/navPanel.module.css';
+import SideBarLayout from '../NavPanel/SideBarLayout';
 
 const TAB_ICONS = {
   approvals: StampIcon,
@@ -41,10 +40,9 @@ interface ProfileNavProps {
   active: string;
   labels: Record<AgentTab, string>;
   pendingCount?: number;
-  ref?: Ref<HTMLElement>;
 }
 
-const ProfileNav = ({ active, labels, pendingCount, ref }: ProfileNavProps) => {
+const ProfileNav = ({ active, labels, pendingCount }: ProfileNavProps) => {
   const renderItem = (tab: AgentTab) => {
     const pending = tab === 'approvals' ? pendingCount : undefined;
     return (
@@ -63,7 +61,6 @@ const ProfileNav = ({ active, labels, pendingCount, ref }: ProfileNavProps) => {
   return (
     <SideBarLayout
       label="Agents sections"
-      ref={ref}
       body={AGENT_TAB_GROUPS.map((group) => (
         <div
           aria-label={group.label}

@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NorthWritApiError } from "@/app/lib/northwritApi";
 import LexHubPage from "../lexhub/page";
-import AgentWorkspacePage from "./page";
+import AgentsPage from "./page";
+import { useNavPanelContent } from "@/app/components/agents/lobehub/NavPanel/registry";
 
 const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), useSearchParams: () => mocks.params }));
@@ -17,6 +18,11 @@ vi.mock("@/app/lib/userFacingError", () => ({ userFacingApiError: () => "Workspa
 vi.mock("@/app/hooks/usePaginatedProjects", () => ({ usePaginatedProjects: mocks.list }));
 vi.mock("@/app/contexts/WorkspaceContext", () => ({ useWorkspace: () => ({ workspaceId: mocks.workspace(), accountId: mocks.account() }) }));
 vi.mock("@/app/contexts/UserProfileContext", () => ({ useUserProfile: () => ({ profile: { displayName: "Avery" } }) }));
+// Stands in for the main sidebar, which shows the menu the page provides.
+function PanelHost() {
+    return <aside>{useNavPanelContent()?.node}</aside>;
+}
+const AgentWorkspacePage = () => <><PanelHost /><AgentsPage /></>;
 const projects = [{ id: "a", name: "Purchase", access_role: "editor" }, { id: "b", name: "Dispute", access_role: "viewer" }];
 const empty = { recent: [], pending: [], pending_count: 0, sources: [], installed: [], versions: [], memo_project: null };
 const installed = { ...empty, installed: ["contract-notice@1"] };
@@ -895,10 +901,20 @@ it.each([
     expect([...current].map(el => el.textContent)).toEqual([label]);
 });
 
+it("gives the sidebar back when the page closes and never takes it for LexHub", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const { rerender } = render(<AgentWorkspacePage />);
+    expect(screen.getByRole("complementary")).toContainElement(screen.getByRole("navigation", { name: "Agents sections" }));
+    rerender(<><PanelHost /><LexHubPage /></>);
+    expect(await screen.findByRole("navigation", { name: "LexHub sections" })).toBeVisible();
+    expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
+});
+
 it("keeps the original section names and header navigation when the switch is off", async () => {
     mocks.params.set("view", "runs");
     render(<AgentWorkspacePage />);
     expect(await screen.findByRole("heading", { name: "Runs" })).toBeVisible();
+    expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
     const nav = within(screen.getByRole("navigation", { name: "Agents sections" }));
     expect(nav.getAllByRole("link").map(el => el.textContent)).toEqual(
         ["Overview", "My Agents", "Agent Builder", "Teams", "Runs", "Approvals", "Resources"]);

@@ -6,7 +6,9 @@ import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { memo, type ReactNode } from 'react';
 
-import styles from './sidebar.module.css';
+import { useSidebar } from '@/app/contexts/SidebarContext';
+
+import styles from './navPanel.module.css';
 
 export interface NavItemSlots {
   /** Passive status after the title. Clicking it still selects the row. */
@@ -25,6 +27,7 @@ export interface NavItemProps {
 
 const NavItem = memo<NavItemProps>(({ active, description, href, icon: Icon, slots, title }) => {
   const { titleSuffix } = slots || {};
+  const { setSidebarOpen } = useSidebar();
 
   return (
     <Link
@@ -32,6 +35,11 @@ const NavItem = memo<NavItemProps>(({ active, description, href, icon: Icon, slo
       aria-description={description}
       className={styles.item}
       href={href}
+      title={title}
+      onClick={() => {
+        // On a phone the sidebar covers the page that was just chosen.
+        if (window.innerWidth < 768) setSidebarOpen(false);
+      }}
     >
       <span aria-hidden className={styles.icon}>
         <Icon size={18} />

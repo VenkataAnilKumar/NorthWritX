@@ -48,10 +48,12 @@ These files come from [AgentSidebar](https://github.com/lobehub/lobehub/tree/326
 
 | Classification | Files | Changes |
 | --- | --- | --- |
-| Adapted | AgentSidebar/ProfileNav.tsx | Keep the grouped sections, headings and icon map, including the grouping from AgentProfileTabs/tabOptions.ts. Replace agent profile pages, translations and stores with the delivered Agents views. Remove the back button and agent switcher. |
-| Adapted | AgentSidebar/NavItem.tsx | Keep the icon, title, active state and title suffix. Render a Next.js link. Remove row actions, context menus, loading states, title marquee and density settings. |
-| Adapted | AgentSidebar/SideBarLayout.tsx | Keep the scrolling body and pinned footer. Render one labelled navigation landmark. Remove the header slot, skeletons and stored scroll offsets. |
-| Adapted | AgentSidebar/sidebar.module.css | Extract the row and section styles from the components above. Use NorthWrit colours. Add a single scrolling row for narrow workspaces. |
-| Integrated | AgentHome, ActivityWorkspace | Existing routes, permissions, pending count and views remain NorthWrit code. |
+| Adapted | AgentSidebar/ProfileNav.tsx | Keep the grouped sections, headings and icon map, including the grouping from AgentProfileTabs/tabOptions.ts. Replace agent profile pages, translations and stores with the delivered Agents views. Remove the agent switcher. |
+| Adapted | NavPanel/registry.ts, NavPanel/NavPanelPortal.tsx | Keep the owner checks, registration and cleanup that let a page supply the sidebar menu. Hold one menu and its title instead of a map keyed by route. |
+| Adapted | NavPanel/SideBarHeaderLayout.tsx | Keep the back button and title, including components/BackButton.tsx. Always return to Assistant. Remove breadcrumbs, entity history and desktop insets. |
+| Adapted | NavPanel/NavItem.tsx | Keep the icon, title, active state and title suffix. Render a Next.js link and close the sidebar after a choice on a phone. Remove row actions, context menus, loading states, title marquee and density settings. |
+| Adapted | NavPanel/SideBarLayout.tsx | Keep the scrolling body and pinned footer. Render one labelled navigation landmark. Remove the header slot, skeletons and stored scroll offsets. |
+| Adapted | NavPanel/navPanel.module.css | Extract the header, row and section styles from the components above. Use NorthWrit sidebar colours. Add an icon rail for the collapsed sidebar. |
+| Integrated | AgentHome, ActivityWorkspace, AppSidebar | Existing routes, permissions, pending count and views remain NorthWrit code. |
 
 Upstream topics, tasks, profile routes, permissions and global stores are excluded.
