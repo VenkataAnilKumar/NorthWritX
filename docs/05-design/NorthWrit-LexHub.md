@@ -55,9 +55,9 @@ The [Phase 6B workspace plan](../07-implementation/NorthWrit-Phase-6B-Workspace-
 | --- | --- | --- |
 | Agents | Inspect a starter or approved team and its dependencies. | 6B. Open personal installations in My Agents. Gate team listings on support for all members and handoffs. |
 | Legal Skills | Review the method, sample evidence and limits of a reusable procedure. | 6B. Reuse eligible skill descriptions in Agents → Resources. Offer installation only through a supported versioned resource. |
-| Apps | Inspect a service, its actions, publisher, data destinations and requested scopes. | 6C. Link to existing setup in Settings → Connectors. Show approved plugin operations inside the relevant listing. |
+| Apps | Inspect a service, its actions, publisher, data destinations and requested scopes. | 6C. [Google Drive](../07-implementation/NorthWrit-Phase-6C-Google-Drive-Filing.md) is built behind `NEXT_PUBLIC_LEXHUB_APPS=1`. Link to existing setup in Settings → Connectors. Show approved plugin operations inside the relevant listing. |
 | MCP Servers | Inspect an approved server and its tools. | 6C. Check policy for each tool. A connected server alone grants no execution rights. |
-| Connected Apps | Check the current user’s connections in this workspace, including expired and revoked accounts. | 6C. Continue in Settings → Connectors for authorization, scope changes and disconnect. Never expose tokens or other users’ accounts. |
+| Connected Apps | Check the current user’s connections in this workspace, including expired and revoked accounts. | 6C. Built with the same switch for Google Drive only. Continue in Settings → Connectors for authorization, scope changes and disconnect. Never expose tokens or other users’ accounts. |
 | Installed | Review personal versions, dependencies and setup status. | Preserve current starter installs. Link to the owning surface and offer only supported lifecycle actions. |
 
 Keep workflow definitions in Workflows and knowledge packs, templates and playbooks in Library. Link dependencies to those owners and preserve their version and audience rules. Installing a resource starts no job or schedule.

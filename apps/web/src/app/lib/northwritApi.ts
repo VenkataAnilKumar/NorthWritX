@@ -4949,6 +4949,23 @@ export function changeNoticeSchedule(workspace: string, action: import("@northwr
         });
 }
 
+export function loadReportFilings(workspace: string, signal: AbortSignal) {
+    return apiRequest<import("@northwrit/contracts").ReportFilings>("work_products.read",
+        "/report-filings?" + new URLSearchParams({ workspace }), { signal });
+}
+
+export function loadFilingFolders(workspace: string, signal: AbortSignal) {
+    return apiRequest<import("@northwrit/contracts").FilingFolders>("work_products.read",
+        "/report-filings/folders?" + new URLSearchParams({ workspace }), { signal });
+}
+
+export function changeReportFiling(workspace: string, action: import("@northwrit/contracts").ReportFilingAction) {
+    return apiRequest<import("@northwrit/contracts").ReportFilings>("work_products.save",
+        "/report-filings?" + new URLSearchParams({ workspace }), {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action),
+        });
+}
+
 export function changeAgentLibrary(workspace: string, action: import("@northwrit/contracts").AgentLibraryAction) {
     return apiRequest<import("@northwrit/contracts").AgentLibrary>("work_products.save",
         "/agent-library?" + new URLSearchParams({ workspace }), {

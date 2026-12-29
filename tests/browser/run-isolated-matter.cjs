@@ -11,7 +11,7 @@ async function stop(child) {
     if (child.exitCode === null) await Promise.race([new Promise(resolve => child.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 5000))]);
     try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
 }
-exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, shield = false, research = false, routing = false, memo = false, library = false, team = false, production = false }) {
+exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixture, until, signal, ai = false, shield = false, research = false, routing = false, memo = false, library = false, team = false, filing = false, production = false }) {
     const remoteEndpoint = process.env.NORTHWRIT_PLAYWRIGHT_ENDPOINT;
     if (remoteEndpoint) {
         const endpoint = new URL(remoteEndpoint);
@@ -48,7 +48,7 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     const manifest = path.join(work, 'browser-fixture.json');
     fs.writeFileSync(manifest, JSON.stringify(fixture), { mode: 0o600 });
     const configPath = path.join(work, 'playwright.config.cjs');
-    const specialProject = team ? "team" : library ? "library" : memo ? "memo" : routing ? "routing" : research ? "research" : shield ? "shield" : ai ? "ai" : null;
+    const specialProject = filing ? "filing" : team ? "team" : library ? "library" : memo ? "memo" : routing ? "routing" : research ? "research" : shield ? "shield" : ai ? "ai" : null;
     const browserProject = specialProject ? `isolated-matter-${specialProject}` : "isolated-matter";
     const extraProjects = specialProject
         ? `module.exports.projects = [{ name: ${JSON.stringify(browserProject)}, testMatch: ${JSON.stringify(`**/matter-${specialProject}-acceptance.spec.ts`)} }];`
@@ -66,9 +66,11 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     const webUrl = `http://127.0.0.1:${webPort}`;
     const childEnv = { PATH: process.env.PATH, NODE_ENV:production ? 'production' : 'development', API_BASE_URL:apiUrl, SENTRY_DISABLED:'true', NEXT_PUBLIC_SENTRY_DISABLED:'true', NEXT_TELEMETRY_DISABLED:'1', TMPDIR:work };
     // Both journeys cover the workspace with its build switches on and off.
-    for (const name of library ? ['NEXT_PUBLIC_AGENT_INBOX', 'NEXT_PUBLIC_LEXHUB_CATALOG'] : []) {
+    for (const name of library ? ['NEXT_PUBLIC_AGENT_INBOX', 'NEXT_PUBLIC_LEXHUB_CATALOG', 'NEXT_PUBLIC_LEXHUB_APPS'] : []) {
         if (process.env[name] === '1') childEnv[name] = '1';
     }
+    // Filing has no screens unless all three are on.
+    if (filing) Object.assign(childEnv, { NEXT_PUBLIC_AGENT_INBOX: '1', NEXT_PUBLIC_LEXHUB_CATALOG: '1', NEXT_PUBLIC_LEXHUB_APPS: '1' });
     if (library) console.log('Web build switches: ' + (Object.keys(childEnv).filter(name => /AGENT_INBOX|LEXHUB/.test(name)).join(', ') || 'none'));
     const next = path.join(app, 'node_modules/next/dist/bin/next');
     const spawnNext = args => {
@@ -90,7 +92,9 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
         signal.throwIfAborted();
         server = spawnNext([...(production ? ['start', shadow] : ['dev', shadow, '--webpack']), '--port',String(webPort),'--hostname','127.0.0.1']);
         const aiRoutes = ai || shield ? [`/projects/${fixture.matterId}/assistant/chat/${fixture.chatId}`] : [];
-        const routes = team
+        const routes = filing
+            ? ['/login', '/onboarding/profile', '/assistant', '/agents', '/lexhub', '/settings/connectors', '/api/auth/session']
+            : team
             ? ['/login', '/onboarding/profile', '/assistant', '/agents', `/projects/${fixture.matterId}/drafts`, `/projects/${fixture.matterId}/agents`, '/api/auth/session']
             : library
             ? ['/login', '/onboarding/profile', '/assistant', '/workflows', '/agents', '/lexhub', `/projects/${fixture.matterId}/agents`, '/api/auth/session']

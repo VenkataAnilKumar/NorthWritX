@@ -260,7 +260,7 @@ Set `NEXT_PUBLIC_LEXHUB_CATALOG=1` before building the web app. This switch is s
 - **Legal Skills** explains each procedure, its limits and the agent that uses it. A skill comes with its agent and cannot be added alone, because the server installs agents only.
 - **Installed** lists your agents in this workspace with their setup status. The status never shows a private preset name.
 
-Links to `/lexhub` and `?view=discover` open Agents. A listing link that is unknown, or limited to the Ontario pilot, shows the same unavailable page. Searches stay out of the address because a reader may type client details. Apps, MCP Servers and Connected Apps stay hidden until Phase 6C.
+Links to `/lexhub` and `?view=discover` open Agents. A listing link that is unknown, or limited to the Ontario pilot, shows the same unavailable page. Searches stay out of the address because a reader may type client details. [Apps and Connected Apps](NorthWrit-Phase-6C-Google-Drive-Filing.md) need their own build switch. MCP Servers stays hidden.
 
 **Acceptance.** Adding twice sends one request and leaves one entry. Removal needs a confirmation, and adding again restores the saved setup. Matter runs stay available after removal. Someone outside the pilot cannot tell that the memo exists. Keyboard focus follows each page change. There is no horizontal page overflow at 320, 390 and 1440 pixels.
 
@@ -305,7 +305,7 @@ A start or decision and a policy change take a lock on the same organization, so
 
 **What an administrator controls.** **Permissions** has a Tools group. Withdrawing the change from the original period stops only setups and reviews that include it, at the same moments as a [withdrawn specialist](#phase-6b11--agent-permissions--as05-ag03-and-ag10). An editor can turn the tool off and test again. [The migration](../../apps/api/migrations/20261229_02_agent_tools.sql) adds the tool to the list the database checks.
 
-**Limits.** No tool sends, files or reads anything outside NorthWrit. Outside tools wait for Phase 6C. A switch for a required operation would do nothing, so none is shown.
+**Limits.** No tool sends, files or reads anything outside NorthWrit. [Filing to Google Drive](NorthWrit-Phase-6C-Google-Drive-Filing.md) is a separate action that the reviewer takes after approval, and agents cannot start it. A switch for a required operation would do nothing, so none is shown.
 
 **Verification, December 29, 2026.** The database exercise covered withdrawing and restoring the tool. The signed-in journey turned it off in **Permissions** and restored it. The [combined record](#verification-for-6b13-6b14-6d1-and-6e1) lists every check and what was not checked.
 

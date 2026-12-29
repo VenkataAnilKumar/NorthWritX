@@ -124,6 +124,20 @@ Enable a Contract Review setup in its Matter first. Then open **Agents → Tasks
 
 Each review stays private and waits for your decision. The next one is skipped while the last is still open. If the evidence, your access or a permission changes, the schedule stops and says why. Fix the cause, then select **Resume**.
 
+### File an approved report to Google Drive
+
+You can file a report if you are the Matter’s reviewer and you approved it. First, an administrator opens **LexHub → Apps → Google Drive** and sets the permission to **Needs approval**. Then connect your own account in **Settings → Connectors**.
+
+1. Open **Agents → Approvals → File to Google Drive** and select **Choose folder**.
+2. Pick a folder, or select **New folder** and name one. The list shows only folders NorthWrit made or you shared with it. Select **Review filing**.
+3. Check the file, account, folder and who can open it. Choose **Approve and file** and select **Submit** within 15 minutes.
+
+For example, if the folder is shared with your client, their address appears before you approve. Each revision can be filed once.
+
+If Google doesn’t confirm the file, select **Check Google Drive**. NorthWrit looks for it and never sends it again unless you approve that.
+
+This section appears only if your NorthWrit was built with it switched on.
+
 ### Recover a private notice draft
 
 If a save is interrupted, **keep the editor tab open**. Agent Builder checks the saved settings. If you are offline, reconnect and choose **Retry check**. This checks the draft without sending the save again.

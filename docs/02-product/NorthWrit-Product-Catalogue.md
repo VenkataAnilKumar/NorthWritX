@@ -126,7 +126,9 @@ The [Agents dashboard](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) sho
 
 With the Agent Inbox build switch on, editors can also suspend, retire and compare versions, turn off an optional tool, schedule private reviews and share a setup with their firm after an administrator approves it. These cover Contract Review only.
 
-General step editing, model selection, publishing beyond the firm and external actions remain open in the [Phase 6 plan](../07-implementation/NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance).
+With `NEXT_PUBLIC_LEXHUB_APPS=1` as well, LexHub adds **Apps** and **Connected Apps**. A Matter reviewer can [file a report they approved to Google Drive](../07-implementation/NorthWrit-Phase-6C-Google-Drive-Filing.md) after an administrator turns the app on. It has been tested against a stand-in for Google Drive, not Google itself.
+
+General step editing, model selection, publishing beyond the firm and other external actions remain open in the [Phase 6 plan](../07-implementation/NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance).
 
 ## Planned legal capabilities
 

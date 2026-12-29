@@ -5,7 +5,8 @@ import type { ReactNode, Ref } from 'react';
 import styles from './market.module.css';
 
 interface CatalogHeaderProps {
-  children: ReactNode;
+  /** The search, for a catalog long enough to need one. */
+  children?: ReactNode;
   description: string;
   headingRef?: Ref<HTMLHeadingElement>;
   title: string;

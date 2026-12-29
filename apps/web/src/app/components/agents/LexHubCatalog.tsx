@@ -12,14 +12,17 @@ import { MarketAgentAction, MarketAgentCard, MarketRow } from "./lobehub/Marketp
 import MarketSection from "./lobehub/Marketplace/MarketSection";
 import { catalogPath, type CatalogKind } from "./lobehub/Marketplace/paths";
 import { AgentSearch } from "./AgentSearch";
+import { DriveApp } from "./DriveApp";
 import { FirmSetups } from "./FirmSetups";
 import { NoticeExample } from "./NoticeExample";
 import { agentStartersForWorkspace, StarterLinks, type Starter } from "./StarterCatalog";
 import type { LibraryProps } from "./starters";
 
-export const catalogSections = { agents: "Agents", skills: "Legal Skills", installed: "Installed" } satisfies Record<CatalogKind, string>;
+type ListedKind = Exclude<CatalogKind, "apps" | "connected">;
+export const catalogSections = { agents: "Agents", skills: "Legal Skills", installed: "Installed" } satisfies Record<ListedKind, string>;
+export const appSections = { agents: "Agents", skills: "Legal Skills", apps: "Apps", connected: "Connected Apps", installed: "Installed" } satisfies Record<CatalogKind, string>;
 
-const intro: Record<CatalogKind, { description: string; search: string; empty: string }> = {
+const intro: Record<ListedKind, { description: string; search: string; empty: string }> = {
     agents: { description: "Agents you can add to My Agents. Open one to see what it needs and an example.",
         search: "Search agents", empty: "No matching agents." },
     skills: { description: "The procedures these agents follow. Check the method, evidence and limits before you use one.",
@@ -38,8 +41,8 @@ function setupStatus(item: Starter, data: LibraryProps["data"]) {
     return version || "Default setup";
 }
 
-export function LexHubCatalog({ view, listing, data, change, busy }: LibraryProps & {
-    view: CatalogKind; listing: string | null;
+export function LexHubCatalog({ view, listing, workspace, data, change, busy }: LibraryProps & {
+    view: CatalogKind; listing: string | null; workspace: string;
 }) {
     const router = useRouter();
     const heading = useRef<HTMLHeadingElement>(null);
@@ -62,6 +65,8 @@ export function LexHubCatalog({ view, listing, data, change, busy }: LibraryProp
     const remove = async (item: Starter) => {
         if (await change({ action: "remove", resource: item.id })) heading.current?.focus({ preventScroll: true });
     };
+
+    if (view === "apps" || view === "connected") return <DriveApp view={view} listing={listing} workspace={workspace} headingRef={heading} />;
 
     if (listing && view !== "installed") {
         const item = starters.find(starter => (view === "skills" ? starter.skillId : starter.id) === listing);

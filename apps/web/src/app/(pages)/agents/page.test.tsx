@@ -5,10 +5,10 @@ import LexHubPage from "../lexhub/page";
 import AgentsPage from "./page";
 import { useNavPanelContent } from "@/app/components/agents/lobehub/NavPanel/registry";
 
-const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn(), schedules: vi.fn(), schedule: vi.fn() }));
+const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn(), schedules: vi.fn(), schedule: vi.fn(), filings: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), useSearchParams: () => mocks.params }));
 vi.mock("@/app/lib/northwritApi", () => ({
-    loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write, loadNoticeSchedules: mocks.schedules, changeNoticeSchedule: mocks.schedule,
+    loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write, loadNoticeSchedules: mocks.schedules, changeNoticeSchedule: mocks.schedule, loadReportFilings: mocks.filings,
     NorthWritApiError: class extends Error {
         status: number;
         code?: string;
@@ -31,6 +31,7 @@ afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "0");
     vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "0");
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_APPS", "0");
     vi.resetAllMocks();
     mocks.params = new URLSearchParams();
     mocks.read.mockResolvedValue(empty);
@@ -1001,6 +1002,31 @@ it("lists only delivered LexHub sections and opens older links in Agents", async
     mocks.params = new URLSearchParams();
     view.rerender(<AgentWorkspacePage />);
     expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
+});
+
+it("adds Apps, Connected Apps and filing only when all three switches are on", async () => {
+    mocks.filings.mockResolvedValue({ policy: { enabled: false, revision: 0, can_manage: false, changed_at: null, changed_by: null },
+        connection: { state: "disconnected", account: null }, reports: [] });
+    const switches = ["NEXT_PUBLIC_AGENT_INBOX", "NEXT_PUBLIC_LEXHUB_CATALOG", "NEXT_PUBLIC_LEXHUB_APPS"];
+    const open = (off?: string) => {
+        for (const name of switches) vi.stubEnv(name, name === off ? "0" : "1");
+        return render(catalogLink("view=apps"));
+    };
+    for (const off of switches) {
+        const view = open(off);
+        expect((await screen.findAllByText("Contract Review")).length).toBeGreaterThan(0);
+        expect(screen.queryByRole("link", { name: "Connected Apps" })).toBeNull();
+        view.unmount();
+    }
+    expect(mocks.filings).not.toHaveBeenCalled();
+    const view = open();
+    const nav = within(screen.getByRole("navigation", { name: "LexHub sections" }));
+    expect(nav.getAllByRole("link").map(el => el.textContent)).toEqual(["Agents", "Legal Skills", "Apps", "Connected Apps", "Installed"]);
+    expect(await screen.findByRole("link", { name: "Google Drive" })).toBeVisible();
+    view.unmount();
+    mocks.params = new URLSearchParams("view=approvals");
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("region", { name: "File to Google Drive" })).toBeVisible();
 });
 
 it("adds an agent once, opens its page and lets the reader remove it there", async () => {

@@ -222,7 +222,7 @@ See the [workspace verification record](docs/07-implementation/NorthWrit-Workspa
 | 3 — Application integration | Complete; repository layout and npm workspace also merged |
 | 4 — Legal workspace | Accepted December 7, 2026 for the verified web workflow and bounded AI evaluation ([closeout](docs/07-implementation/NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)) |
 | 5 — Canadian legal capabilities and governance | Bounded technical journeys passed and product acceptance recorded December 18, 2026; legal review and CiteCheck calibration on hold ([closeout](docs/07-implementation/NorthWrit-Phase-5-Closeout.md)) |
-| 6 — Governed agents and integrations | In progress: bounded 6A runs and the 6B agent workspace are merged, with exit gates open; 6C–6E extensions are planned ([plan](docs/07-implementation/NorthWrit-Phase-6-Implementation-Plan.md)) |
+| 6 — Governed agents and integrations | In progress: bounded 6A runs and the 6B agent workspace are merged, with exit gates open; firm sharing, schedules and Google Drive filing are built but off by default, and Drive filing is untested with Google; other 6C–6E extensions are planned ([plan](docs/07-implementation/NorthWrit-Phase-6-Implementation-Plan.md)) |
 | 7 — Validation and pilot release | Planned; includes Windows browser acceptance |
 
 Phase 2 is restored to consolidate product and architecture decisions; completed integration work is preserved. P0/P1/P2 in the product specifications are priority tiers, not these implementation phases. Read the [implementation plan](docs/07-implementation/NorthWrit-Implementation-Plan.md) for scope and acceptance gates.

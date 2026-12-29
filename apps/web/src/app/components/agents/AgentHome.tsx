@@ -9,7 +9,9 @@ import type { AgentLibraryAction } from "@northwrit/contracts";
 import { AgentInbox } from "./AgentInbox";
 import { AgentPermissions } from "./AgentPermissions";
 import { FirmReviews, FirmSetups } from "./FirmSetups";
+import { ReportFilings } from "./ReportFilings";
 import { RunSchedules } from "./RunSchedules";
+import { appsEnabled } from "./useReportFilings";
 import { AgentOverview } from "./AgentOverview";
 import { useWorkspace } from "@/app/contexts/WorkspaceContext";
 import { changeAgentLibrary } from "@/app/lib/northwritApi";
@@ -18,7 +20,7 @@ import { ActivityWorkspace } from "./ActivityWorkspace";
 import { useAgentLibrary } from "./useAgentLibrary";
 import { MatterDirectory } from "./MatterDirectory";
 import { SkillResources, StarterCatalog } from "./StarterCatalog";
-import { catalogSections, LexHubCatalog } from "./LexHubCatalog";
+import { appSections, catalogSections, LexHubCatalog } from "./LexHubCatalog";
 import { ContractTeam } from "./NoticeTeam";
 import { LegalTeam } from "./LegalTeam";
 import { NoticeStudio } from "./NoticeStudio";
@@ -63,7 +65,9 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const router = useRouter();
     const inboxEnabled = !catalog && process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
     const marketplace = catalog && process.env.NEXT_PUBLIC_LEXHUB_CATALOG === "1";
-    const sections = marketplace ? catalogSections : catalog ? lexhub : inboxEnabled ? inboxSections : agents;
+    const apps = appsEnabled();
+    const lexhubSections = apps ? appSections : catalogSections;
+    const sections = marketplace ? lexhubSections : catalog ? lexhub : inboxEnabled ? inboxSections : agents;
     const requested = params.get("view") ?? "";
     const landing = inboxEnabled && !requested && !params.has("start") ? "inbox" : "overview";
     const view = Object.hasOwn(sections, requested) ? requested : marketplace ? "agents" : catalog ? "discover" : landing;
@@ -162,9 +166,9 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const teamTab = inboxEnabled && view === "teams" ? params.get("tab") : null;
     const page = useRef<HTMLDivElement>(null);
     useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [view, section, teamTab, listing]);
-    const sidebar = useMemo(() => marketplace ? <MarketNav active={view as CatalogKind} labels={catalogSections} />
+    const sidebar = useMemo(() => marketplace ? <MarketNav active={view as CatalogKind} labels={lexhubSections} />
         : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} manage={canManage} reviewCount={reviewCount} stoppedCount={stoppedCount} profileTab={section} />,
-        [marketplace, view, pendingCount, canManage, reviewCount, stoppedCount, section]);
+        [marketplace, lexhubSections, view, pendingCount, canManage, reviewCount, stoppedCount, section]);
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
@@ -180,12 +184,13 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     : view === "teams" ? inboxEnabled ? <LegalTeam tab={teamTab} link={params.get("team")} withdrawn={withdrawn} /> : <ContractTeam />
                     : view === "runs" || view === "approvals"
                     ? <><ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
-                        {inboxEnabled && view === "runs" && <RunSchedules workspace={workspace} activity={data} />}</>
+                        {inboxEnabled && view === "runs" && <RunSchedules workspace={workspace} activity={data} />}
+                        {apps && view === "approvals" && <ReportFilings workspace={workspace} />}</>
                     : !data ? !error && <Loading panels builder={view === "builder"} />
                     : view === "permissions" ? <AgentPermissions key={editorKey + "-" + data.policy?.revision} policy={data.policy} change={change} busy={busy}>
                         <FirmReviews data={data} busy={busy} change={change} />
                     </AgentPermissions>
-                    : marketplace ? <LexHubCatalog view={view as CatalogKind} listing={listing} data={data} change={change} busy={busy} />
+                    : marketplace ? <LexHubCatalog view={view as CatalogKind} listing={listing} workspace={workspace} data={data} change={change} busy={busy} />
                     : catalogView ? <><StarterCatalog view={view} data={data} change={change} busy={busy} />
                         {inboxEnabled && view === "mine" && <FirmSetups data={data} busy={busy} change={change} />}</>
                     : view === "resources" ? <SkillResources data={data} />

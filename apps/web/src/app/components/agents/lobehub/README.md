@@ -93,7 +93,7 @@ These files come from [the Marketplace](https://github.com/lobehub/lobehub/tree/
 
 | Classification | Files | Changes |
 | --- | --- | --- |
-| Adapted | Marketplace/MarketNav.tsx, Marketplace/paths.ts | Keep one sidebar entry per catalog and a page address per listing. List Agents, Legal Skills and Installed. |
+| Adapted | Marketplace/MarketNav.tsx, Marketplace/paths.ts | Keep one sidebar entry per catalog and a page address per listing. List Agents, Legal Skills and Installed, plus Apps and Connected Apps when switched on. |
 | Adapted | Marketplace/CatalogHeader.tsx, Marketplace/CatalogLayout.tsx, Marketplace/MarketSection.tsx | Keep the title, description, search and counted groups. Keep the search in memory. Remove tabs, paging and imports. |
 | Adapted | Marketplace/MarketListing.tsx | Combine FeaturedAgentCard, MarketAgentRow, SkillRow and MarketAgentAction. Open pages with links. Keep adding from the list, which opens the page. |
 | Adapted | Marketplace/MarketDetail.tsx | Keep the back link, icon, state, actions and facts from AgentDetail and SkillDetail. Remove ratings, reviews, forks and prompt previews. |
@@ -101,6 +101,22 @@ These files come from [the Marketplace](https://github.com/lobehub/lobehub/tree/
 | Integrated | LexHubCatalog, StarterCatalog, AgentHome | Listings, pilot access, installation and setup status remain NorthWrit code. |
 
 Upstream marketplace services, community content, install counts, connectors and MCP servers are excluded.
+
+## Phase 6C.1 · Apps and approvals
+
+These files come from [Marketplace Apps](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/Marketplace/Apps), [connector details](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/Connectors/ConnectorDetail), [the folder picker](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/ResourceManager/components) and [approvals](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/GlobalApprovalNotification). The terms and maintenance owner above apply. No new package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | Apps/AppCatalog.tsx, Apps/AppRow.tsx, Apps/AppTile.tsx | Keep categories in two columns, the tile, name, summary and one action per row, and the connected-only view. Open pages with links. Remove search, paging and channels. |
+| Adapted | Apps/AppDetail.tsx, Apps/MarketCard.tsx | Keep the back link, tile, name, Connected pill, action, cards and Information. Remove the capability and visibility switches. |
+| Adapted | Apps/ConnectorAccounts.tsx | From ConnectorAccounts. Keep the account row, its error and the empty state. Show only the reader's account. Settings connects and removes it. |
+| Adapted | Apps/ToolPermissionRow.tsx | Keep one permission per tool, read-only without the right to manage. Label the choices. Remove "auto", because every send needs approval. |
+| Adapted | Apps/FolderTree.tsx | From FolderTree, MoveToFolderModal and WorkingDirectory/NewFolderInput. Keep choosing a folder and naming a new one inline. Use radio buttons. Remove nesting, because Google lists folders flat. Create nothing before approval. |
+| Adapted | Approval/ApprovalCard.tsx | Keep who asks, the link to the source, the request, the details and the action bar. Remove tabs, collapse and the chat stores. |
+| Adapted | Approval/ApprovalActions.tsx | From Tool/Detail/Intervention/ApprovalActions. Keep numbered choices and Submit. Choose nothing at first. Remove remembered approval, auto-run and page-wide shortcuts. |
+| Adapted | Apps/apps.module.css, Approval/approval.module.css | Extract the styles from the files above. Use NorthWrit theme tokens. |
+| Integrated | DriveApp, ReportFilings, useReportFilings | Permission, reports, checks, sending and recovery are NorthWrit code. |
 
 ## Phase 6B.11 · Agent permissions
 

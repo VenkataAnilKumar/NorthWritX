@@ -33,11 +33,12 @@ const workProducts = acceptance || args.includes('--work-products');
 const shieldLive = args.includes('--shield-live');
 const shieldBrowser = args.includes('--shield-browser');
 const filingChecks = args.includes('--research-filings');
-const reportFilings = args.includes('--report-filings');
+const filingBrowser = args.includes('--report-filing-browser');
+const reportFilings = filingBrowser || args.includes('--report-filings');
 const researchRuns = args.includes('--research-runs');
 const researchBrowser = args.includes('--research-browser');
 const researchOntario = args.includes('--research-ontario');
-const connectedBrowser = libraryBrowser || memoBrowser || acceptance || shieldBrowser || researchBrowser || routingBrowser;
+const connectedBrowser = filingBrowser || libraryBrowser || memoBrowser || acceptance || shieldBrowser || researchBrowser || routingBrowser;
 const shieldLargeFixture = args.includes('--shield-large-fixture');
 const shieldRevocation = args.includes('--shield-revocation');
 const productionWeb = args.includes('--production-web');
@@ -418,7 +419,24 @@ alter role supabase_auth_admin set search_path=auth;`);
                 GOOGLE_DRIVE_OAUTH_CLIENT_ID: 'stand-in', GOOGLE_DRIVE_OAUTH_CLIENT_SECRET: 'stand-in',
                 DB_JOBS_POLL_MS: '300', RATE_LIMIT_GENERAL_MAX: '1500' });
             await startWorker();
-            await require('./verify-report-filings.cjs').verifyReportFilings({ a, b, orgA, matterA, call, rest, check, docx, upload, until, sql, drive,
+            const filings = require('./verify-report-filings.cjs');
+            if (filingBrowser) await check('An administrator turns on Drive filing and the reviewer files one report in Chromium', async () => {
+                for (const who of [a, b]) await call(who, '/user/onboarding', {});
+                const { report } = await filings.prepareReports({ a, b, orgA, matterA, call, rest, docx, upload, until, sql });
+                await report('Supplier notice review');
+                filings.connectDrive({ sql, secret: apiEnv.USER_API_KEYS_ENCRYPTION_SECRET, user: b.id, org: orgA.id, account: drive.account });
+                drive.addFolder('Client file', { shared: true, permissions: [{ type: 'user', role: 'reader', emailAddress: 'client@example.test' }] });
+                // The first upload never arrives, so the journey includes recovery.
+                drive.next = 'lost_before';
+                const { runConnectedMatter } = require(path.join(repo, 'tests/browser/run-isolated-matter.cjs'));
+                const person = ({ id, email, password }) => ({ id, email, password });
+                await runConnectedMatter({ repo, work, webPort, apiUrl, until, signal: cancellation.signal, filing: true, production: productionWeb,
+                    fixture: { orgId: orgA.id, matterId: matterA.id, administrator: person(a), reviewer: person(b) } });
+                assert.equal(drive.reports().length, 1);
+                evidence.runtime.browser = 'Chromium through the isolated Next.js gateway';
+                evidence.runtime.web = productionWeb ? 'production build and next start' : 'next dev';
+            });
+            else await filings.verifyReportFilings({ a, b, orgA, matterA, call, rest, check, docx, upload, until, sql, drive,
                 secret: apiEnv.USER_API_KEYS_ENCRYPTION_SECRET, startWorker, killWorker: async () => {
                     const exited = new Promise(resolve => worker.once('exit', resolve));
                     worker.kill('SIGKILL');
