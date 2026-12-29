@@ -41,6 +41,7 @@ const command = z.discriminatedUnion("action", [
     z.object({ action: z.enum(["draft", "test"]), ...base, draft_id: z.string().uuid().nullable(), input }).strict(),
     z.object({ action: z.enum(["save", "discard"]), ...base, draft_id: z.string().uuid() }).strict(),
     z.object({ action: z.enum(["restore", "clone"]), ...preset }).strict(),
+    z.object({ action: z.literal("evaluate"), preset_ids: z.array(z.string().uuid()).min(1).max(2) }).strict(),
     z.object({ action: z.literal("suspend"), preset_id: preset.preset_id, reason }).strict(),
     z.object({ action: z.enum(["resume", "retire"]), preset_id: preset.preset_id, reason: reason.optional() }).strict(),
     z.object({ action: z.literal("copy"), ...preset, source_run: z.string().uuid(),

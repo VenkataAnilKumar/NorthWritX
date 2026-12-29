@@ -98,7 +98,8 @@ it("checks version changes and records a refused one", async () => {
     const id = "10000000-0000-4000-8000-000000000002";
     const suspend = { action: "suspend", preset_id: id, reason: "Wrong ceiling" };
     for (const input of [{ ...suspend, reason: undefined }, { ...suspend, reason: "no" }, { ...suspend, reason: "x".repeat(201) },
-        { ...suspend, actor: "other" }, { action: "clone", preset_id: id }, { action: "retire", preset_id: "v1" }])
+        { ...suspend, actor: "other" }, { action: "clone", preset_id: id }, { action: "retire", preset_id: "v1" },
+        { action: "evaluate", preset_ids: [] }, { action: "evaluate", preset_ids: [id, id, id] }])
         expect(await agentLibrary(db, "user", "firm", { input })).toMatchObject({ kind: "validation" });
     expect(rpc).not.toHaveBeenCalled();
     for (const input of [suspend, { action: "resume", preset_id: id }, { action: "clone", preset_id: id, revision: 2 }])

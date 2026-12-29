@@ -85,7 +85,7 @@ Owners and editors can use agents. Viewers can open the Matter and need editor a
 
 ### Describe a notice review
 
-If your workspace has the Agents sidebar, Agent Builder has seven pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Tools**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. **Tools** lists what each specialist does and has a switch for the one step you can leave out. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
+If your workspace has the Agents sidebar, Agent Builder has eight pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Tools**, **Guardrails**, **Test & Save** and **Versions**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. **Tools** lists what each specialist does and has a switch for the one step you can leave out. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
 
 In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes** if the description is hidden. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
 
@@ -98,6 +98,17 @@ In the local Builder evaluation, the empty description offers three examples ins
 3. Name the preset and check the reviewer, attempt limit and private notes. Select **Test example** again after applying changes. Saving a private version and enabling it for a Matter are separate steps.
 
 The description stays in this editor and disappears when you leave. Only structured settings go into your private draft. This step uses local rules and makes no model call. If the request mixes supported settings with an action such as emailing a report, the entire proposal is blocked. Correct the wording or use the manual controls.
+
+### Stop, retire or compare a version
+
+If your workspace has the Agents sidebar, open **Agents → Agent Builder → Versions**.
+
+- **Suspend** stops a version you no longer trust. Enter a reason. Its Matter setups cannot run, its queued reviews stop, and its unshared reports are withheld. **Resume** lifts this. Select **Retry preparation** on a review that stopped.
+- **Retire** is permanent. The version's setups cannot start another review. Reviews already started can finish, unless you suspended the version first.
+- **Restore as new version** brings earlier settings back. **Copy to new draft** lets you change them first. Both need any open draft saved or discarded.
+- **Compare versions** runs two versions on the same six made-up examples and marks what differs. It uses no Matter data and does not tell you which result is right.
+
+**History** shows each change and its reason. Only you see your versions and reasons.
 
 ### Recover a private notice draft
 

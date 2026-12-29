@@ -1555,6 +1555,47 @@ it("keeps stopping a version possible while a draft is open", async () => {
     expect(screen.getByRole("button", { name: "Restore version 1 as a new version" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Copy version 1 to a new draft" })).toBeDisabled();
     expect(screen.getByText(/Save or discard your changes/)).toBeVisible();
+
+    // Another tab saved a draft meanwhile. Stopping a version keeps this tab's edits and its old draft reference.
+    mocks.write.mockResolvedValue({ ...installed, versions, draft: { id: "other", name: "Other", minimum_days: 9, workflow: { instructions: "",
+        team: { drafting: "findings-drafting@1", critic: "terms-critic@1", max_passes: 1 } }, sample: { original: 30, amended: 47, ceiling: 45, missing_schedule: false }, result: null } });
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version 2" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Reason" }), { target: { value: "Wrong limit" } });
+    fireEvent.click(screen.getByRole("button", { name: "Suspend version" }));
+    expect(await screen.findByText("Version suspended.")).toBeVisible();
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    view.rerender(<AgentWorkspacePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Test example" }));
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", expect.objectContaining({ action: "test", draft_id: null,
+        input: expect.objectContaining({ minimum_days: 5 }) }));
+});
+
+it("compares two versions on the same examples and marks the differences", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const versions = [3, 2, 1].map(revision => ({ id: "v" + revision, revision, name: "Preset", minimum_days: revision,
+        runs: { started: revision - 1, prepared: 1, rejected: revision - 2 } }));
+    const examples = [{ id: "above", original: 30, amended: 47, ceiling: 45, missing_schedule: false },
+        { id: "at_limit", original: 30, amended: 45, ceiling: 45, missing_schedule: false }];
+    const result = (preset_id: string, status: string) => ({ preset_id, at: "2026-12-29T10:00:00Z", results: [
+        { id: "above", status, excess: 2, delta: 17 }, { id: "at_limit", status: "below_minimum", excess: 0, delta: 15 }] });
+    mocks.read.mockResolvedValue({ ...installed, versions, examples, evaluations: [] });
+    mocks.write.mockResolvedValue({ ...installed, versions, examples, evaluations: [result("v3", "below_minimum"), result("v1", "passed")] });
+    mocks.params = new URLSearchParams("view=builder&section=versions");
+    render(<AgentWorkspacePage />);
+    const compare = within(await screen.findByRole("region", { name: "Compare versions" }));
+    expect(compare.queryByRole("table")).toBeNull();
+    expect(screen.getByText(/2 reviews started, 1 prepared a report, 1 stopped by a check/)).toBeVisible();
+    fireEvent.change(compare.getByRole("combobox", { name: "First version" }), { target: { value: "v3" } });
+    expect(compare.getByRole("button", { name: "Compare" })).toBeDisabled();
+    fireEvent.change(compare.getByRole("combobox", { name: "First version" }), { target: { value: "v1" } });
+    fireEvent.click(compare.getByRole("button", { name: "Compare" }));
+    expect(await screen.findByText("1 of 2 examples have a different result.")).toBeVisible();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "evaluate", preset_ids: ["v1", "v3"] });
+    const rows = compare.getAllByRole("row").map(row => row.textContent);
+    expect(rows[0]).toBe("ExampleVersion 1Version 3");
+    expect(rows[1]).toContain("Prepares a report · +17 days from original");
+    expect(rows[1]).toContain("No report, below the minimumDifferent");
+    expect(rows[2]).not.toContain("Different");
 });
 
 it("lets an editor turn off a withdrawn tool but not turn it back on", async () => {

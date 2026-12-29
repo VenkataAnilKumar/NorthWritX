@@ -1189,7 +1189,14 @@ export type LibraryRun = {
     product_id: string | null; version_id: string | null;
 };
 export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number; workflow?: NoticeWorkflow | null;
-    created_at?: string; state?: "released" | "suspended" | "retired" };
+    created_at?: string; state?: "released" | "suspended" | "retired";
+    /** Your own Matter reviews started from this version. */
+    runs?: { started: number; prepared: number; rejected: number } };
+/** One saved version on the fixed synthetic examples, under the current firm policy. */
+export type AgentEvaluation = {
+    preset_id: string; revision: number; example_set: string; elapsed_ms: number; at: string;
+    results: { id: string; status: "passed" | "below_minimum" | "missing_schedule" | "withdrawn"; excess: number | null; delta: number | null }[];
+};
 export type AgentVersionEvent = {
     id: number; revision: number; at: string; actor: string | null; reason: string | null; source_revision: number | null;
     event: "released" | "rolled_back" | "suspended" | "resumed" | "retired" | "cloned";
@@ -1209,7 +1216,8 @@ export type AgentLibrary = {
     draft?: BuilderDraft | null;
     recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
     private_sources?: LibraryRun[];
-    memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; version_events?: AgentVersionEvent[]; copied_to: string | null;
+    memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; version_events?: AgentVersionEvent[];
+    evaluations?: AgentEvaluation[]; examples?: (BuilderInput["sample"] & { id: string })[]; copied_to: string | null;
 };
 export type AgentLibraryAction =
     | { action: "policy"; policy_revision: number; withdrawn: AgentComponent[] }
@@ -1217,6 +1225,7 @@ export type AgentLibraryAction =
     | { action: "draft" | "test"; revision: number; draft_id: string | null; input: BuilderInput }
     | { action: "save" | "discard"; revision: number; draft_id: string }
     | { action: "restore" | "clone"; revision: number; preset_id: string }
+    | { action: "evaluate"; preset_ids: string[] }
     | { action: "suspend"; preset_id: string; reason: string }
     | { action: "resume" | "retire"; preset_id: string; reason?: string }
     | { action: "copy"; revision: number; preset_id: string; source_run: string; private_checkpoint?: string };

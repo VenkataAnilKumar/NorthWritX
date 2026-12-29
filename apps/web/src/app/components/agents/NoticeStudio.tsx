@@ -340,7 +340,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                         rows={lockedRules.map(row => <ItemRow key={row.title} {...row} tag="Locked" />)} />
                 </>,
                 test: testPage,
-                versions: <NoticeVersions data={data} busy={busy} blocked={!!preview || dirty} write={write} />,
+                versions: <NoticeVersions key={data.version_events?.[0]?.id} data={data} busy={busy} blocked={!!preview || dirty} write={write} />,
             }} />
     </div></>;
 

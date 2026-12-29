@@ -309,6 +309,38 @@ A start or decision and a policy change take a lock on the same organization, so
 
 @@TOOLSVERIFY@@
 
+### Phase 6B.13 · Versions · AG09
+
+**Problem.** An editor could save and restore versions but could not stop a faulty one, or see what happened to each. [Dify](https://docs.dify.ai/en/cloud/use-dify/build/version-control) lists published versions and restores one into a draft. LobeHub shows an agent skill's versions on a timeline. No suspend control was found in either. NorthWrit adopts the timeline and adds the [lifecycle rules](NorthWrit-Phase-6-Implementation-Plan.md#version-lifecycle-and-audit) in the database.
+
+**What an editor does.** **Agent Builder → Versions** lists saved versions, newest first, with their settings, state and the editor's own review counts.
+
+| Action | Effect |
+| --- | --- |
+| Suspend, with a reason | Matter setups using the version cannot be tested, enabled or run. Queued and running reviews stop as interrupted. An unshared report is withheld. |
+| Resume | Checks the firm's permissions first. Setups work again. A withheld report returns if its review time has not run out. Stopped reviews need **Retry preparation**. |
+| Retire | Permanent. Setups cannot start another review. Reviews already started can finish, unless the version was suspended when it was retired. |
+| Restore as new version | Copies the settings to a new version after checking the firm's permissions. A suspended version must be resumed instead. |
+| Copy to new draft | Copies settings only. The draft needs its own test. No Matter, access or approval is copied. |
+
+**What the server records.** [The migration](../../apps/api/migrations/20261229_03_agent_versions.sql) keeps one row per change with the person, time, reason, firm permission revision and the sample test that allowed a release. The page shows the latest 20. A refused change goes to the activity history with the version and the error code. Someone without access to the workspace cannot write there.
+
+Suspending and retiring stay available while a draft is open, and unsaved Builder edits survive. If another tab changed the draft meanwhile, the next save reports the conflict.
+
+**Limits.** Versions are private to their editor. An administrator stops a skill, specialist or tool for everyone with Permissions. Firm publishing is Phase 6D.
+
+### Phase 6B.14 · Compare versions · AG05
+
+**Problem.** One sample test shows what one version does with one set of terms. An editor changing a threshold needs to see which outcomes change.
+
+**What an editor does.** **Versions → Compare versions** runs two saved versions on the same six synthetic examples and marks each different result. The examples cover terms above, just above, at and under the limit, a shorter period that is still above it, and a missing schedule.
+
+**What the server records.** [The migration](../../apps/api/migrations/20261229_04_agent_evaluations.sql) stores one result per version, example set and firm permission revision, with the time it took. The sample test and the comparison use the same database rule. Withdrawing a part marks the affected version as unable to run. Results from an earlier permission revision are not shown.
+
+**Limits.** It checks the rule only, with no model call. Withdrawn sources and unsupported claims need real evidence, so the Matter test and the worker cover those. It compares outcomes and does not judge them. Expected legal results need a qualified reviewer.
+
+@@LIFEVERIFY@@
+
 ### Data flow for the first delivery
 
 Read [the authorized library](../../apps/api/migrations/20261227_01_private_review_reuse.sql#L238-L254) through [the existing hook](../../apps/web/src/app/components/agents/useAgentLibrary.ts). It supplies up to ten recent rows, up to ten pending decisions and a separate pending total. Preserve deadline order, deduplicate by run ID and label searches as limited to loaded rows. Keep full history accessible by Matter. Derive updates from authorized runs only. New assignment feeds require separate approval. Enable the existing activity refresh behaviour while Agent Inbox is visible.

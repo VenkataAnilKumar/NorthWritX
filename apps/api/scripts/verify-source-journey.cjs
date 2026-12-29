@@ -280,6 +280,8 @@ alter role supabase_auth_admin set search_path=auth;`);
         // one loopback IP within the same window.
         apiEnv.RATE_LIMIT_GENERAL_MAX = '1000';
     }
+    // Two users make several hundred setup calls from one loopback IP. The browser runs keep the product default.
+    if (builderOnly && !connectedBrowser) apiEnv.RATE_LIMIT_GENERAL_MAX = '1000';
     fs.mkdirSync(apiEnv.UPLOAD_PROCESSING_TEMP_DIR,{recursive:true});
     const startApi = async () => {
         const log=fs.openSync(path.join(work,'api.log'),'a',0o600);

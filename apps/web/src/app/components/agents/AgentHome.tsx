@@ -119,10 +119,13 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
         try {
             const result = await changeAgentLibrary(workspace, action);
             if (!active.current) return false;
-            setData(result);
+            // These leave the draft alone, so unsaved Builder edits stay. Keep the draft this tab knows about.
+            // Its next save then conflicts if another tab replaced it.
+            const keepEdits = ["suspend", "resume", "retire", "evaluate"].includes(action.action);
+            setData(current => keepEdits && current ? { ...result, draft: current.draft } : result);
             // Reset after a confirmed write only. Adopting a newer baseline
             // during recovery must leave the local editor mounted.
-            setEditorKey(n => n + 1);
+            if (!keepEdits) setEditorKey(n => n + 1);
             if (action.action === "copy" && result.copied_to) {
                 router.push("/projects/" + encodeURIComponent(result.copied_to) +
                     "/agents?view=builder&source=" + encodeURIComponent(action.source_run));
@@ -131,6 +134,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 draft: "Private draft saved.", test: "Sample test complete. Draft saved.", discard: "Private draft discarded.",
                 save: "Private version saved.", restore: "Restored as a new version.",
                 clone: "Copied to a new private draft.", suspend: "Version suspended.", resume: "Version resumed.", retire: "Version retired.",
+                evaluate: "Comparison ready.",
                 copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
             return true;
         } catch (cause) {

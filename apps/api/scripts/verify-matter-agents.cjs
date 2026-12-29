@@ -470,6 +470,30 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                     assert.equal(held.checkpoint, result.checkpoint);
                     assert.equal(held.report, result.report);
 
+                    // The same examples for each version, stored once per firm policy.
+                    await change({ action: "evaluate", preset_ids: [latest.id] }, 404, b);
+                    await change({ action: "evaluate", preset_ids: [randomUUID()] }, 404);
+                    const compare = { action: "evaluate", preset_ids: [latest.id, middle.id] };
+                    await change(compare);
+                    const { evaluations, examples } = await change(compare);
+                    assert.equal(evaluations.length, 2);
+                    assert.equal(examples.length, 6);
+                    const outcomes = id => evaluations.find(row => row.preset_id === id).results.map(row => [row.id, row.status, row.excess, row.delta]);
+                    // Minimum 3 with the change from the original, then minimum 1 without it.
+                    const strict = latest.workflow.team.critic === "completeness-critic@1" ? "missing_schedule" : "below_minimum";
+                    const lenient = middle.workflow.team.critic === "completeness-critic@1" ? "missing_schedule" : "passed";
+                    assert.deepEqual(outcomes(latest.id), [["above", "below_minimum", 2, 17], ["one_above", "below_minimum", 1, 16],
+                        ["at_limit", "below_minimum", 0, 15], ["within", "below_minimum", 0, 10], ["shorter", "passed", 15, -30], ["no_schedule", strict, 2, 17]]);
+                    assert.deepEqual(outcomes(middle.id), [["above", "passed", 2, null], ["one_above", "passed", 1, null],
+                        ["at_limit", "below_minimum", 0, null], ["within", "below_minimum", 0, null], ["shorter", "passed", 15, null], ["no_schedule", lenient, 2, null]]);
+                    const policy = (await call(a, library)).policy;
+                    const stop = await change({ action: "policy", policy_revision: policy.revision, withdrawn: ["notice-change@1"] });
+                    assert.deepEqual(stop.evaluations, []);
+                    const held2 = (await change(compare)).evaluations;
+                    assert.deepEqual(held2.map(row => [row.revision, row.results[0].status]), [[3, "withdrawn"], [2, "passed"]]);
+                    await change({ action: "policy", policy_revision: stop.policy.revision, withdrawn: policy.withdrawn });
+                    assert.deepEqual((await call(a, library)).versions[0].runs, { started: 1, prepared: 1, rejected: 0 });
+
                     // Retiring stops new work only. Its settings can still become a new version or draft.
                     await change(act("retire", first, { reason: "Superseded" }));
                     await change(act("resume", first), 409);

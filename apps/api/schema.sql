@@ -15307,6 +15307,45 @@ end;
 $$;
 revoke all on function public.notice_run_suspended(uuid,boolean) from public,anon,authenticated,service_role;
 
+-- Migration date: 2026-12-29
+-- One rule for the Builder's sample test and for comparing versions.
+create or replace function public.notice_sample_result(p_minimum integer,p_team jsonb,p_sample jsonb)
+returns jsonb language sql immutable set search_path='' as $$
+  select jsonb_build_object('excess',excess,
+    'delta',case when p_team ? 'comparison' then (p_sample->>'amended')::integer - (p_sample->>'original')::integer end,
+    'status',case
+      when p_team->>'critic'='completeness-critic@1' and (p_sample->>'missing_schedule')::boolean then 'missing_schedule'
+      when excess<p_minimum then 'below_minimum'
+      else 'passed' end)
+  from (select greatest(0,(p_sample->>'amended')::integer - (p_sample->>'ceiling')::integer) as excess) x;
+$$;
+revoke all on function public.notice_sample_result(integer,jsonb,jsonb) from public,anon,authenticated,service_role;
+
+-- The same synthetic examples for every version. Change them only under a new set name.
+create or replace function public.notice_examples()
+returns jsonb language sql immutable set search_path='' as $$
+  select '[{"id":"above","original":30,"amended":47,"ceiling":45,"missing_schedule":false},
+    {"id":"one_above","original":30,"amended":46,"ceiling":45,"missing_schedule":false},
+    {"id":"at_limit","original":30,"amended":45,"ceiling":45,"missing_schedule":false},
+    {"id":"within","original":30,"amended":40,"ceiling":45,"missing_schedule":false},
+    {"id":"shorter","original":90,"amended":60,"ceiling":45,"missing_schedule":false},
+    {"id":"no_schedule","original":30,"amended":47,"ceiling":45,"missing_schedule":true}]'::jsonb;
+$$;
+revoke all on function public.notice_examples() from public,anon,authenticated,service_role;
+
+-- A version never changes, so one row per version, example set and firm policy is enough.
+create table if not exists public.agent_evaluations (
+  preset_id uuid not null references public.agent_presets(id) on delete cascade,
+  example_set text not null,
+  policy_revision integer not null,
+  results jsonb not null,
+  elapsed_ms numeric(10,3) not null,
+  at timestamptz not null default clock_timestamp(),
+  primary key (preset_id,example_set,policy_revision)
+);
+alter table public.agent_evaluations enable row level security;
+revoke all on public.agent_evaluations from public,anon,authenticated,service_role;
+
 create or replace function public.agent_library(p_actor uuid,p_org uuid,p_memo uuid,p_data jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -15319,7 +15358,8 @@ declare
   trial jsonb := candidate->'sample';
   choices jsonb := candidate#>'{workflow,team}';
   outcome jsonb;
-  excess integer;
+  policy_at integer;
+  started timestamptz;
   source_id uuid;
   matter_id uuid;
   email_address text;
@@ -15385,6 +15425,27 @@ begin
       suspended_at=case op when 'suspend' then clock_timestamp() when 'resume' then null else suspended_at end,
       retired_at=case when op='retire' then clock_timestamp() end where id=preset.id;
     version_event := case op when 'suspend' then 'suspended' when 'resume' then 'resumed' else 'retired' end;
+  elsif op='evaluate' then
+    select * into strict installation from public.agent_installations
+      where actor_id=p_actor and org_id is not distinct from p_org
+        and resource='contract-notice@1' and removed_at is null for update;
+    select coalesce(max(revision),0) into policy_at from public.agent_policies where org_id=p_org;
+    for source_id in select distinct value::uuid from jsonb_array_elements_text(p_data->'preset_ids') loop
+      select * into strict preset from public.agent_presets where id=source_id and installation_id=installation.id;
+      started := clock_timestamp();
+      choices := coalesce(preset.workflow->'team','{}');
+      -- A version with a withdrawn part cannot prepare anything, whatever the terms.
+      select jsonb_agg(jsonb_build_object('id',e->>'id')||case
+          when cardinality(public.agent_withdrawn(p_org,case when preset.workflow is null then array['notice-report@1']
+            else public.notice_requirements(choices) end,false))>0 then '{"status":"withdrawn","excess":null,"delta":null}'
+          else public.notice_sample_result(preset.minimum_days,choices,e) end order by n)
+        into outcome from jsonb_array_elements(public.notice_examples()) with ordinality x(e,n);
+      -- Versions compared together share one time.
+      insert into public.agent_evaluations(preset_id,example_set,policy_revision,results,elapsed_ms,at)
+        values(preset.id,'notice-examples@1',policy_at,outcome,extract(epoch from clock_timestamp()-started)*1000,now())
+        on conflict(preset_id,example_set,policy_revision) do update set at=excluded.at;
+    end loop;
+    source_id := null;
   elsif op in ('draft','test','discard','save','restore','clone','copy') then
     select * into strict installation from public.agent_installations
       where actor_id=p_actor and org_id is not distinct from p_org
@@ -15419,13 +15480,7 @@ begin
       -- A draft may keep a withdrawn choice so the editor can replace it. It cannot pass a test.
       if op='test' then
         perform public.require_agents(p_org,public.notice_requirements(choices));
-        excess := greatest(0,(trial->>'amended')::integer - (trial->>'ceiling')::integer);
-        outcome := jsonb_build_object('excess',excess,
-          'delta',case when choices ? 'comparison' then (trial->>'amended')::integer - (trial->>'original')::integer end,
-          'status',case
-            when choices->>'critic'='completeness-critic@1' and (trial->>'missing_schedule')::boolean then 'missing_schedule'
-            when excess<(candidate->>'minimum_days')::integer then 'below_minimum'
-            else 'passed' end);
+        outcome := public.notice_sample_result((candidate->>'minimum_days')::integer,choices,trial);
       end if;
       update public.agent_installations set builder_draft=candidate ||
         jsonb_build_object('id',gen_random_uuid(),'result',outcome) where id=installation.id;
@@ -15530,10 +15585,22 @@ begin
       and i.org_id is not distinct from p_org and i.resource='contract-notice@1' and i.removed_at is null),
     'versions',array(select jsonb_build_object('id',v.id,'name',v.name,'minimum_days',v.minimum_days,'revision',v.revision,'workflow',v.workflow,
         'created_at',v.created_at,'state',case when v.retired_at is not null then 'retired'
-          when v.suspended_at is not null then 'suspended' else 'released' end)
+          when v.suspended_at is not null then 'suspended' else 'released' end,
+        'runs',(select jsonb_build_object('started',count(*),
+            'prepared',count(*) filter (where r.events @> '[{"event":"prepared"}]'),
+            'rejected',count(*) filter (where r.events @> '[{"event":"missing_schedule"}]' or r.events @> '[{"event":"unsupported_claim"}]'))
+          from public.agent_preset_copies c join public.notice_agent_launches l on l.source_run=c.source_run
+          join public.agent_runs r on r.id=l.run_id where c.preset_id=v.id and r.actor_id=p_actor))
       from public.agent_presets v join public.agent_installations i on i.id=v.installation_id
       where i.actor_id=p_actor and i.org_id is not distinct from p_org and i.removed_at is null
         and i.resource='contract-notice@1' order by v.revision desc limit 20),
+    'evaluations',array(select to_jsonb(e) from (
+      select v.id as preset_id,v.revision,l.example_set,l.results,l.elapsed_ms,l.at from public.agent_evaluations l
+      join public.agent_presets v on v.id=l.preset_id join public.agent_installations i on i.id=v.installation_id
+      where i.actor_id=p_actor and i.org_id is not distinct from p_org and i.removed_at is null and l.example_set='notice-examples@1'
+        and l.policy_revision=coalesce((select max(revision) from public.agent_policies where org_id=p_org),0)
+      order by l.at desc,v.revision desc limit 20) e),
+    'examples',public.notice_examples(),
     'version_events',array(select to_jsonb(e) from (
       select h.id,h.event,h.source_revision,h.reason,h.test,h.at,v.revision,u.email as actor
       from public.agent_version_events h join public.agent_presets v on v.id=h.preset_id
@@ -15797,5 +15864,6 @@ insert into public.schema_migrations (filename) values
   ('20261227_01_private_review_reuse.sql'),
   ('20261229_01_agent_permissions.sql'),
   ('20261229_02_agent_tools.sql'),
-  ('20261229_03_agent_versions.sql')
+  ('20261229_03_agent_versions.sql'),
+  ('20261229_04_agent_evaluations.sql')
 on conflict (filename) do nothing;

@@ -3,6 +3,7 @@ import type { AgentLibrary, AgentLibraryAction, AgentPreset, AgentVersionEvent }
 import { PillButtonUI } from "@northwrit/ui";
 import { FieldLabel, FormTextInput } from "../ui/form-field";
 import VersionTimeline from "./lobehub/AgentProfile/VersionTimeline";
+import { VersionComparison } from "./VersionComparison";
 import { criticNames, draftingNames } from "./NoticeTeam";
 
 type Step = "suspend" | "resume" | "retire";
@@ -22,6 +23,11 @@ function describe({ minimum_days, workflow }: AgentPreset) {
     return [minimum_days ? "Minimum " + minimum_days + (minimum_days === 1 ? " day" : " days") : "Always prepares a report",
         workflow && draftingNames[workflow.team.drafting], workflow && criticNames[workflow.team.critic],
         workflow?.team.comparison && "Change from the original period"].filter(Boolean).join(" · ");
+}
+
+function runLine({ runs }: AgentPreset) {
+    return runs?.started ? " · " + runs.started + (runs.started === 1 ? " review started, " : " reviews started, ") + runs.prepared + " prepared a report"
+        + (runs.rejected ? ", " + runs.rejected + " stopped by a check" : "") : "";
 }
 
 function testLine({ test }: AgentVersionEvent) {
@@ -50,7 +56,7 @@ export function NoticeVersions({ data, busy, blocked, write }: {
             const label = " version " + revision;
             const choices: Step[] = state === "retired" ? [] : state === "suspended" ? ["resume", "retire"] : ["suspend", "retire"];
             return {
-                id, version: revision, title: version.name, note: describe(version), createdAt: version.created_at, current: version === latest,
+                id, version: revision, title: version.name, note: describe(version) + runLine(version), createdAt: version.created_at, current: version === latest,
                 status: state === "suspended" ? "Suspended" : state === "retired" ? "Retired" : undefined,
                 children: step ? <form className="space-y-3 rounded-xl border border-border p-4" onSubmit={event => {
                     event.preventDefault();
@@ -77,6 +83,7 @@ export function NoticeVersions({ data, busy, blocked, write }: {
                 </div>,
             };
         })} />
+        {versions.length > 1 && <VersionComparison data={data} busy={busy} write={write} />}
         {events.length > 0 && <section aria-label="Version history" className="space-y-2">
             <h3 className="font-medium">History</h3>
             <ol className="divide-y divide-border">{events.map(event => <li key={event.id} className="space-y-1 py-2">
