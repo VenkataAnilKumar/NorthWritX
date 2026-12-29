@@ -60,6 +60,7 @@ Choose **Refresh activity** to check for changes. The list also refreshes when y
 ### Install and reuse a starter
 
 1. Open **LexHub → Discover**. Search for **Contract Review** and expand **How it works and what it needs**. Open each sample clause to compare the agreement, amendment and playbook limit. The Ontario Research Memo is available only to the configured pilot reviewer.
+   If your workspace has the LexHub sidebar, open **LexHub → Agents** and select **Contract Review** instead. Its page shows what it needs, how it works and the same sample clauses. **Legal Skills** explains the procedure it follows. After you add it, the page shows your setup and a **Remove** button.
 2. Select **Add to My Agents** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
 3. Choose **Configure preset** or open **Agents → Agent Builder**. Name your workflow and add any private reviewer instructions. For example, “Confirm the notice address before sharing.” Only the reviewer sees this reminder. Leave out confidential details.
 4. [Describe the review](#describe-a-notice-review) or set the minimum excess manually. Choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace. The heading shows **Private draft** when the save succeeds. **Unsaved changes** means you still need to save or test your edits.

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NorthWritApiError } from "@/app/lib/northwritApi";
 import LexHubPage from "../lexhub/page";
@@ -29,6 +29,7 @@ const installed = { ...empty, installed: ["contract-notice@1"] };
 afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "0");
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "0");
     vi.resetAllMocks();
     mocks.params = new URLSearchParams();
     mocks.read.mockResolvedValue(empty);
@@ -973,6 +974,116 @@ it("gives the sidebar back when the page closes and never takes it for LexHub", 
     rerender(<><PanelHost /><LexHubPage /></>);
     expect(await screen.findByRole("navigation", { name: "LexHub sections" })).toBeVisible();
     expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
+});
+
+const catalogLink = (query: string) => {
+    mocks.params = new URLSearchParams(query);
+    return <><PanelHost /><LexHubPage /></>;
+};
+
+it("lists only delivered LexHub sections and opens older links in Agents", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const view = render(catalogLink(""));
+    const nav = within(screen.getByRole("complementary")).getByRole("navigation", { name: "LexHub sections" });
+    expect(within(nav).getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
+        ["/lexhub?view=agents", "Agents"], ["/lexhub?view=skills", "Legal Skills"], ["/lexhub?view=installed", "Installed"]]);
+    expect(screen.getAllByRole("navigation", { name: "LexHub sections" })).toHaveLength(1);
+    for (const query of ["", "view=discover", "view=agents", "view=mcp"]) {
+        view.rerender(catalogLink(query));
+        expect(await screen.findByRole("article", { name: "Contract Review" })).toBeVisible();
+        expect(nav.querySelector("[aria-current]")).toHaveTextContent("Agents");
+    }
+    // Agents keeps its own menu when only this switch is on.
+    mocks.params = new URLSearchParams();
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
+});
+
+it("adds an agent once, opens its page and lets the reader remove it there", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const view = render(catalogLink("view=agents"));
+    const add = await screen.findByRole("button", { name: "Add to My Agents · Contract Review" });
+    mocks.write.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(add);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(mocks.push).not.toHaveBeenCalled();
+    mocks.write.mockResolvedValueOnce({ ...installed, versions: [{ name: "Supplier", revision: 3, minimum_days: 1 }] });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/lexhub?view=agents&item=contract-notice%401"));
+    expect(mocks.write).toHaveBeenCalledTimes(2);
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "install", resource: "contract-notice@1" });
+    expect(screen.getByText("Added")).toBeVisible();
+
+    view.rerender(catalogLink("view=agents&item=contract-notice@1"));
+    const heading = screen.getByRole("heading", { name: "Contract Review", level: 2 });
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Choose a Matter" })).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    expect(screen.getByText("Setup version 3")).toBeVisible();
+    expect(screen.queryByText(/Supplier/)).toBeNull();
+    expect(screen.getByRole("region", { name: "Notice comparison example" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    mocks.write.mockResolvedValueOnce(empty);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+    expect(await screen.findByText("Not added")).toBeVisible();
+    expect(heading).toHaveFocus();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "remove", resource: "contract-notice@1" });
+});
+
+it("explains a legal skill without offering to add it and keeps the search on the way back", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const view = render(catalogLink("view=skills"));
+    const search = await screen.findByRole("searchbox", { name: "Search legal skills" });
+    fireEvent.change(search, { target: { value: "NOTICE-REPORT@1" } });
+    expect(screen.getByRole("link", { name: "Notice period comparison" })).toHaveAttribute("href", "/lexhub?view=skills&item=notice-report%401");
+    view.rerender(catalogLink("view=skills&item=notice-report@1"));
+    expect(screen.getByRole("heading", { name: "Notice period comparison", level: 2 })).toHaveFocus();
+    expect(screen.getByText(/Evidence Review checks both pinned excerpts/)).toBeVisible();
+    expect(screen.getByText("Requires Matter edit access. No external actions.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Contract Review" })).toHaveAttribute("href", "/lexhub?view=agents&item=contract-notice%401");
+    expect(screen.queryByRole("button", { name: /Add/ })).toBeNull();
+    view.rerender(catalogLink("view=skills"));
+    expect(screen.getByRole("searchbox")).toHaveValue("NOTICE-REPORT@1");
+    view.rerender(catalogLink("view=agents"));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it.each(["view=agents&item=research-ai@1", "view=skills&item=research@2", "view=agents&item=unknown@1"])(
+    "shows the same unavailable page for a restricted or unknown listing at %s", async query => {
+        vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+        render(catalogLink(query));
+        expect(await screen.findByRole("heading", { name: "This listing isn’t available" })).toBeVisible();
+        expect(screen.queryByText(/Research|Ontario|pilot/)).toBeNull();
+    });
+
+it("offers the memo to its pilot and shows installed setup status without private names", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    mocks.read.mockResolvedValue({ ...installed, memo_project: "pilot", draft: builderDraft,
+        recent: [{ agent: "contract", matter: "Purchase" }] });
+    const view = render(catalogLink("view=agents"));
+    expect(await screen.findByRole("button", { name: "Add to My Agents · Research Memo" })).toBeEnabled();
+    view.rerender(catalogLink("view=skills&item=research@2"));
+    expect(screen.getByRole("heading", { name: "Ontario email formation", level: 2 })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Notice comparison example" })).toBeNull();
+    view.rerender(catalogLink("view=installed"));
+    const list = within(screen.getByRole("region", { name: "Your agents" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByText(/Setup draft, not saved as a version/)).toBeVisible();
+    expect(list.getByRole("link", { name: "Configure preset" })).toHaveAttribute("href", "/agents?view=builder");
+    expect(screen.queryByText(/Purchase|Supplier/)).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Supplier" } });
+    expect(screen.getByText("No matching installed agents.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    mocks.write.mockResolvedValueOnce(empty);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+    expect(await screen.findByRole("link", { name: "Browse agents" })).toHaveAttribute("href", "/lexhub?view=agents");
+    expect(screen.getByRole("heading", { name: "Installed" })).toHaveFocus();
 });
 
 it("keeps the original section names and header navigation when the switch is off", async () => {

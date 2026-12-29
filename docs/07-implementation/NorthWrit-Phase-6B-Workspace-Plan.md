@@ -22,7 +22,7 @@ Reviewed NorthWrit `5305b18` and LobeHub `326ed0c8`. Implementation notes below 
 
 **Agent Inbox** groups Pending approvals, Needs attention, In progress, Completed and Notifications. Notifications link to the underlying task. Stopped runs remain in history and never count as completed.
 
-**LexHub** has six target sections in order — **Apps**, **Legal Skills**, **Agents**, **MCP Servers**, **Connected Apps** and **Installed**. See the [catalog responsibilities and migration](../05-design/NorthWrit-LexHub.md#target-catalog). The current Discover and Installed views remain available during the transition. Private presets and run history stay in Agents.
+**LexHub** has six target sections in order — **Agents**, **Legal Skills**, **Apps**, **MCP Servers**, **Connected Apps** and **Installed**. See the [catalog responsibilities and migration](../05-design/NorthWrit-LexHub.md#target-catalog). The current Discover and Installed views remain available during the transition. Private presets and run history stay in Agents.
 
 **Protected surfaces** include Assistant, Matters, Library, Workflows, Settings, Administration, authentication, the global sidebar, Word and the Windows shell. Preserve their routes, contracts, permissions, styling and behaviour. Any required change outside Agents or LexHub needs a separate impact review and explicit approval first.
 
@@ -248,7 +248,23 @@ Members cannot be added, removed, reordered or given instructions. The server ac
 
 **Acceptance.** Choices survive moving between members and reloading. The Matter opens with the chosen team, and the finished report records it. The handoff text matches the server checks in `workProducts.noticeReview.ts`. The current tab is visible and there is no horizontal page overflow at 320, 390 and 1440 pixels.
 
-**Verification, December 29, 2026.** All 4,594 web tests, type checking, lint and repository checks passed. The signed-in library and team journeys passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. With the flag on, the team journey set both roles on their member pages, prepared a report in a Matter, reopened it with the same roles and attempt limit, and shared it only after an explicit save. The first run found that opening a member from the keyboard lost focus. That is fixed and covered by both suites. Dark mode was checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
+**Verification, December 29, 2026.** All 4,594 web tests, type checking, lint and repository checks passed. The signed-in library and team journeys passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. With the flag on, the team journey set both roles on their member pages, prepared a report in a Matter, reopened it with the same roles and attempt limit, and shared it only after an explicit save. The first record of that run was wrong. The [browser runner](../../tests/browser/run-isolated-matter.cjs) had dropped the flag, so the team journey ran with it off. The runner now passes the flag and prints it, and the journey then passed with it on. The first run found that opening a member from the keyboard lost focus. That is fixed and covered by both suites. Dark mode was checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
+
+### Phase 6B.10 · LexHub sections · AS05, AG04 and AG05
+
+A lawyer could add an agent from one long Discover card but had no page to return to, share or compare, and the skill behind it was described only under Agents → Resources. [Harvey](https://www.harvey.ai/blog/built-by-lawyers-tailored-by-you) offers a library of ready-made agents to start from. [Clio](https://www.clio.com/blog/clio-launches-vincent-skills/) presents skills as named procedures that a firm applies consistently. NorthWrit adopts both ideas for the resources it can run today. On December 29, 2026 the product owner approved using LobeHub's marketplace screens for Agents, Legal Skills and Installed.
+
+Set `NEXT_PUBLIC_LEXHUB_CATALOG=1` before building the web app. This switch is separate from `NEXT_PUBLIC_AGENT_INBOX`. LexHub then places its sections in the main sidebar, as Agents does. `AppSidebar.tsx` did not change.
+
+- **Agents** lists eligible agents as cards. Each has a page with what it needs, its method and result, its skill, a synthetic example, your setup status and publisher details. Adding one opens its page.
+- **Legal Skills** explains each procedure, its limits and the agent that uses it. A skill comes with its agent and cannot be added alone, because the server installs agents only.
+- **Installed** lists your agents in this workspace with their setup status. The status never shows a private preset name.
+
+Links to `/lexhub` and `?view=discover` open Agents. A listing link that is unknown, or limited to the Ontario pilot, shows the same unavailable page. Searches stay out of the address because a reader may type client details. Apps, MCP Servers and Connected Apps stay hidden until Phase 6C.
+
+**Acceptance.** Adding twice sends one request and leaves one entry. Removal needs a confirmation, and adding again restores the saved setup. Matter runs stay available after removal. Someone outside the pilot cannot tell that the memo exists. Keyboard focus follows each page change. There is no horizontal page overflow at 320, 390 and 1440 pixels.
+
+**Verification, December 29, 2026.** All 4,601 web tests, type checking, lint and repository checks passed. The signed-in library journey passed with both switches on, with only LexHub on and with both off. The team journey passed with both on. Each used real Postgres, permissions and a production web build with synthetic Matters in Linux Chromium. The library journey opened every section at all three widths, added the agent, saved a setup version, ran it in a Matter, removed the agent, added it again with its setup and reopened the earlier run. Two early attempts failed because the test reloaded the app 15 times and reached the API request limit. The test now moves between pages with links and the limit is unchanged. Only the unit tests cover the listed memo, because the journey has no pilot reviewer. Dark mode was checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
 
 ### Data flow for the first delivery
 

@@ -26,6 +26,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     const button = (name: string) => main.getByRole("button", { name, exact: true });
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
     const inboxEnabled = process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
+    const catalogEnabled = process.env.NEXT_PUBLIC_LEXHUB_CATALOG === "1";
     // With the switch on, the main sidebar shows the sections in place of its menu.
     const nav = page.getByRole("navigation", { name: "Agents sections" });
     const back = page.getByRole("link", { name: "Back to main menu" });
@@ -138,10 +139,43 @@ test("install, configure and run a private notice preset through LexHub", async 
     await hub.focus();
     await hub.press("Enter");
     await expect(button("Add to My Agents · Contract Review")).toBeVisible({ timeout: 60000 });
-    await expect(hub).toHaveAttribute("aria-current", "page");
     await expect(page).toHaveTitle("LexHub | NorthWrit");
     await expect(main.getByText("NorthWrit", { exact: true })).toBeVisible();
-    await expect(main.getByText("NorthWrit Official · contract-notice@1")).toBeVisible();
+    const catalogNav = page.getByRole("navigation", { name: "LexHub sections" });
+    const listingTitle = (name: string) => main.getByRole("heading", { name, exact: true, level: 2 });
+    if (catalogEnabled) {
+        await expect(primary).toBeHidden();
+        await expect(catalogNav.getByRole("link", { name: "Agents", exact: true })).toBeFocused();
+        await expect(catalogNav.getByRole("link")).toHaveText(["Agents", "Legal Skills", "Installed"]);
+        await expect(main.getByText("Research Memo")).toHaveCount(0);
+        const capture = async (name: string) => {
+            for (const width of [320, 390, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+                await page.screenshot({ path: test.info().outputPath("agent-lexhub-" + name + "-" + width + ".png"), animations: "disabled" });
+            }
+        };
+        await capture("agents");
+        // A listing outside the pilot says nothing about itself.
+        await page.goto("/lexhub?view=agents&item=research-ai%401", { waitUntil: "domcontentloaded" });
+        await expect(listingTitle("This listing isn’t available")).toBeVisible({ timeout: 60000 });
+        await expect(main.getByText(/Research|Ontario/)).toHaveCount(0);
+        await capture("restricted");
+        await catalogNav.getByRole("link", { name: "Legal Skills" }).click();
+        await expect(listingTitle("Legal Skills")).toBeVisible();
+        await capture("skills");
+        await link("Notice period comparison").press("Enter");
+        await expect(listingTitle("Notice period comparison")).toBeFocused();
+        await expect(main.getByRole("button", { name: /Add/ })).toHaveCount(0);
+        await capture("skill");
+        await link("Contract Review").press("Enter");
+        await capture("agent");
+        await expect(listingTitle("Contract Review")).toBeFocused();
+        await expect(main.getByText("contract-notice@1", { exact: true })).toBeVisible();
+    } else {
+        await expect(hub).toHaveAttribute("aria-current", "page");
+        await expect(main.getByText("NorthWrit Official · contract-notice@1")).toBeVisible();
+    }
     const example = main.getByRole("region", { name: "Notice comparison example" });
     await expect(example.getByRole("heading")).toHaveText("Notice exceeds the limit by 2 days");
     const amendment = example.locator("summary").filter({ hasText: "Amendment §2" });
@@ -150,11 +184,18 @@ test("install, configure and run a private notice preset through LexHub", async 
     await amendment.press("Space");
     await expect(amendment).toBeFocused();
     await expect(example.locator("mark:visible")).toHaveCount(0);
+    if (catalogEnabled) await main.getByRole("link", { name: "Agents", exact: true }).click();
     const search = main.getByRole("searchbox");
     await search.fill("unavailable");
     await button("Clear search").click();
     await expect(search).toBeFocused();
     await button("Add to My Agents · Contract Review").click();
+    if (catalogEnabled) {
+        // Adding from the list opens the agent's page.
+        await expect(listingTitle("Contract Review")).toBeFocused();
+        await expect(main.getByText("Default setup")).toBeVisible();
+        await expect(link("Choose a Matter")).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    }
     await link("Open My Agents").click();
     if (inboxEnabled) {
         const display = main.getByRole("group", { name: "Agent directory display" });
@@ -599,6 +640,35 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(page).toHaveURL(run, { timeout: 30000 });
     await expect(main.getByText(/Stopped · Attempt/)).toBeVisible();
     await hub.click();
+    if (catalogEnabled) {
+        await catalogNav.getByRole("link", { name: "Installed" }).click();
+        await expect(listingTitle("Installed")).toBeVisible();
+        await expect(main.getByText(/Setup version 1/)).toBeVisible();
+        await expect(main.getByText(/Supplier notice/)).toHaveCount(0);
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await button("Remove").click();
+            await expect(button("Cancel")).toBeFocused();
+            expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            await page.screenshot({ path: test.info().outputPath("agent-lexhub-installed-" + width + ".png"), animations: "disabled" });
+            await button("Cancel").click();
+            await expect(button("Remove")).toBeFocused();
+        }
+        await button("Remove").click();
+        await button("Confirm removal").click();
+        await expect(main.getByText("You haven’t added any agents.")).toBeVisible();
+        // Adding it again restores the setup. The Matter's own copy and runs never depended on it.
+        await link("Browse agents").click();
+        await button("Add to My Agents · Contract Review").click();
+        await expect(main.getByText("Setup version 1")).toBeVisible();
+        await button("Remove").click();
+        await button("Confirm removal").click();
+        await expect(main.getByText("Not added")).toBeVisible();
+        await expect(listingTitle("Contract Review")).toBeFocused();
+        await page.goto(run, { waitUntil: "domcontentloaded" });
+        await expect(main.getByText(/Stopped · Attempt/)).toBeVisible({ timeout: 60000 });
+        return;
+    }
     await link("Installed").click();
     // Discover also has a Remove button. Wait for the destination before opening its confirmation.
     await expect(main.getByRole("heading", { name: "Installed in this workspace" })).toBeVisible();

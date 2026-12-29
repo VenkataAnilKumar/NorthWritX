@@ -15,11 +15,14 @@ import { ActivityWorkspace } from "./ActivityWorkspace";
 import { useAgentLibrary } from "./useAgentLibrary";
 import { MatterDirectory } from "./MatterDirectory";
 import { SkillResources, StarterCatalog } from "./StarterCatalog";
+import { catalogSections, LexHubCatalog } from "./LexHubCatalog";
 import { ContractTeam } from "./NoticeTeam";
 import { LegalTeam } from "./LegalTeam";
 import { NoticeStudio } from "./NoticeStudio";
 import AgentSidebar from "./lobehub/AgentSidebar/ProfileNav";
 import { resolveAgentProfileTab } from "./lobehub/AgentProfile/tabOptions";
+import MarketNav from "./lobehub/Marketplace/MarketNav";
+import type { CatalogKind } from "./lobehub/Marketplace/paths";
 import NavPanelPortal from "./lobehub/NavPanel/NavPanelPortal";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
@@ -56,10 +59,12 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const params = useSearchParams();
     const router = useRouter();
     const inboxEnabled = !catalog && process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
-    const sections = catalog ? lexhub : inboxEnabled ? inboxSections : agents;
+    const marketplace = catalog && process.env.NEXT_PUBLIC_LEXHUB_CATALOG === "1";
+    const sections = marketplace ? catalogSections : catalog ? lexhub : inboxEnabled ? inboxSections : agents;
     const requested = params.get("view") ?? "";
     const landing = inboxEnabled && !requested && !params.has("start") ? "inbox" : "overview";
-    const view = Object.hasOwn(sections, requested) ? requested : catalog ? "discover" : landing;
+    const view = Object.hasOwn(sections, requested) ? requested : marketplace ? "agents" : catalog ? "discover" : landing;
+    const listing = marketplace ? params.get("item") : null;
     const path = catalog ? "/lexhub" : "/agents";
     const [taskKey, setTaskKey] = useState(0);
     const [busy, setBusy] = useState(false);
@@ -105,14 +110,14 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     }, [setData, setError]);
 
     async function change(action: AgentLibraryAction, recover?: (error: unknown) => void) {
-        if (lock.current) return;
+        if (lock.current) return false;
         lock.current = true;
         setBusy(true);
         setMessage("");
         setError("");
         try {
             const result = await changeAgentLibrary(workspace, action);
-            if (!active.current) return;
+            if (!active.current) return false;
             setData(result);
             // Reset after a confirmed write only. Adopting a newer baseline
             // during recovery must leave the local editor mounted.
@@ -125,10 +130,12 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 draft: "Private draft saved.", test: "Sample test complete. Draft saved.", discard: "Private draft discarded.",
                 save: "Private version saved.", restore: "Restored as a new version.",
                 copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
+            return true;
         } catch (cause) {
-            if (!active.current) return;
+            if (!active.current) return false;
             if (recover) recover(cause);
             else setError(userFacingApiError(cause, "Could not confirm the change. Refresh to check its status."));
+            return false;
         } finally {
             lock.current = false;
             if (active.current) setBusy(false);
@@ -141,13 +148,14 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
         ? resolveAgentProfileTab(params.get("section")) : undefined;
     const teamTab = inboxEnabled && view === "teams" ? params.get("tab") : null;
     const page = useRef<HTMLDivElement>(null);
-    useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [section, teamTab]);
-    const sidebar = useMemo(() => <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} profileTab={section} />,
-        [view, pendingCount, section]);
+    useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [view, section, teamTab, listing]);
+    const sidebar = useMemo(() => marketplace ? <MarketNav active={view as CatalogKind} labels={catalogSections} />
+        : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} profileTab={section} />,
+        [marketplace, view, pendingCount, section]);
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
-    const content = <div key={view} ref={page} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
+    const content = <div key={marketplace ? "lexhub" : view} ref={page} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
         {error && <div className="mx-5 mb-3" role="alert">{error} <PillButtonUI tone="white" disabled={busy} onClick={refresh}>Refresh</PillButtonUI></div>}
         {message && <p className="mx-5 mb-3" role="status">{message}</p>}
         {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
@@ -158,6 +166,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     : view === "runs" || view === "approvals"
                     ? <ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
                     : !data ? !error && <Loading panels builder={view === "builder"} />
+                    : marketplace ? <LexHubCatalog view={view as CatalogKind} listing={listing} data={data} change={change} busy={busy} />
                     : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
                     : view === "resources" ? <SkillResources data={data} />
                     : <NoticeStudio key={editorKey} section={section} workspace={workspace} data={data} change={change} busy={busy}
@@ -170,7 +179,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 {catalog ? <Blocks size={18} aria-hidden /> : <Bot size={18} aria-hidden />}
                 <h1 className="text-base font-semibold">{catalog ? "LexHub" : "Agents"}</h1>
             </div>
-            {!inboxEnabled && <nav ref={sectionNav} className="ms-auto" aria-label={catalog ? "LexHub sections" : "Agents sections"}>
+            {!inboxEnabled && !marketplace && <nav ref={sectionNav} className="ms-auto" aria-label={catalog ? "LexHub sections" : "Agents sections"}>
                 {Object.entries(sections).map(([key, label]) => <Link key={key} href={path + "?view=" + key}
                     aria-description={key === "approvals" && data ? data.pending_count + " pending" : undefined}
                     aria-current={view === key ? "page" : undefined}>
@@ -179,13 +188,13 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                         <span aria-hidden="true" className="ms-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">{data.pending_count}</span>}
                 </Link>)}
             </nav>}
-            {catalog ? <Link className="agent-chip" href="/agents">My workspace</Link>
+            {catalog ? <Link className={marketplace ? "agent-chip ms-auto" : "agent-chip"} href="/agents">My workspace</Link>
                 : <button type="button" className="agent-action" disabled={busy} onClick={() => {
                     if (!overview || intake) router.push(inboxEnabled ? "/agents?view=overview" : "/agents");
                     setTaskKey(n => n + 1);
                 }}><Plus size={16} aria-hidden /> New task</button>}
         </header>
-        {inboxEnabled && <NavPanelPortal title="Agents">{sidebar}</NavPanelPortal>}
+        {(inboxEnabled || marketplace) && <NavPanelPortal title={marketplace ? "LexHub" : "Agents"}>{sidebar}</NavPanelPortal>}
         {content}
         <footer className="flex shrink-0 items-center justify-between border-t border-border px-5 py-2 text-xs text-muted-foreground">
             <span>NorthWrit</span>

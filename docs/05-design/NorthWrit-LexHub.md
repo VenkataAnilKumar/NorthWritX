@@ -6,6 +6,8 @@
 
 The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) opens [LexHub](../../apps/web/src/app/%28pages%29/lexhub/page.tsx) with one **Discover** catalog and an **Installed** view. Older links to `/lexhub?view=agents` open Discover. Search available starters by name, skill, purpose, publisher or version identifier such as `contract-notice@1`. Contract Review is rule-based. Research Memo is restricted to its configured pilot. Installation pins a version for one person and workspace. It grants no new permissions.
 
+A build with `NEXT_PUBLIC_LEXHUB_CATALOG=1` replaces Discover with **Agents** and **Legal Skills**, keeps **Installed**, and gives each listing its own page. See [Phase 6B.10](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b10--lexhub-sections--as05-ag04-and-ag05).
+
 [Agents](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows installed starters, private activity and the Matter directory. Agent Builder saves a versioned notice preset. Copying the settings to a private or saved review creates a private draft that requires fresh testing. Removal hides the preset history until reinstall and leaves existing copies alone.
 
 [Settings → Connectors](../../apps/web/src/app/%28pages%29/settings/connectors/page.tsx) already offers discovery, account setup and tool controls for services such as Google Drive, Gmail, Google Calendar, CourtListener and custom MCP servers. Availability depends on configuration. [Connections are private](../engineering/connectors.md#workspace-availability) to the person and workspace. Existing write approval settings vary by connector. LexHub integration listings, Settings → Plugins and agent-specific tool assignment remain planned.
@@ -51,9 +53,9 @@ The [Phase 6B workspace plan](../07-implementation/NorthWrit-Phase-6B-Workspace-
 
 | Section | User goal | Owner and release condition |
 | --- | --- | --- |
-| Apps | Inspect a service, its actions, publisher, data destinations and requested scopes. | 6C. Link to existing setup in Settings → Connectors. Show approved plugin operations inside the relevant listing. |
-| Legal Skills | Review the method, sample evidence and limits of a reusable procedure. | 6B. Reuse eligible skill descriptions in Agents → Resources. Offer installation only through a supported versioned resource. |
 | Agents | Inspect a starter or approved team and its dependencies. | 6B. Open personal installations in My Agents. Gate team listings on support for all members and handoffs. |
+| Legal Skills | Review the method, sample evidence and limits of a reusable procedure. | 6B. Reuse eligible skill descriptions in Agents → Resources. Offer installation only through a supported versioned resource. |
+| Apps | Inspect a service, its actions, publisher, data destinations and requested scopes. | 6C. Link to existing setup in Settings → Connectors. Show approved plugin operations inside the relevant listing. |
 | MCP Servers | Inspect an approved server and its tools. | 6C. Check policy for each tool. A connected server alone grants no execution rights. |
 | Connected Apps | Check the current user’s connections in this workspace, including expired and revoked accounts. | 6C. Continue in Settings → Connectors for authorization, scope changes and disconnect. Never expose tokens or other users’ accounts. |
 | Installed | Review personal versions, dependencies and setup status. | Preserve current starter installs. Link to the owning surface and offer only supported lifecycle actions. |

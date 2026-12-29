@@ -14,13 +14,13 @@ import { agentStarters, type LibraryProps } from "./starters";
 
 const link = "inline-flex items-center gap-1.5 font-medium text-[var(--workspace-accent)] hover:underline underline-offset-4";
 
-function agentStartersForWorkspace(memoProject: string | null) {
+export function agentStartersForWorkspace(memoProject: string | null) {
     return agentStarters(memoProject ? "/projects/" + encodeURIComponent(memoProject) : "", !!memoProject);
 }
 
-type Starter = ReturnType<typeof agentStarters>[number];
+export type Starter = ReturnType<typeof agentStarters>[number];
 
-function StarterLinks({ item, installed }: { item: Starter; installed: boolean }) {
+export function StarterLinks({ item, installed }: { item: Starter; installed: boolean }) {
     const contract = item.id === "contract-notice@1";
     return <>
         <Link className="agent-action" prefetch={false} href={contract ? "/agents?view=overview&start=contract" : item.href}>
@@ -156,7 +156,7 @@ function StarterDetails({ item, expanded }: { item: Starter; expanded: boolean }
             <p>{item.inputs}</p>
             <p>{item.method}</p>
             <p>{item.scope}</p>
-            <p>{item.id === "contract-notice@1" ? "Requires Matter edit access. No external actions." : "Restricted to the designated Ontario pilot Matter and reviewer."}</p>
+            <p>{item.access}</p>
             <p>Included · AGPL-3.0-only</p>
         </div>
     </details>;

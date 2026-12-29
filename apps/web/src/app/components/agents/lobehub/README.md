@@ -86,3 +86,18 @@ These files come from [the agent group pages](https://github.com/lobehub/lobehub
 | Integrated | LegalTeam, NoticeTeam, AgentHome | Roles, choices, Matter access and the review itself remain NorthWrit code. |
 
 Upstream group chat, topics, supervisor prompts, member settings, sharing and permissions are excluded.
+
+## Phase 6B.10 · LexHub sections
+
+These files come from [the Marketplace](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/Marketplace) and [its sidebar](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/routes/%28main%29/community/_layout/Sidebar). The terms and maintenance owner above apply. No new package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | Marketplace/MarketNav.tsx, Marketplace/paths.ts | Keep one sidebar entry per catalog and a page address per listing. List Agents, Legal Skills and Installed. |
+| Adapted | Marketplace/CatalogHeader.tsx, Marketplace/CatalogLayout.tsx, Marketplace/MarketSection.tsx | Keep the title, description, search and counted groups. Keep the search in memory. Remove tabs, paging and imports. |
+| Adapted | Marketplace/MarketListing.tsx | Combine FeaturedAgentCard, MarketAgentRow, SkillRow and MarketAgentAction. Open pages with links. Keep adding from the list, which opens the page. |
+| Adapted | Marketplace/MarketDetail.tsx | Keep the back link, icon, state, actions and facts from AgentDetail and SkillDetail. Remove ratings, reviews, forks and prompt previews. |
+| Adapted | Marketplace/market.module.css | Extract the styles from the files above. Use NorthWrit theme tokens. |
+| Integrated | LexHubCatalog, StarterCatalog, AgentHome | Listings, pilot access, installation and setup status remain NorthWrit code. |
+
+Upstream marketplace services, community content, install counts, connectors and MCP servers are excluded.

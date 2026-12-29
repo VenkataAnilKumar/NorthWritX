@@ -57,7 +57,7 @@ type StudioProps = {
     workspace: string;
     data: AgentLibrary;
     busy: boolean;
-    change: (action: AgentLibraryAction, recover?: (error: unknown) => void) => Promise<void>;
+    change: (action: AgentLibraryAction, recover?: (error: unknown) => void) => Promise<boolean>;
     adopt: (data: AgentLibrary) => void;
     unavailable: () => void;
 };
