@@ -225,4 +225,4 @@ Phase 2 is restored to consolidate product and architecture decisions; completed
 
 The [documentation index](docs/README.md) separates product requirements from implementation evidence. The current implementation plan and accepted [repository decision](docs/decisions/0002-expanded-repository-structure.md) govern the layout; older blueprints are historical proposals.
 
-Preserve the [license](LICENSE), [notice](NOTICE.md), application [credits](Credit.md) and upstream provenance when changing or distributing the application. Do not commit credentials, local environment files, generated outputs or test documents containing real client information.
+Preserve the [license](LICENSE), [notice](NOTICE.md), [third-party notices](THIRD_PARTY_NOTICES.md), application [credits](Credit.md) and upstream provenance when changing or distributing the application. Do not commit credentials, local environment files, generated outputs or test documents containing real client information.

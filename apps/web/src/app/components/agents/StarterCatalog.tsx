@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Clock3, Plus, Settings2 } from "lucide-react";
 import { PillButtonUI } from "@northwrit/ui";
+import { AgentViewAllPage, filterAgentItems } from "./lobehub/AgentViewAll/AgentViewAllPage";
 import { AgentSearch } from "./AgentSearch";
 import { runPath } from "./AgentActivity";
 import { AgentPageIntro } from "./AgentPageIntro";
@@ -29,6 +30,13 @@ function StarterLinks({ item, installed }: { item: Starter; installed: boolean }
     </>;
 }
 
+function PresetLabel({ preset }: { preset: { name: string; revision?: number } }) {
+    return <p className="flex items-start gap-2 text-[var(--workspace-accent)]">
+        <Settings2 className="mt-0.5 shrink-0" size={16} aria-hidden />
+        {preset.revision == null ? "Private draft" : "Version " + preset.revision} · {preset.name}
+    </p>;
+}
+
 export function StarterCatalog({ data, view, change, busy }: LibraryProps & { view: string }) {
     const [search, setSearch] = useState("");
     const [removing, setRemoving] = useState("");
@@ -37,7 +45,9 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
     const starters = agentStartersForWorkspace(data.memo_project);
     const savedPreset = mine ? data.draft ?? data.versions[0] : undefined;
     const query = search.trim().toLowerCase();
-    const items = starters.filter(item => (!installedView || data.installed.includes(item.id)) &&
+    const directory = mine && process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
+    const eligible = starters.filter(item => !installedView || data.installed.includes(item.id));
+    const items = directory ? filterAgentItems(eligible, search, savedPreset?.name) : eligible.filter(item =>
         [item.name, item.skill, item.purpose, item.scope, item.publisher, item.id,
             item.id === "contract-notice@1" ? savedPreset?.name : ""].join(" ").toLowerCase().includes(query));
     // Activity belongs to the starter. A run may have used a different
@@ -63,7 +73,15 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
             {query ? <p>Clear the search or try a different name or skill.</p>
                 : <Link href="/lexhub" className="agent-action">Discover agents <ArrowRight size={16} aria-hidden /></Link>}
         </div>}
-        <div className={installedView && items.length > 1 ? "grid gap-5 @3xl:grid-cols-2" : "grid grid-cols-1 gap-5"}>
+        {directory ? <AgentViewAllPage items={items}>
+            {item => <div className="w-full min-w-0 space-y-3 pt-3 text-left text-[13px]">
+                {item.id === "contract-notice@1" && savedPreset && <PresetLabel preset={savedPreset} />}
+                <StarterDetails item={item} expanded={false} />
+                <div className="flex flex-wrap items-center gap-3">
+                    <StarterLinks item={item} installed />
+                </div>
+            </div>}
+        </AgentViewAllPage> : <div className={installedView && items.length > 1 ? "grid gap-5 @3xl:grid-cols-2" : "grid grid-cols-1 gap-5"}>
             {items.map(item => {
                 const installed = data.installed.includes(item.id);
                 const contract = item.id === "contract-notice@1";
@@ -81,10 +99,7 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                             <p>{item.purpose}</p>
                             {!mine && <p className="text-muted-foreground">{item.output}</p>}
                         </div>
-                        {preset && <p className="flex items-start gap-2 text-[var(--workspace-accent)]">
-                            <Settings2 className="mt-0.5 shrink-0" size={16} aria-hidden />
-                            {"revision" in preset ? "Version " + preset.revision : "Private draft"} · {preset.name}
-                        </p>}
+                        {preset && <PresetLabel preset={preset} />}
                         {(contract || installedView) && <StarterDetails item={item} expanded={false} />}
                         <div className="mt-auto flex flex-wrap items-center gap-4">
                             {mine ? <>
@@ -114,7 +129,7 @@ export function StarterCatalog({ data, view, change, busy }: LibraryProps & { vi
                     </div>}
                 </article>;
             })}
-        </div>
+        </div>}
         {activity.length > 0 && <section aria-label="Recent activity" className="space-y-2">
             <h3 className="font-serif text-2xl">Recent activity</h3>
             {activity.map(({ item, run }) =>

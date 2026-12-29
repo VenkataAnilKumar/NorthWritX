@@ -27,7 +27,7 @@ Assistant is the lawyer-facing entry point for the **Master Agent**. It confirms
 | Workflows | Select a prebuilt job with defined inputs, outputs and lawyer checkpoints. A Routine starts the same workflow from an approved event or schedule and rechecks access when it runs. |
 | [Agents → Agent Builder](../07-implementation/NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#builder-navigation) | Clone a starter definition. Select knowledge, skills, permitted tools, output format and approval rules. Test on sample material before enabling the definition. |
 | Agents → My Agents → Connected Agents | Delegate a bounded task to an approved external agent. Show the destination and proposed inputs before disclosure. Record its result and sources for review. |
-| [LexHub](NorthWrit-LexHub.md) → Connectors or Plugins | Inspect the publisher, required permissions and data destinations. Install or request approval. Track versions in Installed. |
+| [LexHub](NorthWrit-LexHub.md) → Apps or MCP Servers | Inspect the publisher, required permissions and data destinations. Install or request approval. Track versions in Installed. |
 | Settings → Connectors | The connecting user authorizes an account in the selected workspace. Administrators can restrict access without inheriting the connection. |
 | Settings → Plugins | Configure permitted operations, dependencies and version policy. A filing plugin depends on a separate document connector. |
 | Agents → Resources and Agent Builder → Skills & Tools | Assign an approved capability, restrict its operations and test the selected version. Workflows can reference the same operation. |

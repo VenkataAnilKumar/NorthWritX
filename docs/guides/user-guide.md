@@ -8,7 +8,19 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. **Overview** shows the task box, your three latest runs and a searchable Matter directory. **My Agents** lists your installations. Search by starter, skill or current Contract Review preset name. **Recent activity** shows the latest visible run for each listed starter among your ten most recent runs. A Contract Review may have used a different preset or none at all. For older work, open the Matter’s run history. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
+Select **Agents** below **Workflows**. If your workspace opens **Agent Inbox**, pending decisions appear first in deadline order. Search covers the next ten decisions and the ten latest runs. A run in both lists appears once. The Approvals count covers all pending decisions. Choose **Review decision** to open the exact run in its Matter. Opening the run leaves it private.
+
+For a pending Contract Review, choose **View finding** to compare the original notice period, the amendment and the playbook limit. The change from the original and the excess over the limit answer different questions. For example, going from 30 to 47 days adds 17 days and exceeds a 45-day limit by 2 days.
+
+In the local sidebar evaluation, **View finding** opens a separate review with your filtered **Tasks**. Expand or collapse a status group, select another task, or choose **Back to Agent Inbox** to return to your original filter. Completed tasks link to their existing runs. The number beside Tasks counts only the loaded matches.
+
+Choose **Inspect passages** to check the agreement, amendment and rule together. Use **Panel width** on larger screens or press Escape to return to the finding. If verification fails, check the deadline and source access in the Matter before retrying. Sharing and stopping remain in **Review decision**.
+
+Use **Needs attention** for failed or interrupted work and **History** for stopped runs and closed reviews. Choose **Refresh activity** to check for changes. For older work, choose **Browse full history by Matter**. Select **New task** to open the task box in Overview.
+
+In the local My Agents directory, switch between **Cards** and **List**. When at least two agents match, use **Name A–Z** or **Name Z–A** to reverse the order. Search ignores case and spaces. These display choices reset when you leave the directory. Choose **Configure preset** to edit Contract Review or **Choose a Matter** to select where to use it.
+
+**Overview** shows the task box, your three latest runs and a searchable Matter directory. **My Agents** lists your installations. Search by starter, skill or current Contract Review preset name. **Recent activity** shows the latest visible run for each listed starter among your ten most recent runs. A Contract Review may have used a different preset or none at all. For older work, open the Matter’s run history. **Runs** lists your ten most recent runs. **Approvals** shows the next ten decisions by deadline. Open the Matter for the full history. Select **Teams** to start a guided Contract Review or **Resources** to inspect a starter’s procedure.
 
 1. Select **Choose a Matter** or type `@` to choose a Matter you can edit or reuse an eligible saved notice review. A saved review keeps its original Matter.
 2. Type `/` or select **Skills** to see the available procedures. Choose **Compare notice periods** to check an amendment against a playbook limit. Selecting the shortcut keeps your text and Matter. The Ontario email exercise appears only for eligible users in its designated Matter.
@@ -58,6 +70,8 @@ Owners and editors can use agents. Viewers can open the Matter and need editor a
 
 In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes**. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
 
+In the local Builder evaluation, the empty description offers three examples instead of **Use example**. **Flag supplier exceptions** suggests a two-day minimum and findings only. **Draft wording for any excess** suggests a one-day minimum and proposed language. **Compare every amendment** removes the minimum and includes the change from the original. Selecting an example fills the editor. Clear the text to see all three again.
+
 > Flag supplier notice periods at least two days above the playbook limit. Show findings only. Include the change from the original.
 
 1. Select **Review setup**. Compare the proposed minimum, drafting style and comparison with your current choices. Settings you omit stay unchanged. Use digits from 1 through 999 or spell out one through ten. “Always prepare a report” removes the minimum. “Suggest wording” requests proposed language when the limit is exceeded.
@@ -65,6 +79,14 @@ In **Agents → Agent Builder**, open the installed **Contract Review** starter.
 3. Name the preset and check the reviewer, attempt limit and private notes. Select **Test example** again after applying changes. Saving a private version and enabling it for a Matter are separate steps.
 
 The description stays in this editor and disappears when you leave. Only structured settings go into your private draft. This step uses local rules and makes no model call. If the request mixes supported settings with an action such as emailing a report, the entire proposal is blocked. Correct the wording or use the manual controls.
+
+### Recover a private notice draft
+
+If a save is interrupted, **keep the editor tab open**. Agent Builder checks the saved settings. If you are offline, reconnect and choose **Retry check**. This checks the draft without sending the save again.
+
+If another tab changed the draft, compare **Original**, **This tab** and **Latest**. For example, to keep your minimum notice period and the other tab’s reviewer instructions, select only your minimum. Choose **Reapply selected edits**, review the form and run **Test example** again. Reapplying alone saves nothing.
+
+To give up local changes, choose **Use latest** and confirm **Discard my edits**. If your edits are already saved, choose **Open latest settings**. If the saved draft has not changed, choose **Return to editor** and try again. Unsaved edits disappear when you reload, leave the editor, sign out or change workspaces.
 
 ## Sign in and select a workspace
 

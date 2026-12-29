@@ -1,0 +1,43 @@
+# Agents component provenance
+
+NorthWrit web maintainers own this local integration. The four files in Task come from [LobeHub AgentSidebar/Task at 326ed0c](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentSidebar/Task). Compare against that revision before updating any file. Retain the [community license](LICENSE), [Apache terms](Apache-2.0.txt) and modification headers.
+
+**Local evaluation only.** Product owner clearance for commercial derivative use and distribution under NorthWrit's AGPL terms has not been verified. Resolve both before sharing a build or submitting these changes for distribution. The inbox flag controls visibility and does not guarantee bundle exclusion.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Copied | LICENSE | Upstream terms unchanged. Apache-2.0.txt supplies the referenced terms. |
+| Adapted | Task/index.tsx and Task/StatusGroup.tsx | LobeHub nested task accordion, totals, status counts, selection and view-all. Native disclosure controls replace the UI dependency. Parent inbox handles loading. |
+| Adapted | Task/TaskItem.tsx and Task/useSidebarTaskGroups.ts | Replace store, router and identifiers with authorized runs, Matter names and local selection. Preserve upstream ordering for active work and include attention and history groups. |
+| Integrated | AgentInbox, InboxFinding, ActivityWorkspace and Matter review | Existing NorthWrit inbox and evidence controls remain NorthWrit code. Task selection changes the review context only. |
+| Newly implemented | AgentInbox selection and focus wiring, integration tests | Connect the adapted files to the currently visible runs. No new API, persistent browser storage or third-party runtime. |
+
+The sidebar adds four adapted modules plus inbox wiring. No dependency or lockfile changes. Measure compressed route impact before distribution. Test the inbox flag on and off, status ordering, keyboard operation, exact Matter links and lost access before upgrading.
+
+## Phase 6B.4 · My Agents
+
+[AgentViewAll source at 326ed0c](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentViewAll) shares the license and maintenance owner above. This local evaluation adapts six upstream files and extracts their styles into one scoped stylesheet. No new runtime dependencies. The source size is about 13 KB before compilation. Compressed bundle impact remains unmeasured.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentViewAll/AgentViewAllPage.tsx | Keep case and whitespace folding, title order and card/list rendering. Accept installed, authorized NorthWrit starters. Search the active preset, skills, publisher and scope. |
+| Adapted | AgentViewAll/ListConfig.tsx | Use native buttons for the two view options and the upstream direction toggle. Keep display preferences in memory. |
+| Adapted | AgentViewAll/AgentCard.tsx, AgentViewAll/AgentRow.tsx, AgentViewAll/directory.module.css | Extract card grid and row styles from the two components. Allow wrapping. Replace upstream chat routing and menus with NorthWrit actions. |
+| Adapted | AgentViewAll/AgentCover.tsx, AgentViewAll/coverColor.ts | Retain eight textures and the stable ID-based pattern selection. Use local icons and theme colors. Exclude remote images and image sampling. |
+| Integrated | StarterCatalog, StarterDetails, StarterLinks | Retain workspace and pilot restrictions, current draft or version, links to the Matter and preset editor, and separate recent activity. |
+| Newly implemented | StarterCatalog directory switch, page and browser tests | Exercise only My Agents with the local inbox flag. Keep LexHub and the default directory unchanged. |
+
+Upstream workspace membership, sharing, author metadata, pinned folders, marketplace recommendations and global stores are excluded. Do not infer those capabilities from directory visibility.
+
+## Phase 6B.5 · Agent Builder welcome and suggestions
+
+The two files below come from [LobeHub AgentBuilder at 326ed0c](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentBuilder). The local evaluation terms and NorthWrit web maintenance owner above apply. The adapted source adds about 3.2 KB before compilation with no new package dependencies. Measure the compressed route delta before distribution.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentBuilder/AgentBuilderWelcome.tsx | Retain the welcome and three suggestions. Replace the upstream avatar, translation and conversation stores with a local icon, notice guidance and editor callback. |
+| Adapted | AgentBuilder/SuggestionChips/index.tsx | Retain prompt cards, disabled behavior and prompt selection. Use native buttons, curated notice examples and a local callback. Exclude suggestion generation, tracking and refresh. |
+| Integrated | NoticeTask, NoticeStudio, noticeProposal | Keep the existing local parser and the review, adjustment, test and save steps. The editor handles focus and protects nonempty text. |
+| Newly implemented | NoticeTask selection guard, page and browser tests | Limit suggestion insertion to the empty editor. Test the default and opt-in paths, keyboard access, unsupported text and private draft continuity. |
+
+The upstream conversation provider, model selector, file uploads, topic history and tool execution are outside this increment.

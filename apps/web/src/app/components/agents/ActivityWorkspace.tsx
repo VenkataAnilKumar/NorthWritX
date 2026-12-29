@@ -9,9 +9,9 @@ import { AgentSearch } from "./AgentSearch";
 import { runPath } from "./AgentActivity";
 import { activityLabel } from "./RunSummary";
 
-const agentName = (row: LibraryRun) => row.agent === "contract" ? "Contract Review" : "Research Memo";
+export const agentName = (row: LibraryRun) => row.agent === "contract" ? "Contract Review" : "Research Memo";
 
-function RunRow({ row }: { row: LibraryRun }) {
+export function RunRow({ row, children }: { row: LibraryRun; children?: React.ReactNode }) {
     const memo = row.agent === "memo";
     const Icon = memo ? BookOpen : FileCheck2;
     const deadline = row.pending && row.review_until;
@@ -34,6 +34,7 @@ function RunRow({ row }: { row: LibraryRun }) {
                 {row.pending ? "Review decision" : "Open run"} <ArrowRight size={15} aria-hidden />
             </span>
         </Link>
+        {children}
     </li>;
 }
 
@@ -78,7 +79,7 @@ export function ActivityWorkspace({ data, pending, refresh, failed }: {
                             : pending ? "Showing " + filtered.length + " of " + data.pending_count + " pending decisions."
                             : "Showing " + filtered.length + " of " + rows.length + " recent runs."}
                     </p>
-                    <Link className="inline-flex items-center gap-1.5 font-medium text-[var(--workspace-accent)] hover:underline" href="/agents">
+                    <Link className="inline-flex items-center gap-1.5 font-medium text-[var(--workspace-accent)] hover:underline" href="/agents?view=overview">
                         Browse full history by Matter <ArrowRight size={14} aria-hidden />
                     </Link>
                 </footer>

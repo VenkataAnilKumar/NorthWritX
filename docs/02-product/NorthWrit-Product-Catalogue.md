@@ -103,7 +103,7 @@ The [Agents dashboard](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) sho
 
 ## Planned legal capabilities
 
-Future LexHub sections will separate external systems under Connectors from processing tools under Plugins. Settings → Connectors already manages private accounts. Plugin management and assignment from Agents remain planned.
+The [target LexHub catalog](../05-design/NorthWrit-LexHub.md#target-catalog) separates Apps and MCP Servers from Connected Apps. Installed tracks resource versions. Settings → Connectors already manages private accounts. Plugin management and assignment from Agents remain planned.
 
 The proposed agent catalog includes seven workflow candidates. The first uses specialist review and drafting to take a matter agreement through a cited exception report to approved export, with external filing available for pilot selection. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
 

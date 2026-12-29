@@ -229,6 +229,8 @@ Deliverables: Canadian research pipeline; citation evaluation set; Review Grid a
 
 ## Phase 6 — Governed agents and integrations
 
+The [Agents and LexHub workspace plan](NorthWrit-Phase-6B-Workspace-Plan.md) covers selective component reuse, the first review workflow and protection of existing modules. Start with Agent Inbox and source inspection, then add the private Builder and Legal Teams. Follow the [feature map](NorthWrit-Phase-6B-Agent-Builder-Feature-Map.md#workspace-placement). Apps, MCP Servers and Connected Apps follow in 6C.
+
 The proposed Master Agent coordinates specialist agents and reusable Skills within one matter-scoped run. The design defines the workflow catalog, external delegation and pilot acceptance scenario. [Agent and workflow design](../05-design/NorthWrit-Agent-Workflows.md)
 
 Deliver one durable run across the lawyer's workspace. Demonstrate Contract Intake & Review first and verify Research-to-Memo separately for AG01. The detailed plan covers runtime selection, package reuse, failure recovery, the guided builder and all 23 requirement allocations. [Phase 6 implementation plan](NorthWrit-Phase-6-Implementation-Plan.md)

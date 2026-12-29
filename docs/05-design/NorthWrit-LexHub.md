@@ -47,18 +47,22 @@ The [connected browser check](../../tests/browser/e2e/matter-library-acceptance.
 
 ## Target catalog
 
-| User goal | Destination | Result |
-| --- | --- | --- |
-| Find an approved capability | **LexHub → Discover** | Search by task, practice area, jurisdiction, publisher, resource type or permissions. Show only listings available to the selected workspace. |
-| Add a starter or specialist team | **LexHub → Discover** | Inspect a version and add it to **Agents → My Agents** or **Teams**. A team lists every member and its dependencies. |
-| Add a reusable procedure | **LexHub → Skills** | Manage the approved version in **Agents → Resources → Skills**. |
-| Add a repeatable process | **LexHub → Workflows** | Open the installed definition in **Workflows**. Installation starts no job or schedule. |
-| Add a knowledge pack, template or playbook | **LexHub → Knowledge** | Open it in **Library**. Preserve source licenses, versions and audience restrictions. |
-| Connect an external system | **LexHub → Connectors** | Inspect requested account scopes. Continue in **Settings → Connectors** to connect, change permissions or disconnect. |
-| Add a processing tool or action | **LexHub → Plugins** | Inspect inputs, outputs and network use. **Settings → Plugins** manages approved versions, configuration, enablement and restrictions. |
-| Review an installation | **LexHub → Installed** | Show version, owner, dependencies and setup status. Offer permitted updates, rollback, removal and a link to the owning surface. |
+The [Phase 6B workspace plan](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md) sets the following order. Show a section only when its full workflow is available. During migration keep Discover search and existing deep links working, including `/lexhub?view=agents`. Carry the search and selected listing forward when Agents replaces the starter catalog.
 
-These eight tabs form the target catalog. Launch with **NorthWrit Official** and **Firm Private** listings only. A firm-private listing must stay within its approved audience, including search results, previews and direct links. Expose each tab when its complete workflow is available. Partner publishing, community submissions, payments and the public Pack Exchange remain outside the pilot.
+| Section | User goal | Owner and release condition |
+| --- | --- | --- |
+| Apps | Inspect a service, its actions, publisher, data destinations and requested scopes. | 6C. Link to existing setup in Settings → Connectors. Show approved plugin operations inside the relevant listing. |
+| Legal Skills | Review the method, sample evidence and limits of a reusable procedure. | 6B. Reuse eligible skill descriptions in Agents → Resources. Offer installation only through a supported versioned resource. |
+| Agents | Inspect a starter or approved team and its dependencies. | 6B. Open personal installations in My Agents. Gate team listings on support for all members and handoffs. |
+| MCP Servers | Inspect an approved server and its tools. | 6C. Check policy for each tool. A connected server alone grants no execution rights. |
+| Connected Apps | Check the current user’s connections in this workspace, including expired and revoked accounts. | 6C. Continue in Settings → Connectors for authorization, scope changes and disconnect. Never expose tokens or other users’ accounts. |
+| Installed | Review personal versions, dependencies and setup status. | Preserve current starter installs. Link to the owning surface and offer only supported lifecycle actions. |
+
+Keep workflow definitions in Workflows and knowledge packs, templates and playbooks in Library. Link dependencies to those owners and preserve their version and audience rules. Installing a resource starts no job or schedule.
+
+**Acceptance example.** Install a starter without connecting an account. It appears in Installed only. Connect an eligible service and check Connected Apps from two accounts. Revoke the connection and confirm the dependent action is blocked at dispatch while the installed version and existing Matter copies remain intact.
+
+Launch with **NorthWrit Official** and **Firm Private** listings only. A firm-private listing must stay within its approved audience, including search results, previews and direct links. Expose each tab when its complete workflow is available. Partner publishing, community submissions, payments and the public Pack Exchange remain outside the pilot.
 
 ## Connectors and Plugins
 
@@ -66,7 +70,7 @@ A **connector** authenticates access to an external system. A **plugin** perform
 
 ### Example — file an approved report
 
-1. A lawyer finds a filing plugin in **LexHub → Plugins**. Its listing shows the publisher, version, compatible document connectors, data sent, write scope, required approval and a synthetic example.
+1. A lawyer finds a filing plugin in **LexHub → Apps**. Its listing shows the publisher, version, compatible document connectors, data sent, write scope, required approval and a synthetic example.
 2. The lawyer chooses **Install** or **Request approval** according to firm policy. Before confirmation, show missing dependencies and any new permissions. A firm administrator can approve an eligible version for a team. Each lawyer connects their own account through **Settings → Connectors**.
 3. **Installed** shows **Setup required** until all dependencies and permissions are available. If a required connection is missing, offer **Connect account**. Keep the plugin disabled when policy denies a scope.
 4. In **Agents → Resources**, select the approved tool. In **Agent Builder → Skills & Tools**, allow only the filing operation for that agent and test with synthetic material. A workflow step can reference the same approved operation. Assignment does not authorize a write.
