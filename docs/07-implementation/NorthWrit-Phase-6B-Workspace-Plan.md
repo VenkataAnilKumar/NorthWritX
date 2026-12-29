@@ -307,7 +307,7 @@ A start or decision and a policy change take a lock on the same organization, so
 
 **Limits.** No tool sends, files or reads anything outside NorthWrit. Outside tools wait for Phase 6C. A switch for a required operation would do nothing, so none is shown.
 
-@@TOOLSVERIFY@@
+**Verification, December 29, 2026.** The database exercise covered withdrawing and restoring the tool. The signed-in journey turned it off in **Permissions** and restored it. The [combined record](#verification-for-6b13-6b14-6d1-and-6e1) lists every check and what was not checked.
 
 ### Phase 6B.13 · Versions · AG09
 
@@ -375,7 +375,15 @@ Suspending and retiring stay available while a draft is open, and unsaved Builde
 
 ### Verification for 6B.13, 6B.14, 6D.1 and 6E.1
 
-@@LIFEVERIFY@@
+**December 29, 2026, on the combined code.**
+
+- All 4,621 web, 178 shared client and 5,337 API tests passed. Another 101 API tests skipped themselves. Type checks and lint reported no errors.
+- The database exercise passed on a new Postgres database and on one upgraded from the previous schema. It suspended, retired and compared versions, approved and withdrew a shared setup, and started a scheduled review that the worker completed. It also covered all five reasons a schedule stops, using an archived Matter for lost access. It moved the planned time and called the schedule function directly. Unit tests cover the worker’s 30-second timer.
+- The signed-in library journey passed with both build switches on, both off and only LexHub on. The team journey passed with both on. They used a production web build, real sign-in and storage, and synthetic Matters in Linux Chromium. With the switches on, the journey shared, approved and withdrew a setup, then added, paused and deleted a schedule. It did not wait for a scheduled time to arrive.
+- The first combined journey reached the product limit of 300 requests in 15 minutes. **Schedules** had reloaded on every activity refresh. It now reloads only when activity changes. The longer journey still runs with a limit of 450 for its single address. The product default did not change.
+- The journeys ran in a temporary copy with `xlsx` 0.18.5 from npm, because this environment cannot reach the site that serves the locked version.
+
+**Not checked.** Windows, screen readers, live AI, a schedule left running until its time arrives, and legal quality. Expected results for the comparison examples still need a qualified reviewer.
 
 ### Data flow for the first delivery
 

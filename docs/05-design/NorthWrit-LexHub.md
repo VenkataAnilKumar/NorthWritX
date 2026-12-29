@@ -6,7 +6,7 @@
 
 The [Home sidebar](../../apps/web/src/app/components/shared/AppSidebar.tsx) opens [LexHub](../../apps/web/src/app/%28pages%29/lexhub/page.tsx) with one **Discover** catalog and an **Installed** view. Older links to `/lexhub?view=agents` open Discover. Search available starters by name, skill, purpose, publisher or version identifier such as `contract-notice@1`. Contract Review is rule-based. Research Memo is restricted to its configured pilot. Installation pins a version for one person and workspace. It grants no new permissions.
 
-A build with `NEXT_PUBLIC_LEXHUB_CATALOG=1` replaces Discover with **Agents** and **Legal Skills**, keeps **Installed**, and gives each listing its own page. See [Phase 6B.10](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b10--lexhub-sections--as05-ag04-and-ag05).
+A build with `NEXT_PUBLIC_LEXHUB_CATALOG=1` replaces Discover with **Agents** and **Legal Skills**, keeps **Installed**, and gives each listing its own page. **Agents** also shows Contract Review setups [approved for your firm](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#phase-6d1--share-a-setup-with-the-firm--as04-cn03-and-cn06). See [Phase 6B.10](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b10--lexhub-sections--as05-ag04-and-ag05).
 
 [Agents](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) shows installed starters, private activity and the Matter directory. Agent Builder saves a versioned notice preset. Copying the settings to a private or saved review creates a private draft that requires fresh testing. Removal hides the preset history until reinstall and leaves existing copies alone.
 
