@@ -3,6 +3,7 @@ import type { AgentLibrary, AgentLibraryAction } from "@northwrit/contracts";
 import type { Db } from "../../lib/supabase";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { PERSONAL_WORKSPACE } from "../../lib/workspace";
+import { recordAudit } from "../../lib/audit";
 import { memoPilot } from "../research/research.service";
 
 const resource = z.enum(["contract-notice@1", "research-ai@1"]);
@@ -24,8 +25,14 @@ const input = z.object({
     }).strict(),
     sample: z.object({ original: days, amended: days, ceiling: days, missing_schedule: z.boolean() }).strict(),
 }).strict();
+/** SQLSTATE raised by require_agents. */
+export const AGENT_WITHDRAWN = "NW403";
+export const agentWithdrawn = () => failure("forbidden",
+    "An administrator has withdrawn this agent or specialist in your workspace.", "agent_withdrawn");
+const component = z.enum(["notice-report@1", "work-product-drafting@1", "findings-drafting@1", "terms-critic@1", "completeness-critic@1"]);
 const command = z.discriminatedUnion("action", [
     z.object({ action: z.enum(["install", "remove"]), resource }).strict(),
+    z.object({ action: z.literal("policy"), policy_revision: revision.or(z.literal(0)), withdrawn: z.array(component).max(5) }).strict(),
     z.object({ action: z.enum(["draft", "test"]), ...base, draft_id: z.string().uuid().nullable(), input }).strict(),
     z.object({ action: z.enum(["save", "discard"]), ...base, draft_id: z.string().uuid() }).strict(),
     z.object({ action: z.literal("restore"), ...preset }).strict(),
@@ -33,7 +40,8 @@ const command = z.discriminatedUnion("action", [
         private_checkpoint: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
 ]) satisfies z.ZodType<AgentLibraryAction>;
 
-export async function agentLibrary(db: Db, actor: string, workspace: string, change?: { input: unknown }):
+export async function agentLibrary(db: Db, actor: string, workspace: string,
+    change?: { input: unknown; email?: string | null }):
 Promise<ServiceResult<AgentLibrary>> {
     const parsed = change && command.safeParse(change.input);
     if (parsed && !parsed.success) return failure("validation", "Check the starter, instructions, steps and sample terms.");
@@ -43,10 +51,16 @@ Promise<ServiceResult<AgentLibrary>> {
         p_actor: actor, p_org: org, p_data: parsed?.data ?? { action: "list" },
         p_memo: pilot && memoPilot(pilot, org, actor) ? pilot : null,
     });
+    if (error?.code === AGENT_WITHDRAWN) return agentWithdrawn();
     if (error?.code === "P0002" || error?.code === "42501")
         return failure("not_found", "This resource is unavailable in your workspace.");
     if (["P0001", "55P03", "23505"].includes(error?.code ?? ""))
         return failure("conflict", "The setup changed. Refresh and review the latest version.");
     if (error) return internalFailure(error);
-    return ok(data as AgentLibrary);
+    const library = data as AgentLibrary;
+    // The policy table holds the change itself. This copy puts it in the firm's activity history.
+    if (parsed?.data.action === "policy" && org && library.policy && library.policy.revision > parsed.data.policy_revision)
+        await recordAudit(db, { userId: actor, userEmail: change?.email, orgId: org, action: "org.agent_permissions.changed",
+            detail: { org_id: org, revision: library.policy.revision, withdrawn: library.policy.withdrawn } });
+    return ok(library);
 }

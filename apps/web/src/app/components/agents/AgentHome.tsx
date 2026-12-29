@@ -7,6 +7,7 @@ import { Bot, Blocks, Plus } from "lucide-react";
 import { PillButtonUI } from "@northwrit/ui";
 import type { AgentLibraryAction } from "@northwrit/contracts";
 import { AgentInbox } from "./AgentInbox";
+import { AgentPermissions } from "./AgentPermissions";
 import { AgentOverview } from "./AgentOverview";
 import { useWorkspace } from "@/app/contexts/WorkspaceContext";
 import { changeAgentLibrary } from "@/app/lib/northwritApi";
@@ -28,7 +29,7 @@ import NavPanelPortal from "./lobehub/NavPanel/NavPanelPortal";
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
     runs: "Runs", approvals: "Approvals", resources: "Resources" };
 // Overview stays reachable through New task and existing links.
-const inboxSections = { inbox: "Agent Inbox", ...agents, teams: "Legal Teams", runs: "Tasks & Runs" };
+const inboxSections = { inbox: "Agent Inbox", ...agents, teams: "Legal Teams", runs: "Tasks & Runs", permissions: "Permissions" };
 const lexhub = { discover: "Discover", installed: "Installed" };
 export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     const { accountId, workspaceId: workspace } = useWorkspace();
@@ -126,7 +127,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                 router.push("/projects/" + encodeURIComponent(result.copied_to) +
                     "/agents?view=builder&source=" + encodeURIComponent(action.source_run));
             }
-            setMessage(({ install: "Added to My Agents.", remove: "Removed from My Agents.",
+            setMessage(({ policy: "Permissions saved.", install: "Added to My Agents.", remove: "Removed from My Agents.",
                 draft: "Private draft saved.", test: "Sample test complete. Draft saved.", discard: "Private draft discarded.",
                 save: "Private version saved.", restore: "Restored as a new version.",
                 copy: "Draft created. Test it in the Matter before enabling." })[action.action]);
@@ -143,6 +144,8 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     }
 
     const pendingCount = data?.pending_count;
+    const canManage = data?.policy?.can_manage;
+    const withdrawn = data?.policy?.withdrawn;
     // The Builder pages need an installed preset to edit.
     const section = inboxEnabled && view === "builder" && data?.installed.includes("contract-notice@1")
         ? resolveAgentProfileTab(params.get("section")) : undefined;
@@ -150,22 +153,25 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const page = useRef<HTMLDivElement>(null);
     useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [view, section, teamTab, listing]);
     const sidebar = useMemo(() => marketplace ? <MarketNav active={view as CatalogKind} labels={catalogSections} />
-        : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} profileTab={section} />,
-        [marketplace, view, pendingCount, section]);
+        : <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} manage={canManage} profileTab={section} />,
+        [marketplace, view, pendingCount, canManage, section]);
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
     const content = <div key={marketplace ? "lexhub" : view} ref={page} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
         {error && <div className="mx-5 mb-3" role="alert">{error} <PillButtonUI tone="white" disabled={busy} onClick={refresh}>Refresh</PillButtonUI></div>}
         {message && <p className="mx-5 mb-3" role="status">{message}</p>}
+        {withdrawn?.includes("notice-report@1") && view !== "permissions" && <p className="mx-5 mb-3" role="note">
+            An administrator has withdrawn Contract Review in this workspace. You can’t start, test or share its reviews.</p>}
         {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
             <div className={`mx-auto space-y-6 p-4 sm:p-6 ${section ? "max-w-6xl" : "max-w-5xl"}`}>
                 {intake ? <MatterDirectory contract />
                     : view === "inbox" ? <AgentInbox data={data} refresh={refresh} failed={!!error} />
-                    : view === "teams" ? inboxEnabled ? <LegalTeam tab={teamTab} link={params.get("team")} /> : <ContractTeam />
+                    : view === "teams" ? inboxEnabled ? <LegalTeam tab={teamTab} link={params.get("team")} withdrawn={withdrawn} /> : <ContractTeam />
                     : view === "runs" || view === "approvals"
                     ? <ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
                     : !data ? !error && <Loading panels builder={view === "builder"} />
+                    : view === "permissions" ? <AgentPermissions key={editorKey + "-" + data.policy?.revision} policy={data.policy} change={change} busy={busy} />
                     : marketplace ? <LexHubCatalog view={view as CatalogKind} listing={listing} data={data} change={change} busy={busy} />
                     : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
                     : view === "resources" ? <SkillResources data={data} />

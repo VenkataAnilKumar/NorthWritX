@@ -133,6 +133,121 @@ exports.prepareAgents = async function ({ a, b, orgA, matterA, otherMatter, call
                 await call(a, corrupted.url + "/decisions", { action: "save", revision: 2,
                     checkpoint: corrupted.record.checkpoint }, "POST", [409]);
             });
+            if (!libraryBrowser) await check("Administrator withdrawal stops new, queued, running and pending work until restored", async () => {
+                for (const id of [a.id, b.id, orgA.id, matterA.id]) assert.match(id, /^[0-9a-f-]{36}$/);
+                const post = (user, data, code = 200) => call(user, library, data, "POST", [code]);
+                const current = async () => (await call(a, library)).policy;
+                const withdraw = async (withdrawn, code = 200) =>
+                    post(a, { action: "policy", policy_revision: (await current()).revision, withdrawn }, code);
+                const decide = (url, body, code = 200) => call(a, url + "/decisions", body, "POST", [code]);
+                const begin = (config, code = 200) => call(a, path + "/notice-runs", { ...request, request_id: randomUUID(),
+                    intake: { ...request.intake, team: config } }, "POST", [code]);
+                const settled = (id, status) => until("review " + status, async () => {
+                    const row = await call(a, path + "/notice-runs/" + id);
+                    return row.status === status && row;
+                });
+                const terms = { ...team, critic: "terms-critic@1", drafting: "work-product-drafting@1" };
+                assert.deepEqual(await current(), { revision: 0, withdrawn: [], can_manage: true, history: [] });
+
+                // Only an owner or administrator of this workspace may change it. A member may read it.
+                const attempt = { action: "policy", policy_revision: 0, withdrawn: ["notice-report@1"] };
+                await post(b, attempt, 404);
+                sql(`insert into public.org_members(org_id,user_id,role) values('${orgA.id}','${b.id}','member')`);
+                await post(b, attempt, 404);
+                assert.deepEqual((await call(b, library)).policy, { revision: 0, withdrawn: [], can_manage: false, history: null });
+                sql(`delete from public.org_members where org_id='${orgA.id}' and user_id='${b.id}'`);
+                await call(b, library, undefined, "GET", [404]);
+                await call(a, "/agent-library?workspace=personal", attempt, "POST", [404]);
+                await post(a, { ...attempt, withdrawn: ["master@1"] }, 400);
+                await post(a, { ...attempt, actor: b.id }, 400);
+                assert.equal((await current()).revision, 0);
+
+                // Two administrators saving at once cannot overwrite each other.
+                const change = role => call(a, library, { action: "policy", policy_revision: 0, withdrawn: [role] }, "POST", [200, 409]);
+                const both = await Promise.all([change("findings-drafting@1"), change("completeness-critic@1")]);
+                assert.equal(both.filter(row => row.policy).length, 1);
+                assert.equal((await current()).revision, 1);
+                await withdraw([]);
+                await withdraw([]);
+                assert.equal((await current()).revision, 2);
+
+                // One specialist: its work stops. A team without it still runs.
+                const waiting = await settled((await begin(team)).id, "review");
+                const url = path + "/notice-runs/" + waiting.id;
+                await withdraw(["findings-drafting@1"]);
+                await begin(team, 403);
+                await decide(url, { action: "save", revision: 1, checkpoint: waiting.checkpoint }, 403);
+                const held = await call(a, url);
+                assert.equal(held.status, "review");
+                assert.deepEqual(held.withdrawn, ["findings-drafting@1"]);
+                for (const key of ["report", "finding", "checkpoint", "report_id", "reviewer_instructions"]) assert.equal(held[key], null);
+                const other = await settled((await begin(terms)).id, "review");
+                assert.deepEqual(other.withdrawn, []);
+                await decide(path + "/notice-runs/" + other.id, { action: "cancel", revision: 1 });
+                // Replaying the confirmed request finds the original and starts nothing.
+                assert.equal((await call(a, path + "/notice-runs", request)).id, run.id);
+
+                // Builder: a draft keeps the choice for editing. It cannot pass a test.
+                await post(a, { action: "install", resource: "contract-notice@1" });
+                const input = { name: "Supplier check", minimum_days: 2, workflow: { instructions: "", team },
+                    sample: { original: 30, amended: 47, ceiling: 45, missing_schedule: false } };
+                const draft = (await post(a, { action: "draft", revision: 0, draft_id: null, input })).draft;
+                await post(a, { action: "test", revision: 0, draft_id: draft.id, input }, 403);
+                assert.deepEqual((await call(a, library)).draft, draft);
+                await withdraw([]);
+                const passed = (await post(a, { action: "test", revision: 0, draft_id: draft.id, input })).draft;
+                await withdraw(["findings-drafting@1"]);
+                await post(a, { action: "save", revision: 0, draft_id: passed.id }, 403);
+                assert.deepEqual((await call(a, library)).versions, []);
+                await post(a, { action: "discard", revision: 0, draft_id: passed.id });
+                await withdraw(["notice-report@1"]);
+                await post(a, { action: "remove", resource: "contract-notice@1" });
+                await post(a, { action: "install", resource: "contract-notice@1" }, 403);
+                await begin(terms, 403);
+
+                // A review queued before the withdrawal. The worker claims it afterwards and prepares nothing.
+                const requeue = id => sql(`with job as (insert into public.db_jobs(kind,max_attempts) values('contract.notice',1) returning id)
+                    update public.agent_runs set status='queued',job_id=job.id,prepared_report=null,checkpoint=null,review_until=null
+                    from job where agent_runs.id='${id}'`);
+                requeue(waiting.id);
+                const stopped = await settled(waiting.id, "partial");
+                assert.equal(stopped.events.at(-1).event, "agent_withdrawn");
+                await decide(url, { action: "retry", revision: 1 }, 403);
+
+                // A withdrawal after the worker loaded the evidence. Its finished report is not stored.
+                sql(`begin;
+                    do $$ declare job uuid; claimed timestamptz := clock_timestamp(); loaded jsonb; begin
+                        delete from public.agent_policies where org_id='${orgA.id}';
+                        insert into public.db_jobs(kind,status,attempts,claimed_at) values('contract.notice','running',1,claimed) returning id into job;
+                        update public.agent_runs set status='running',job_id=job where id='${waiting.id}';
+                        loaded := public.prepare_notice_run(job,1,claimed,null);
+                        if loaded is null then raise exception 'allowed work did not load'; end if;
+                        insert into public.agent_policies(org_id,revision,withdrawn) values('${orgA.id}',1,array['notice-report@1']);
+                        perform public.prepare_notice_run(job,1,claimed,jsonb_build_object('verdict','passed','critic','${team.critic}',
+                            'draft',jsonb_build_object('request_id','${waiting.id}')));
+                        if not exists(select 1 from public.agent_runs where id='${waiting.id}' and status='partial'
+                            and prepared_report is null and events->-1->>'event'='agent_withdrawn') then
+                            raise exception 'withdrawn report was stored'; end if;
+                    end; $$;
+                    rollback;`);
+
+                await withdraw([]);
+                await decide(url, { action: "retry", revision: 1 });
+                const restored = await settled(waiting.id, "review");
+                assert.deepEqual(restored.withdrawn, []);
+                assert.match(restored.report, /Findings only/);
+                await decide(url, { action: "cancel", revision: 2 });
+                const record = await current();
+                assert.equal(record.history[0].revision, record.revision);
+                assert.equal(record.history[0].changed_by, a.email);
+                assert.deepEqual(record.history[0].withdrawn, []);
+                assert.deepEqual(record.history[1].withdrawn, ["notice-report@1"]);
+                sql(`do $$ begin if has_table_privilege('service_role','public.agent_policies','SELECT')
+                    or has_table_privilege('authenticated','public.agent_policies','INSERT')
+                    or has_function_privilege('service_role','public.require_agents(uuid,text[])','EXECUTE')
+                    or not exists(select 1 from public.audit_events where action='org.agent_permissions.changed' and org_id='${orgA.id}')
+                    then raise exception 'policy storage is exposed or unaudited'; end if; end; $$;`);
+            });
             if (libraryBrowser && !teamBrowser) return;
             const first = await call(a, detail);
             await call(a, detail + "/decisions", { action: "save", revision: first.revision, checkpoint: first.checkpoint });

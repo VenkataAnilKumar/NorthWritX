@@ -47,6 +47,18 @@ If your workspace has the Agents sidebar, open **Legal Teams** instead. **Team s
 
 If preparation is interrupted, use **Retry preparation** while attempts remain. If the report is withheld, check the inputs and start a new review. Saving to the Matter and submitting for Folio approval are separate decisions.
 
+### Choose which agents your firm can use
+
+Owners and administrators of a firm workspace with the Agents sidebar can open **Agents → Permissions**. Everything is allowed until you change it.
+
+1. Turn off a skill or specialist to withdraw it. The page tells you if Contract Review can no longer run.
+2. Select **Save permissions**. It applies to everyone in the workspace straight away.
+3. To restore it, turn it back on and save again. **Recent changes** shows who changed what.
+
+Withdrawing a part stops queued and running reviews that use it. A report waiting for a decision is withheld. If you restore the part before the review deadline, the decision comes back. Reports already saved to a Matter stay there, and editors can still make their own notice comparison. These permissions do not cover Research Memo.
+
+If a page says an administrator has withdrawn an agent or specialist, choose another specialist or ask your administrator.
+
 ### Resume a private review
 
 In **Agents → Runs**, search your ten most recent runs by Matter, agent or status. **Needs review** narrows those ten. For pending decisions outside that list, open **Approvals**. It shows up to ten decisions in deadline order and counts all pending decisions. Search filters only the displayed list. Select **Review decision** to see the evidence in its Matter. You decide whether to share the result there. Use **Browse full history by Matter** to find older work.

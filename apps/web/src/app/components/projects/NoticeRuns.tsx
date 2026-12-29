@@ -19,7 +19,7 @@ const historyLabels = {
     missing_schedule: "Report withheld because you identified a missing schedule.",
     delegated: "Contract review delegated by Assistant", confirmed: "Inputs confirmed", checking: "Checking evidence", rescheduled: "Worker retry scheduled",
     worker_failed: "Worker failed", scope_changed: "Evidence changed", prepared: "Private report prepared",
-    expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", saved: "Shared with Matter",
+    expired: "Review expired", cancelled: "Stopped", retried: "Preparation requested again", agent_withdrawn: "Stopped because an administrator withdrew this agent", saved: "Shared with Matter",
 };
 
 type Props = {
@@ -100,6 +100,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
     if (!selected && !recent.length && !error) return null;
     const blocked = disabled || saving;
     const limit = run?.handoff?.max_passes ?? 5;
+    const withdrawn = !!run?.withdrawn?.length && !["completed", "cancelled"].includes(run.status);
     const last = run?.events.at(-1)?.event;
     const rejection = last === "unsupported_claim" || last === "missing_schedule" ? historyLabels[last] : null;
     return <section aria-label="Contract review runs" className="min-w-0 space-y-3 text-sm">
@@ -129,8 +130,9 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                 </ol>
             </details>}
             {rejection && <p role="alert">{rejection} Check the inputs and start a new review.</p>}
-            {run.handoff?.critic && run.status === "review" && run.current_scope && !run.expired &&
+            {run.handoff?.critic && run.status === "review" && run.current_scope && !run.expired && !withdrawn &&
                 <p>{criticNames[run.handoff.critic]} checked this draft against the selected evidence. Your decision is still required.</p>}
+            {withdrawn && <p role="alert">An administrator has withdrawn an agent this review uses. The report is withheld and cannot be shared.</p>}
             {!run.current_scope && <p>The draft, evidence or access changed. Restore the original inputs or start a new review.</p>}
             {run.status === "review" && run.current_scope && !run.expired && run.report && run.finding && run.checkpoint && <>
                 <div className="@container">
@@ -165,7 +167,7 @@ export function NoticeRuns({ projectId, productId, versionId, selected, onSelect
                     })}>Save report to Matter</PillButtonUI>
                 </section>
             </>}
-            {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope && !rejection &&
+            {(run.status === "partial" || run.status === "failed" || run.expired) && run.current_scope && !rejection && !withdrawn &&
                 (run.revision < limit ? <PillButtonUI tone="white" disabled={blocked}
                     onClick={() => void decide({ action: "retry", revision: run.revision })}>Retry preparation</PillButtonUI>
                     : <p>Start a new review to check these inputs again.</p>)}

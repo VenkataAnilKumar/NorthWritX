@@ -11,7 +11,8 @@ vi.mock("@/app/lib/northwritApi", () => ({
     loadAgentLibrary: mocks.read, changeAgentLibrary: mocks.write,
     NorthWritApiError: class extends Error {
         status: number;
-        constructor({ status }: { status: number }) { super(); this.status = status; }
+        code?: string;
+        constructor({ status, code }: { status: number; code?: string }) { super(); this.status = status; this.code = code; }
     },
 }));
 vi.mock("@/app/lib/userFacingError", () => ({ userFacingApiError: () => "Workspace unavailable" }));
@@ -1403,4 +1404,119 @@ it("protects an edited description and rejects unsupported instructions added to
     expect(screen.getByText("Clarify your request")).toBeVisible();
     expect(screen.queryByText("Apply changes")).toBeNull();
     expect(mocks.write).not.toHaveBeenCalled();
+});
+
+const allowed = { revision: 0, withdrawn: [], can_manage: true, history: [] };
+const withPolicy = (policy: object, library: object = installed) => ({ ...library, policy: { ...allowed, ...policy } });
+
+it("stages permission changes, saves them once with their revision and lists what changed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "permissions");
+    mocks.read.mockResolvedValue(withPolicy({}));
+    render(<AgentWorkspacePage />);
+    const nav = within(screen.getByRole("navigation", { name: "Agents sections" }));
+    const findings = await screen.findByRole("switch", { name: "Allow Findings Drafting" });
+    expect(nav.getByRole("link", { name: "Permissions" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Save permissions" })).toBeDisabled();
+
+    fireEvent.click(findings);
+    expect(findings).not.toBeChecked();
+    expect(screen.getByText(/^Withdraw Findings Drafting\. Reviews that use them stop/)).toBeVisible();
+    fireEvent.click(screen.getByRole("switch", { name: "Allow Work Product Drafting" }));
+    expect(screen.getByText("Contract Review cannot run without a drafting specialist.")).toBeVisible();
+    fireEvent.click(screen.getByRole("switch", { name: "Allow Work Product Drafting" }));
+    expect(mocks.write).not.toHaveBeenCalled();
+
+    const history = [{ revision: 1, withdrawn: ["findings-drafting@1"], changed_at: "2026-12-29T10:00:00Z", changed_by: "admin@example.test" }];
+    mocks.write.mockResolvedValue(withPolicy({ revision: 1, withdrawn: ["findings-drafting@1"], history }));
+    fireEvent.click(screen.getByRole("button", { name: "Save permissions" }));
+    expect(await screen.findByText("Permissions saved.")).toBeVisible();
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith("firm",
+        { action: "policy", policy_revision: 0, withdrawn: ["findings-drafting@1"] });
+    expect(screen.getByText("Withdrew Findings Drafting.")).toBeVisible();
+    expect(screen.getByText(/admin@example.test/)).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Allow Findings Drafting" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("switch", { name: "Allow Findings Drafting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByRole("switch", { name: "Allow Findings Drafting" })).not.toBeChecked();
+});
+
+it("starts from the newer policy after another administrator changed it first", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "permissions");
+    mocks.read.mockResolvedValueOnce(withPolicy({})).mockResolvedValue(withPolicy({ revision: 1, withdrawn: ["terms-critic@1"] }));
+    mocks.write.mockRejectedValue(new NorthWritApiError({ message: "", status: 409 }));
+    render(<AgentWorkspacePage />);
+    fireEvent.click(await screen.findByRole("switch", { name: "Allow Findings Drafting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save permissions" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^(Refresh|Retry)/ }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Allow Term Review" })).not.toBeChecked());
+    expect(screen.getByRole("switch", { name: "Allow Findings Drafting" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Save permissions" })).toBeDisabled();
+});
+
+it("shows members the permissions without controls, history or a menu entry", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "permissions");
+    mocks.read.mockResolvedValue(withPolicy({ revision: 2, withdrawn: ["terms-critic@1"], can_manage: false, history: null }));
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByText(/Only owners and administrators/)).toBeVisible();
+    expect(screen.getAllByText("Allowed")).toHaveLength(4);
+    expect(screen.getByText("Withdrawn")).toBeVisible();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save permissions" })).toBeNull();
+    expect(screen.queryByText("Recent changes")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Permissions" })).toBeNull();
+});
+
+it("keeps Permissions out of the original Agents navigation", async () => {
+    mocks.params.set("view", "permissions");
+    mocks.read.mockResolvedValue(withPolicy({}));
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("region", { name: "Workspace overview" })).toBeVisible();
+    expect(screen.queryByText("Permissions")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+});
+
+it("explains a withdrawn specialist in Builder and Legal Teams and offers the other one", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=teams");
+    mocks.read.mockResolvedValue(withPolicy({ withdrawn: ["work-product-drafting@1"] }));
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByText(/withdrawn Work Product Drafting\. Choose another specialist before/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Choose a Matter" })).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Purchase" })).toBeNull();
+    view.unmount();
+
+    mocks.params = new URLSearchParams("view=builder&section=skills");
+    render(<AgentWorkspacePage />);
+    const drafting = await screen.findByRole("combobox", { name: "Drafting specialist" });
+    expect(within(drafting).getByRole("option", { name: "Work Product Drafting (withdrawn)" })).toBeDisabled();
+    expect(screen.getByText(/withdrawn Work Product Drafting\. Choose another specialist\./)).toBeVisible();
+    fireEvent.change(drafting, { target: { value: "findings-drafting@1" } });
+    expect(screen.queryByText(/An administrator has withdrawn/)).toBeNull();
+});
+
+it("keeps Builder edits when a specialist is withdrawn during a test", async () => {
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue(installed);
+    render(<AgentWorkspacePage />);
+    const name = await screen.findByLabelText("Preset name");
+    fireEvent.change(name, { target: { value: "Supplier notice" } });
+    mocks.write.mockRejectedValue(new NorthWritApiError({ message: "", status: 403, code: "agent_withdrawn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test example" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(name).toBeVisible();
+    expect(name).toHaveValue("Supplier notice");
+    expect(mocks.read).toHaveBeenCalledOnce();
+});
+
+it("says when Contract Review is withdrawn and stops LexHub from adding it", async () => {
+    mocks.read.mockResolvedValue(withPolicy({ withdrawn: ["notice-report@1"], can_manage: false, history: null }, empty));
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    render(<LexHubPage />);
+    expect(await screen.findByRole("note")).toHaveTextContent("An administrator has withdrawn Contract Review");
+    expect(screen.getByRole("button", { name: "Add to My Agents · Contract Review" })).toBeDisabled();
 });

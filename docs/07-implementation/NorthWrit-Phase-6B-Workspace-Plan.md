@@ -266,6 +266,37 @@ Links to `/lexhub` and `?view=discover` open Agents. A listing link that is unkn
 
 **Verification, December 29, 2026.** All 4,601 web tests, type checking, lint and repository checks passed. The signed-in library journey passed with both switches on, with only LexHub on and with both off. The team journey passed with both on. Each used real Postgres, permissions and a production web build with synthetic Matters in Linux Chromium. The library journey opened every section at all three widths, added the agent, saved a setup version, ran it in a Matter, removed the agent, added it again with its setup and reopened the earlier run. Two early attempts failed because the test reloaded the app 15 times and reached the API request limit. The test now moves between pages with links and the limit is unchanged. Only the unit tests cover the listed memo, because the journey has no pilot reviewer. Dark mode was checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
 
+### Phase 6B.11 · Agent permissions · AS05, AG03 and AG10
+
+**Problem.** The server accepts only fixed skills and specialists, but a firm could not say which of them its people may use, or stop one after a problem. [Harvey](https://help.harvey.ai/articles/accessing-admin-settings) gives administrators control over which features each role can use. [OWASP](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/) recommends least privilege for each agent tool. LobeHub sets skills per agent, and no workspace-wide control was found in its documentation. NorthWrit adopts one firm-wide allow list that the database enforces. On December 29, 2026 the product owner approved this step, its migration and an administrator page under Agents.
+
+**What an administrator does.** With the inbox flag on, owners and administrators of a firm workspace see **Permissions** in the Agents sidebar. They can withdraw or restore the notice comparison skill, either drafting specialist and either review specialist. The page says what will stop before saving and lists the last ten changes with who made them. Everything starts allowed.
+
+**What the server enforces.** [The migration](../../apps/api/migrations/20261229_01_agent_permissions.sql) stores each change as a new row and never edits one.
+
+| Moment | When a needed part is withdrawn |
+| --- | --- |
+| Add the agent, start, retry, test, save, restore, copy or enable | Refused with `agent_withdrawn`. Unsaved Builder edits stay on screen and a private draft can still be saved. |
+| Queued or running review | Stops as interrupted, with the reason in its history. The worker checks when it loads the evidence and again before it stores the report. |
+| Report waiting for a decision | The report and evidence are withheld and cannot be shared. Restoring the part inside the 30-minute review window brings the decision back. |
+| Report already saved to the Matter | Unchanged. |
+
+A start or decision and a policy change take a lock on the same organization, so one finishes before the other is checked. Two administrators saving at once cannot overwrite each other. The second must refresh.
+
+**Limits.**
+
+- It covers Contract Review. The Research Memo pilot and model routes are not included.
+- The fixed members of the team can be stopped only by withdrawing the skill.
+- An editor's own notice comparison in a Matter does not use an agent, so it stays available.
+- Personal workspaces have no administrator and no policy.
+- Permissions apply to the whole workspace, not to individual people or roles.
+
+**Existing screens.** The Matter review panel gained one message and hides its sharing and retry buttons when a part is withdrawn. Administration and Settings screens did not change. Each change also appears in the firm's activity history.
+
+**Acceptance.** Members, other firms and personal workspaces cannot change the policy. A withdrawal stops new, queued, running and waiting work, and a team that does not use the withdrawn part still runs. Repeating a confirmed request starts nothing new. There is no horizontal page overflow at 320, 390 and 1440 pixels.
+
+**Verification, December 29, 2026.** All 4,610 web tests, the API tests, type checking, lint and repository checks passed. The [database exercise](../../apps/api/scripts/verify-matter-agents.cjs) passed on a fresh schema and on one upgraded from the previous release. It covered members, another firm's user, a personal workspace, two administrators saving at once, and withdrawals before a start, while queued, while running and while a report waited. The signed-in library journey passed with both switches on, with only LexHub on and with both off. The team journey passed with both on. Each used real Postgres, permissions and a production web build with synthetic Matters in Linux Chromium. With the inbox flag on, the library journey withdrew the skill from the keyboard, found the waiting report withheld in its Matter, restored the skill and saw the report return. Its first run failed because the new steps reloaded the app too often and reached the API request limit. The test now uses links and Back, and the limit is unchanged. Dark mode was not checked for this page. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
+
 ### Data flow for the first delivery
 
 Read [the authorized library](../../apps/api/migrations/20261227_01_private_review_reuse.sql#L238-L254) through [the existing hook](../../apps/web/src/app/components/agents/useAgentLibrary.ts). It supplies up to ten recent rows, up to ten pending decisions and a separate pending total. Preserve deadline order, deduplicate by run ID and label searches as limited to loaded rows. Keep full history accessible by Matter. Derive updates from authorized runs only. New assignment feeds require separate approval. Enable the existing activity refresh behaviour while Agent Inbox is visible.

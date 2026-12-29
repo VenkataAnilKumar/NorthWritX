@@ -14298,6 +14298,51 @@ returns text language sql immutable set search_path = '' as $$
 $$;
 revoke all on function public.notice_run_checkpoint(public.agent_runs) from public,anon,authenticated,service_role;
 
+-- An organization's administrators can withdraw agents it does not want used.
+-- No row means every agent is available. Rows are never updated or deleted.
+create table if not exists public.agent_policies (
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  revision integer not null check (revision>0),
+  withdrawn text[] not null check (array_position(withdrawn,null) is null and withdrawn <@ array[
+    'notice-report@1','work-product-drafting@1','findings-drafting@1','terms-critic@1','completeness-critic@1']),
+  changed_by uuid references auth.users(id) on delete set null,
+  changed_at timestamptz not null default clock_timestamp(),
+  primary key (org_id,revision)
+);
+alter table public.agent_policies enable row level security;
+revoke all on public.agent_policies from public,anon,authenticated,service_role;
+
+-- The skill and specialists a Contract Review uses. Older handoffs have no critic.
+create or replace function public.notice_requirements(p_team jsonb)
+returns text[] language sql immutable set search_path='' as $$
+  select array_remove(array['notice-report@1',coalesce(p_team->>'drafting','work-product-drafting@1'),
+    p_team->>'critic'],null);
+$$;
+revoke all on function public.notice_requirements(jsonb) from public,anon,authenticated,service_role;
+
+-- Pass p_lock before protected work. The caller's transaction then finishes before
+-- a withdrawal, or sees it. Personal workspaces have no administrator or policy.
+create or replace function public.agent_withdrawn(p_org uuid,p_needed text[],p_lock boolean)
+returns text[] language plpgsql security invoker set search_path='' as $$
+begin
+  if p_org is null then return '{}'; end if;
+  if p_lock then perform 1 from public.organizations where id=p_org for share; end if;
+  return array(select needed from unnest(p_needed) needed where needed=any(coalesce(
+    (select withdrawn from public.agent_policies where org_id=p_org order by revision desc limit 1),'{}')));
+end;
+$$;
+revoke all on function public.agent_withdrawn(uuid,text[],boolean) from public,anon,authenticated,service_role;
+
+create or replace function public.require_agents(p_org uuid,p_needed text[])
+returns void language plpgsql security invoker set search_path='' as $$
+begin
+  if cardinality(public.agent_withdrawn(p_org,p_needed,true))>0 then
+    raise exception 'agent_withdrawn' using errcode='NW403';
+  end if;
+end;
+$$;
+revoke all on function public.require_agents(uuid,text[]) from public,anon,authenticated,service_role;
+
 -- One job prepares one report. A reclaimed job cannot publish twice or consume the editor's decision.
 create or replace function public.prepare_notice_run(
   p_job uuid,p_attempt integer,p_claimed_at timestamptz,p_report jsonb
@@ -14317,6 +14362,10 @@ begin
   if not public.notice_run_evidence_current(r) then
     r.status := 'partial';
     outcome := 'scope_changed';
+  elsif cardinality(public.agent_withdrawn(r.org_id,public.notice_requirements(r.input->'handoff'),true))>0 then
+    -- Checked on load and again before the report is stored, so a withdrawal stops queued and running work.
+    r.status := 'partial';
+    outcome := 'agent_withdrawn';
   elsif p_report is null then
     return jsonb_build_object('id',r.id,'product_id',r.input->'product_id','version_id',r.input->'version_id',
       'finding',r.input->'finding','handoff',r.input->'handoff','goal',r.input->'goal');
@@ -14368,6 +14417,8 @@ declare
   current_scope boolean;
   expired boolean;
   saved jsonb;
+  withdrawn text[];
+  visible boolean;
   definition_v1 constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
     "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
 begin
@@ -14417,6 +14468,8 @@ begin
       values(p_actor,p_project,project.org_id,(p_data->>'request_id')::uuid,definition_v1,scope,fingerprint,'queued',gen_random_uuid())
       on conflict(actor_id,project_id,request_id) do nothing returning * into r;
     if found then
+      -- Replaying a confirmed request returns the existing run. Only new work needs permission.
+      perform public.require_agents(project.org_id,public.notice_requirements(handoff));
       event_name := case when handoff is null then 'confirmed' else 'delegated' end;
     else
       select * into strict r from public.agent_runs where actor_id=p_actor and project_id=p_project
@@ -14426,6 +14479,10 @@ begin
   end if;
 
   current_scope := public.notice_run_evidence_current(r);
+  if p_action='retry' or (p_action='save' and r.status='review') then
+    -- Leave the run unchanged. Restoring the agent inside the review window restores the decision.
+    perform public.require_agents(project.org_id,public.notice_requirements(r.input->'handoff'));
+  end if;
   if p_action in ('start','delegate') and not current_scope then raise exception 'scope_changed';
   elsif p_action in ('read','start','delegate') then null;
   elsif r.revision is distinct from (p_data->>'revision')::integer then raise exception 'stale_revision';
@@ -14479,16 +14536,19 @@ begin
     end if;
   end if;
   expired := coalesce(r.status='review' and r.review_until<=clock_timestamp(),false);
+  withdrawn := public.agent_withdrawn(project.org_id,public.notice_requirements(r.input->'handoff'),false);
+  -- Withhold a prepared report on the same terms as changed evidence.
+  visible := current_scope and not expired and cardinality(withdrawn)=0;
   return jsonb_build_object('id',r.id,'created_at',r.created_at,'status',r.status,
     'revision',r.revision,'events',r.events,'handoff',r.input->'handoff','report_id',r.report_id,'current_scope',current_scope,
-    'expired',expired,
-    'reviewer_instructions',case when current_scope and not expired and r.status='review' then
+    'expired',expired,'withdrawn',to_jsonb(withdrawn),
+    'reviewer_instructions',case when visible and r.status='review' then
       (select v.workflow->>'instructions' from public.notice_agent_launches l
        join public.agent_preset_copies c on c.source_run=l.source_run
        join public.agent_presets v on v.id=c.preset_id where l.run_id=r.id) end,
-    'review_until',r.review_until,'checkpoint',case when current_scope and not expired then r.checkpoint end,
-    'finding',case when current_scope and not expired and r.status='review' then r.input->'finding' end,
-    'report',case when current_scope and not expired and r.status='review' then r.prepared_report->>'body' end);
+    'review_until',r.review_until,'checkpoint',case when visible then r.checkpoint end,
+    'finding',case when visible and r.status='review' then r.input->'finding' end,
+    'report',case when visible and r.status='review' then r.prepared_report->>'body' end);
 end;
 $$;
 revoke all on function public.contract_notice_run(uuid,uuid,uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
@@ -15094,6 +15154,13 @@ begin
   end if;
   if action='copy' and (expected is distinct from 0 or not public.notice_run_evidence_current(original))
     then raise exception 'stale_source'; end if;
+  select v.workflow into procedure_config from public.agent_preset_copies c
+    join public.agent_presets v on v.id=c.preset_id where c.source_run=source;
+  -- A copy carries its preset's team, so agent_library checks that one.
+  if action in ('save','test','enable','run') then
+    perform public.require_agents(matter.org_id,
+      public.notice_requirements(coalesce(procedure_config->'team',original.input->'handoff')));
+  end if;
   if action in ('save','copy') then
     insert into public.notice_agents(source_run,revision,task,minimum_days,state)
       values(source,expected+1,p_data->>'task',(p_data->>'minimum_days')::integer,'draft')
@@ -15112,8 +15179,6 @@ begin
   finding := original.input->'finding';
   excess := greatest(0,(finding->'amendment'->>'days')::integer-(finding->'rule'->>'ceiling_days')::integer);
   if excess is distinct from (finding->>'excess_days')::integer then raise exception 'inconsistent_evidence'; end if;
-  select v.workflow into procedure_config from public.agent_preset_copies c
-    join public.agent_presets v on v.id=c.preset_id where c.source_run=source;
   blocked := coalesce(procedure_config#>>'{team,critic}',original.input#>>'{handoff,critic}','')='completeness-critic@1'
              and finding->>'missing_schedule' is not null;
   if action='test' and setup.state<>'active' then
@@ -15209,21 +15274,40 @@ declare
   email_address text;
   memo_allowed boolean := false;
   overview jsonb;
+  policy public.agent_policies%rowtype;
+  next_policy text[];
+  can_manage boolean := false;
   contract constant jsonb := '{"workflow":"contract-notice@1","agent":"contract-review@1",
     "skill":"notice-report@1","policy":"matter-draft@1","provider":null,"model":null,"tokens":0,"cost":0}';
   memo constant jsonb := '{"workflow":"research-ai@1","agent":"research@2","policy":"ontario-local@1","provider":"ollama","model":"qwen2.5:3b","max_output_tokens":112}';
 begin
   select email into strict email_address from auth.users where id=p_actor;
+  if op='policy' then
+    -- Take the stronger lock first. Two administrators then wait in turn instead of deadlocking.
+    perform 1 from public.organizations where id=p_org for no key update;
+  end if;
   if p_org is not null then
     perform 1 from public.org_members m join public.organizations o on o.id=m.org_id
       where m.org_id=p_org and m.user_id=p_actor and o.deleted_at is null and o.kind<>'personal'
       for share of m,o;
     if not found then raise no_data_found; end if;
+    select role in ('owner','admin') into can_manage from public.org_members where org_id=p_org and user_id=p_actor;
     if p_memo is not null then memo_allowed := public.routing_editor(p_memo,p_org,p_actor); end if;
   end if;
   if resource_key='research-ai@1' and not memo_allowed then raise no_data_found; end if;
 
-  if op='install' then
+  if op='policy' then
+    if not can_manage then raise no_data_found; end if;
+    select * into policy from public.agent_policies where org_id=p_org order by revision desc limit 1;
+    if coalesce(policy.revision,0) is distinct from (p_data->>'policy_revision')::integer then raise exception 'stale_policy'; end if;
+    next_policy := array(select distinct value from jsonb_array_elements_text(p_data->'withdrawn') order by value);
+    -- Every change is a new row, so the table is also the history.
+    if next_policy is distinct from coalesce(policy.withdrawn,'{}') then
+      insert into public.agent_policies(org_id,revision,withdrawn,changed_by)
+        values(p_org,coalesce(policy.revision,0)+1,next_policy,p_actor);
+    end if;
+  elsif op='install' then
+    if resource_key='contract-notice@1' then perform public.require_agents(p_org,array['notice-report@1']); end if;
     insert into public.agent_installations as i(actor_id,org_id,resource) values(p_actor,p_org,resource_key)
     on conflict(actor_id,org_id,resource) do update
       set removed_at=null,installed_at=excluded.installed_at where i.removed_at is not null;
@@ -15262,7 +15346,9 @@ begin
         or jsonb_typeof(trial->'missing_schedule') is distinct from 'boolean' then
         raise exception 'invalid_builder_input';
       end if;
+      -- A draft may keep a withdrawn choice so the editor can replace it. It cannot pass a test.
       if op='test' then
+        perform public.require_agents(p_org,public.notice_requirements(choices));
         excess := greatest(0,(trial->>'amended')::integer - (trial->>'ceiling')::integer);
         outcome := jsonb_build_object('excess',excess,
           'delta',case when choices ? 'comparison' then (trial->>'amended')::integer - (trial->>'original')::integer end,
@@ -15277,6 +15363,7 @@ begin
       if installation.builder_draft is null then raise exception 'missing_draft'; end if;
       if op='save' then
         candidate := installation.builder_draft;
+        perform public.require_agents(p_org,public.notice_requirements(candidate#>'{workflow,team}'));
         if candidate#>>'{result,status}' is distinct from 'passed' then raise exception 'test_required'; end if;
         insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
           values(installation.id,candidate->>'name',(candidate->>'minimum_days')::integer,active_revision+1,candidate->'workflow');
@@ -15286,13 +15373,17 @@ begin
       select * into strict preset from public.agent_presets
         where id=(p_data->>'preset_id')::uuid and installation_id=installation.id;
       if op='restore' then
+        perform public.require_agents(p_org,case when preset.workflow is null then array['notice-report@1']
+          else public.notice_requirements(preset.workflow->'team') end);
         insert into public.agent_presets(installation_id,name,minimum_days,revision,workflow)
           values(installation.id,preset.name,preset.minimum_days,active_revision+1,preset.workflow);
       else
         if preset.revision<>active_revision then raise exception 'stale_preset'; end if;
         source_id := (p_data->>'source_run')::uuid;
-        select project_id into strict matter_id from public.agent_runs where id=source_id
+        select project_id,coalesce(preset.workflow->'team',input->'handoff') into strict matter_id,choices
+          from public.agent_runs where id=source_id
           and actor_id=p_actor and org_id is not distinct from p_org and definition=contract;
+        perform public.require_agents(p_org,public.notice_requirements(choices));
         -- Recheck the actor, edit rights, review state and evidence. Revision zero
         -- refuses to overwrite an existing setup. The new draft needs a real test.
         perform public.private_notice_agents(matter_id,p_actor,jsonb_build_object(
@@ -15330,7 +15421,13 @@ begin
       and not exists(select 1 from public.notice_agent_launches l where l.run_id=v.id)
       order by created_at desc,id desc limit 25)
   ) into overview;
+  select * into policy from public.agent_policies where org_id=p_org order by revision desc limit 1;
   return overview || jsonb_build_object(
+    'policy',jsonb_build_object('revision',coalesce(policy.revision,0),'withdrawn',to_jsonb(coalesce(policy.withdrawn,'{}')),
+      'can_manage',can_manage,
+      'history',case when can_manage then to_jsonb(array(select to_jsonb(h) from (
+        select l.revision,l.withdrawn,l.changed_at,u.email as changed_by from public.agent_policies l
+          left join auth.users u on u.id=l.changed_by where l.org_id=p_org order by l.revision desc limit 11) h)) end),
     'memo_project',case when memo_allowed then p_memo end,
     'installed',array(select resource from public.agent_installations
       where actor_id=p_actor and org_id is not distinct from p_org and removed_at is null
@@ -15595,5 +15692,6 @@ insert into public.schema_migrations (filename) values
   ('20261222_01_agent_library.sql'),
   ('20261223_01_notice_review_teams.sql'),
   ('20261223_02_agent_builder.sql'),
-  ('20261227_01_private_review_reuse.sql')
+  ('20261227_01_private_review_reuse.sql'),
+  ('20261229_01_agent_permissions.sql')
 on conflict (filename) do nothing;

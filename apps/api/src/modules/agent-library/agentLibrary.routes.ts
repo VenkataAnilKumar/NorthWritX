@@ -16,7 +16,7 @@ const handle = asyncRoute(async (req, res) => {
     const scope = await resolveWorkspaceFilter(db, actor, req.query.workspace);
     if (!scope.ok) return void sendWorkspaceFailure(res, scope);
     if (!scope.workspace) return void res.status(400).json({ detail: "Select one workspace." });
-    const result = await agentLibrary(db, actor, scope.workspace, req.method === "POST" ? { input: req.body } : undefined);
+    const result = await agentLibrary(db, actor, scope.workspace, req.method === "POST" ? { input: req.body, email: res.locals.userEmail as string | undefined } : undefined);
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);
 });

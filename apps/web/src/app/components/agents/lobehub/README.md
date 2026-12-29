@@ -101,3 +101,13 @@ These files come from [the Marketplace](https://github.com/lobehub/lobehub/tree/
 | Integrated | LexHubCatalog, StarterCatalog, AgentHome | Listings, pilot access, installation and setup status remain NorthWrit code. |
 
 Upstream marketplace services, community content, install counts, connectors and MCP servers are excluded.
+
+## Phase 6B.11 · Agent permissions
+
+The Permissions page reuses the files above. No new upstream files or package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | ProfileEditor/ItemRow.tsx | Add the control slot at the end of a row, as upstream rows have for switches. |
+| Adapted | AgentSidebar/ProfileNav.tsx | List Permissions above Resources for people who can change them. |
+| Integrated | AgentPermissions, AgentHome | The policy, its history and enforcement are NorthWrit code. |

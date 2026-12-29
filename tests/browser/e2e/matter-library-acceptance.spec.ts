@@ -476,6 +476,48 @@ test("install, configure and run a private notice preset through LexHub", async 
     // The copy and the new run left both sharing decisions pending.
     await page.goto(original!, { waitUntil: "domcontentloaded" });
     await expect(button("Save report to Matter")).toBeVisible();
+    if (inboxEnabled) {
+        // Withdraw Contract Review while this report waits, then restore it inside the review window.
+        const sections = page.getByRole("navigation", { name: "Agents sections" });
+        const permit = main.getByRole("switch", { name: "Allow Notice period comparison" });
+        // Use links and Back. Repeated full reloads reach the API request limit.
+        const openPermissions = async () => {
+            await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Agents", exact: true }).click();
+            await sections.getByRole("link", { name: "Permissions" }).click();
+            await expect(permit).toBeVisible({ timeout: 60000 });
+        };
+        const backToReview = async () => {
+            await page.goBack();
+            await expect(page).not.toHaveURL(/view=permissions/);
+            await page.goBack();
+            await expect(page).toHaveURL(original!);
+        };
+        await openPermissions();
+        await permit.press("Space");
+        await expect(permit).not.toBeChecked();
+        await expect(main.getByText("No one can start, test or share a Contract Review.")).toBeVisible();
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 950 });
+            expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            await page.screenshot({ path: test.info().outputPath("agent-permissions-" + width + ".png"), animations: "disabled" });
+        }
+        await button("Save permissions").click();
+        await expect(main.getByText("Permissions saved.")).toBeVisible();
+        await expect(main.getByText("Withdrew Notice period comparison.")).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("agent-permissions-saved.png"), animations: "disabled" });
+        await backToReview();
+        await expect(main.getByText(/An administrator has withdrawn an agent this review uses/)).toBeVisible({ timeout: 60000 });
+        await expect(button("Save report to Matter")).toHaveCount(0);
+        await expect(main.getByRole("region", { name: "Private report" })).toHaveCount(0);
+        await page.screenshot({ path: test.info().outputPath("agent-withdrawn-review.png"), animations: "disabled" });
+        await openPermissions();
+        await expect(permit).not.toBeChecked();
+        await permit.click();
+        await button("Save permissions").click();
+        await expect(main.getByText("Restored Notice period comparison.")).toBeVisible();
+        await backToReview();
+        await expect(button("Save report to Matter")).toBeVisible({ timeout: 60000 });
+    }
     await button("Stop run").click();
     await expect(main.getByText(/Stopped · Attempt/)).toBeVisible();
     const matterNav = main.getByRole("navigation", { name: "Agents", exact: true });

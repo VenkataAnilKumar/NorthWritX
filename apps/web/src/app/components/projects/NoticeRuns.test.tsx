@@ -54,6 +54,16 @@ it.each([{ current_scope: false }, { expired: true, revision: 5 }])("hides stale
     expect(screen.queryByRole("button", { name: /Save report|Retry preparation/ })).toBeNull();
 });
 
+it.each([{ status: "review" }, { status: "partial", events: [{ event: "agent_withdrawn", revision: 1, at: "2026-12-29T10:00:00Z" }] }])(
+    "withholds the report and explains a withdrawal for %o", async change => {
+        client.read.mockResolvedValue({ ...ready, report: null, finding: null, checkpoint: null, withdrawn: ["notice-report@1"], ...change });
+        render(<NoticeRuns {...props} />);
+        expect(await screen.findByRole("alert")).toHaveTextContent("An administrator has withdrawn an agent this review uses.");
+        expect(screen.queryByRole("button", { name: /Save report|Retry preparation/ })).toBeNull();
+        expect(screen.getByRole("button", { name: "Stop run" })).toBeEnabled();
+        if (change.events) expect(screen.getByText("Stopped because an administrator withdrew this agent")).toBeInTheDocument();
+    });
+
 it("stops polling when a queued run is cancelled", async () => {
     client.read.mockResolvedValue({ ...ready, status: "queued" });
     client.decide.mockResolvedValue({ ...ready, status: "cancelled" });
