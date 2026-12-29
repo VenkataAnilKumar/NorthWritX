@@ -916,6 +916,8 @@ export type NoticeRun = NoticeRunSummary & {
   checkpoint: string | null;
   current_scope: boolean;
   expired: boolean;
+  /** Parts of this review an administrator has withdrawn. Its report is withheld until they are restored. */
+  withdrawn?: AgentComponent[];
   review_until: string | null;
   finding: Omit<NoticeReviewResult, "saved"> | null;
   report: string | null;
@@ -923,7 +925,7 @@ export type NoticeRun = NoticeRunSummary & {
   events: {
     at: string; revision: number; attempt?: number;
     event: "critique_passed" | "unsupported_claim" | "missing_schedule" | "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
-      "prepared" | "expired" | "cancelled" | "retried" | "saved";
+      "prepared" | "expired" | "cancelled" | "retried" | "saved" | "agent_withdrawn";
   }[];
 };
 
@@ -1170,6 +1172,13 @@ export type NoticeAgentResult = Pick<NoticeAgentSource, "source_run" | "task" | 
     sample?: NoticeReviewResult; run_id?: string;
 };
 
+/** The versioned skill and specialists an administrator can withdraw. */
+export type AgentComponent = "notice-report@1" | NoticeTeam["drafting"] | NoticeTeam["critic"];
+export type AgentPolicy = {
+    revision: number; withdrawn: AgentComponent[]; can_manage: boolean;
+    /** Newest first. Null unless the reader can manage the policy. */
+    history: { revision: number; withdrawn: AgentComponent[]; changed_at: string; changed_by: string | null }[] | null;
+};
 export type AgentResource = "contract-notice@1" | "research-ai@1";
 export type LibraryRun = {
     id: string; project_id: string; matter: string; created_at: string; status: string;
@@ -1186,12 +1195,14 @@ export type BuilderDraft = BuilderInput & {
     result: null | { status: "passed" | "below_minimum" | "missing_schedule"; excess: number; delta: number | null };
 };
 export type AgentLibrary = {
+    policy?: AgentPolicy;
     draft?: BuilderDraft | null;
     recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
     private_sources?: LibraryRun[];
     memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; copied_to: string | null;
 };
 export type AgentLibraryAction =
+    | { action: "policy"; policy_revision: number; withdrawn: AgentComponent[] }
     | { action: "install" | "remove"; resource: AgentResource }
     | { action: "draft" | "test"; revision: number; draft_id: string | null; input: BuilderInput }
     | { action: "save" | "discard"; revision: number; draft_id: string }

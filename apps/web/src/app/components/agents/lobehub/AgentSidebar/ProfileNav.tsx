@@ -8,6 +8,7 @@ import {
   BotIcon,
   InboxIcon,
   ListTodoIcon,
+  ShieldCheckIcon,
   StampIcon,
   UsersIcon,
   WrenchIcon,
@@ -28,6 +29,7 @@ const TAB_ICONS = {
   builder: WrenchIcon,
   inbox: InboxIcon,
   mine: BotIcon,
+  permissions: ShieldCheckIcon,
   resources: BookOpenIcon,
   runs: ListTodoIcon,
   teams: UsersIcon,
@@ -45,12 +47,14 @@ const AGENT_TAB_GROUPS: { key: string; label?: string; tabs: AgentTab[] }[] = [
 interface ProfileNavProps {
   active: string;
   labels: Record<AgentTab, string>;
+  /** Lists Permissions for people who can change them. */
+  manage?: boolean;
   pendingCount?: number;
   /** The open Builder page. The Builder pages are listed while one is open. */
   profileTab?: AgentProfileTab;
 }
 
-const ProfileNav = ({ active, labels, pendingCount, profileTab }: ProfileNavProps) => {
+const ProfileNav = ({ active, labels, manage, pendingCount, profileTab }: ProfileNavProps) => {
   const renderItem = (tab: AgentTab) => {
     const pending = tab === 'approvals' ? pendingCount : undefined;
     return (
@@ -101,7 +105,12 @@ const ProfileNav = ({ active, labels, pendingCount, profileTab }: ProfileNavProp
           ))}
         </div>
       ))}
-      footer={renderItem('resources')}
+      footer={
+        <>
+          {manage && renderItem('permissions')}
+          {renderItem('resources')}
+        </>
+      }
     />
   );
 };

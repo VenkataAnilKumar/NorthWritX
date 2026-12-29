@@ -45,6 +45,12 @@ Create/select the organization and manage membership through organization settin
 
 Use two synthetic users to check an allowed and a denied operation before pilot use. Include direct API reads, document downloads, searches, background results and exports; hiding a navigation item is not authorization evidence. Phase 4 owns completion of the Matter acceptance suite.
 
+## Agent permissions
+
+If the web app was built with `NEXT_PUBLIC_AGENT_INBOX=1`, organization owners and administrators can open **Agents → Permissions** to withdraw or restore the Contract Review skill and its drafting and review specialists. The database enforces the choice for everyone in that organization, whether or not the page is built. Follow the steps in the [user guide](user-guide.md#choose-which-agents-your-firm-can-use). It does not cover Research Memo, model routes or personal workspaces. The [workspace plan](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b11--agent-permissions--as05-ag03-and-ag10) lists what stops and when.
+
+Apply the `20261229_01_agent_permissions.sql` migration before deploying the matching API.
+
 ## Models and provider credentials
 
 Users manage personal keys under Bring Your Own Keys; authorized organization administrators manage organization providers in organization settings. Verify behaviour with the organization selected rather than assuming that a working Personal model works there. Do not copy a user's personal credentials into organization settings without a deliberate credential ownership decision.

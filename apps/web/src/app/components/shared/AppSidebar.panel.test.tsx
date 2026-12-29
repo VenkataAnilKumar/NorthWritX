@@ -27,8 +27,8 @@ vi.mock("@/app/contexts/ChatHistoryContext", () => ({
 }));
 
 const labels = { inbox: "Agent Inbox", mine: "My Agents", builder: "Agent Builder", teams: "Legal Teams",
-    runs: "Tasks & Runs", approvals: "Approvals", resources: "Resources" };
-const sections = <ProfileNav active="mine" labels={labels} pendingCount={2} />;
+    runs: "Tasks & Runs", approvals: "Approvals", permissions: "Permissions", resources: "Resources" };
+const sections = <ProfileNav active="mine" labels={labels} manage pendingCount={2} />;
 
 /** Stands in for the router: "Open" shows the Agents page and "Leave" closes it. */
 function App({ isOpen = true, agents = false }: { isOpen?: boolean; agents?: boolean }) {

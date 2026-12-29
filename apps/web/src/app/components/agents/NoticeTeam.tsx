@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { NoticeTeam } from "@northwrit/contracts";
+import type { AgentComponent, NoticeTeam } from "@northwrit/contracts";
 import { FieldLabel, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
 import { BookOpenCheck, FileCheck2, FilePenLine, ListChecks, UserRoundCheck } from "lucide-react";
 import { AgentPageIntro } from "./AgentPageIntro";
@@ -37,6 +37,12 @@ export const criticNames = {
     "completeness-critic@1": "Completeness Review",
 };
 
+/** The chosen specialists an administrator has withdrawn. */
+export function withdrawnChoices({ drafting, critic }: NoticeTeam, withdrawn: AgentComponent[] = []) {
+    return [withdrawn.includes(drafting) && draftingNames[drafting], withdrawn.includes(critic) && criticNames[critic]]
+        .filter(name => name !== false);
+}
+
 type TeamFieldProps = { team: NoticeTeam; change: (next: NoticeTeam) => void; disabled?: boolean };
 
 export function AttemptsField({ team, change, disabled }: TeamFieldProps) {
@@ -53,10 +59,15 @@ export function AttemptsField({ team, change, disabled }: TeamFieldProps) {
     </div>;
 }
 
-export function NoticeTeamFields({ team, change, disabled, attempts = true, only }: TeamFieldProps & {
-    attempts?: boolean; only?: "drafting" | "critic";
+export function NoticeTeamFields({ team, change, disabled, attempts = true, only, withdrawn }: TeamFieldProps & {
+    withdrawn?: AgentComponent[]; attempts?: boolean; only?: "drafting" | "critic";
 }) {
     const id = useId();
+    const options = (names: Record<string, string>) => Object.entries(names).map(([key, name]) => {
+        const unavailable = withdrawn?.some(item => item === key);
+        return <option key={key} value={key} disabled={unavailable}>{unavailable ? name + " (withdrawn)" : name}</option>;
+    });
+    const blocked = withdrawnChoices(team, withdrawn);
     return <fieldset disabled={disabled} className="min-w-0 space-y-3 text-sm">
         <legend className={only ? "sr-only" : "font-medium"}>Drafting and review</legend>
         <div className={only ? undefined : "grid gap-4 md:grid-cols-2"}>
@@ -64,7 +75,7 @@ export function NoticeTeamFields({ team, change, disabled, attempts = true, only
                 <FieldLabel htmlFor={id + "-draft"}>Drafting specialist</FieldLabel>
                 <select id={id + "-draft"} className={FORM_CONTROL_GLASS_CLASS} value={team.drafting}
                     onChange={event => change({ ...team, drafting: event.target.value as NoticeTeam["drafting"] })}>
-                    {Object.entries(draftingNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                    {options(draftingNames)}
                 </select>
                 <p className="text-muted-foreground">{team.drafting === "findings-drafting@1"
                     ? "Include the cited comparison without suggesting wording."
@@ -74,13 +85,14 @@ export function NoticeTeamFields({ team, change, disabled, attempts = true, only
                 <FieldLabel htmlFor={id + "-critic"}>Review specialist</FieldLabel>
                 <select id={id + "-critic"} className={FORM_CONTROL_GLASS_CLASS} value={team.critic}
                     onChange={event => change({ ...team, critic: event.target.value as NoticeTeam["critic"] })}>
-                    {Object.entries(criticNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                    {options(criticNames)}
                 </select>
                 <p className="text-muted-foreground">Check claims, citations and the calculation. {team.critic === "completeness-critic@1"
                     ? "Stop if you report a missing schedule."
                     : "Flag any missing schedule you report for counsel."}</p>
             </div>}
         </div>
+        {blocked.length > 0 && <p role="alert">An administrator has withdrawn {blocked.join(" and ")}. Choose another specialist.</p>}
         {attempts && <AttemptsField team={team} change={change} />}
     </fieldset>;
 }

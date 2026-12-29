@@ -32,7 +32,7 @@ it("allows a stop while retry dispatch is paused", async () => {
     });
 });
 
-it.each([["P0002", "not_found"], ["42501", "not_found"], ["55P03", "conflict"]])(
+it.each([["P0002", "not_found"], ["42501", "not_found"], ["55P03", "conflict"], ["NW403", "forbidden"]])(
     "maps %s without disclosing database details", async (code, kind) => {
         rpc.mockResolvedValueOnce({ error: { code, message: "private evidence" } });
         const response = await readNoticeRun(db, context, "run");

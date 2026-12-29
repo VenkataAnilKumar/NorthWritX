@@ -4,6 +4,8 @@ import { agentLibrary } from "./agentLibrary.service";
 
 const pilot = vi.hoisted(() => vi.fn());
 vi.mock("../research/research.service", () => ({ memoPilot: pilot }));
+const audit = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/audit", () => ({ recordAudit: audit }));
 const rpc = vi.fn();
 const db = { rpc } as unknown as Db;
 beforeEach(() => {
@@ -72,4 +74,27 @@ it("only forwards a well-formed private review checkpoint with a copy", async ()
     expect(rpc).not.toHaveBeenCalled();
     await agentLibrary(db, "user", "firm", { input: copy });
     expect(rpc).toHaveBeenCalledWith("agent_library", expect.objectContaining({ p_data: copy }));
+});
+
+it("accepts only known components in a firm's policy and records each real change once", async () => {
+    const change = { action: "policy", policy_revision: 1, withdrawn: ["terms-critic@1"] };
+    for (const input of [{ ...change, withdrawn: ["master@1"] }, { ...change, withdrawn: "terms-critic@1" },
+        { ...change, policy_revision: -1 }, { ...change, org: "other" }, { ...change, withdrawn: undefined }])
+        expect(await agentLibrary(db, "admin", "firm", { input })).toMatchObject({ kind: "validation" });
+    expect(rpc).not.toHaveBeenCalled();
+
+    rpc.mockResolvedValue({ data: { policy: { revision: 2, withdrawn: change.withdrawn } } });
+    await agentLibrary(db, "admin", "firm", { input: change, email: "admin@example.test" });
+    expect(audit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ userId: "admin", orgId: "firm",
+        userEmail: "admin@example.test", action: "org.agent_permissions.changed",
+        detail: { org_id: "firm", revision: 2, withdrawn: ["terms-critic@1"] } }));
+    // An unchanged save keeps its revision.
+    await agentLibrary(db, "admin", "firm", { input: { ...change, policy_revision: 2 } });
+    await agentLibrary(db, "admin", "firm");
+    expect(audit).toHaveBeenCalledOnce();
+});
+
+it("tells the user when an administrator has withdrawn part of the review", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "NW403" } });
+    expect(await agentLibrary(db, "user", "firm")).toMatchObject({ kind: "forbidden", code: "agent_withdrawn" });
 });

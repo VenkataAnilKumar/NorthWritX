@@ -15,7 +15,7 @@ import { PillButtonUI } from "@northwrit/ui";
 import { FieldLabel, FormTextInput, FORM_CONTROL_GLASS_CLASS } from "@/app/components/ui/form-field";
 import { TABLE_CHECKBOX_CLASS } from "../shared/TablePrimitive";
 import { ModalTextarea } from "../modals/ModalTextarea";
-import { AttemptsField, NoticeTeamFields, criticNames, draftingNames } from "./NoticeTeam";
+import { AttemptsField, NoticeTeamFields, criticNames, draftingNames, withdrawnChoices } from "./NoticeTeam";
 import { daysLabel, NoticeComparison } from "./NoticeComparison";
 import { NorthWritApiError } from "@/app/lib/northwritApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
@@ -78,7 +78,9 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
     function write(action: AgentLibraryAction) {
         setValidation("");
         void change(action, error => {
-            if (lostLibraryAccess(error)) unavailable();
+            if (error instanceof NorthWritApiError && error.code === "agent_withdrawn")
+                setValidation(userFacingApiError(error, "An administrator has withdrawn part of this setup."));
+            else if (lostLibraryAccess(error)) unavailable();
             else if (error instanceof NorthWritApiError && error.status === 400) {
                 setValidation(userFacingApiError(error, "Check your settings and try again."));
             } else setRecovering(true);
@@ -125,6 +127,9 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
     const valid = sampleFields.every(([key]) => /^[1-9]\d{0,2}$/.test(fields[key])) && /^\d{1,3}$/.test(days);
     const base = { revision: latest?.revision ?? 0, draft_id: draft?.id ?? null };
     const adjusting = preview && !preview.issues.length;
+    const withdrawn = data.policy?.withdrawn;
+    const unavailableRoles = withdrawnChoices(team, withdrawn);
+    const stopped = unavailableRoles.length > 0 || !!withdrawn?.includes("notice-report@1");
     const blocked = busy || !!preview || !valid || name.trim().length < 3;
     const dirty = edited || !!draft;
     const result = !edited && draft?.result;
@@ -187,9 +192,10 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                 checked={missing} onChange={event => edit({ missing: event.target.checked })} />A schedule is missing</label>
         </fieldset>
         {!valid && <p role="alert">Use 1–999 whole days for each sample term and 0–999 for the minimum.</p>}
+        {section && unavailableRoles.length > 0 && <p role="alert">An administrator has withdrawn {unavailableRoles.join(" and ")}. <Link className={link} href={buildAgentProfileTabPath("skills")}>Choose another specialist</Link>.</p>}
         <div className="flex flex-wrap gap-2">
             <PillButtonUI tone="white" disabled={blocked || (!edited && !!draft)} onClick={() => submit("draft")}>Save private draft</PillButtonUI>
-            <PillButtonUI tone={result ? "white" : "black"} className={result ? undefined : "agent-action"} disabled={blocked} onClick={() => submit("test")}><Play size={14} aria-hidden /> Test example</PillButtonUI>
+            <PillButtonUI tone={result ? "white" : "black"} className={result ? undefined : "agent-action"} disabled={blocked || stopped} onClick={() => submit("test")}><Play size={14} aria-hidden /> Test example</PillButtonUI>
         </div>
         {result && draft ? <div role="status" className="agent-example space-y-3 rounded-xl p-4">
             <p className="text-xs font-medium text-muted-foreground">Synthetic test · {draft.name}</p>
@@ -207,7 +213,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
             : draft && !edited ? "Private draft saved. Test the example before saving a version."
             : "Test the example before saving a version."}</p>}
         <div className="flex flex-wrap gap-2">
-            <PillButtonUI tone="black" className="agent-action" disabled={busy || !!preview || !result || result.status !== "passed"}
+            <PillButtonUI tone="black" className="agent-action" disabled={busy || stopped || !!preview || !result || result.status !== "passed"}
                 onClick={() => draft && write({ action: "save", ...base, draft_id: draft.id })}>Save private version</PillButtonUI>
             {edited ? <PillButtonUI tone="white" disabled={busy} onClick={reset}>Discard changes</PillButtonUI>
                 : draft && <PillButtonUI tone="white" disabled={busy}
@@ -248,7 +254,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
         }} />;
     const status = edited ? "Unsaved changes" : draft ? "Private draft" : latest ? "Private version " + latest.revision : "New private preset";
 
-    const teamFields = (only?: "drafting" | "critic") => <NoticeTeamFields team={team} attempts={false} only={only} disabled={locked}
+    const teamFields = (only?: "drafting" | "critic") => <NoticeTeamFields team={team} attempts={false} only={only} disabled={locked} withdrawn={withdrawn}
         change={next => edit({ ...next, comparison: !!next.comparison })} />;
     const attemptsField = <AttemptsField team={team} disabled={locked} change={next => edit({ max_passes: next.max_passes })} />;
     const evidenceList = <ToolListGroup title="Required evidence" desc="A review cannot start until all three are chosen in the Matter."
@@ -348,7 +354,7 @@ function Editor({ section, data, busy, change, reset, workspace, unavailable, ad
                     <p>Check both pinned clauses against the playbook ceiling.</p>
                     {minimumField}
                     {comparisonField}
-                    <NoticeTeamFields team={team} change={next => edit({ ...next, comparison: !!next.comparison })} disabled={busy} />
+                    <NoticeTeamFields team={team} change={next => edit({ ...next, comparison: !!next.comparison })} disabled={busy} withdrawn={withdrawn} />
                 </section>}
             </div>
             <div className="min-w-0 space-y-5">

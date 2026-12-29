@@ -56,6 +56,7 @@ export function LexHubCatalog({ view, listing, data, change, busy }: LibraryProp
             heading.current?.focus({ preventScroll: true });
     }, [page]);
 
+    const stopped = (item: Starter) => item.id === "contract-notice@1" && !!data.policy?.withdrawn.includes("notice-report@1");
     const isAdded = (item: Starter) => data.installed.includes(item.id);
     const remove = async (item: Starter) => {
         if (await change({ action: "remove", resource: item.id })) heading.current?.focus({ preventScroll: true });
@@ -73,7 +74,7 @@ export function LexHubCatalog({ view, listing, data, change, busy }: LibraryProp
         </CatalogFrame>;
         return view === "skills" ? <SkillPage item={item} back={back} added={isAdded(item)} headingRef={heading} />
             : <AgentPage item={item} back={back} added={isAdded(item)} setup={setupStatus(item, data)} headingRef={heading}
-                busy={busy} add={() => void change({ action: "install", resource: item.id })} remove={() => remove(item)} />;
+                busy={busy} stopped={stopped(item)} add={() => void change({ action: "install", resource: item.id })} remove={() => remove(item)} />;
     }
 
     const fold = (value: string) => value.toLowerCase().replace(/\s+/g, "");
@@ -99,7 +100,7 @@ export function LexHubCatalog({ view, listing, data, change, busy }: LibraryProp
             <CardGrid>
                 {items.map(item => <MarketAgentCard key={item.id} title={item.name} author={item.publisher} icon={item.icon}
                     description={item.purpose} skill={item.skill} href={catalogPath("agents", item.id)}
-                    action={<MarketAgentAction title={item.name} added={isAdded(item)} disabled={busy} onAdd={async () => {
+                    action={<MarketAgentAction title={item.name} added={isAdded(item)} disabled={busy || stopped(item)} onAdd={async () => {
                         // Its page shows how to start.
                         if (await change({ action: "install", resource: item.id })) router.push(catalogPath("agents", item.id));
                     }} />} />)}
@@ -126,13 +127,13 @@ type PageProps = {
     item: Starter; added: boolean; back: { href: string; title: string }; headingRef: RefObject<HTMLHeadingElement | null>;
 };
 
-function AgentPage({ item, added, setup, back, headingRef, busy, add, remove }: PageProps & {
-    setup: string; busy: boolean; add: () => void; remove: () => Promise<void>;
+function AgentPage({ item, added, setup, back, headingRef, busy, stopped, add, remove }: PageProps & {
+    setup: string; busy: boolean; stopped: boolean; add: () => void; remove: () => Promise<void>;
 }) {
     return <MarketDetail title={item.name} description={item.purpose} icon={item.icon} back={back} headingRef={headingRef}
         status={{ active: added, label: added ? "Added" : "Not added" }}
         actions={added ? <StarterLinks item={item} installed /> :
-            <PillButtonUI tone="black" className="agent-action" aria-label={"Add to My Agents · " + item.name} disabled={busy} onClick={add}>
+            <PillButtonUI tone="black" className="agent-action" aria-label={"Add to My Agents · " + item.name} disabled={busy || stopped} onClick={add}>
                 <Plus size={16} aria-hidden />Add to My Agents
             </PillButtonUI>}>
         <MarketSection title="What it does">

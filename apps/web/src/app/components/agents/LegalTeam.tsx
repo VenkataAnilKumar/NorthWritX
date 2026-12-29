@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { NoticeTeam } from "@northwrit/contracts";
+import type { AgentComponent, NoticeTeam } from "@northwrit/contracts";
 import {
     ArrowDownToLine, ArrowUpFromLine, BookOpenCheck, Crown, FileCheck2, FilePenLine, FileWarning, ListChecks,
     OctagonX, RotateCcw, UserRoundCheck, UsersRound, type LucideIcon,
@@ -13,7 +13,7 @@ import GroupMember from "./lobehub/AgentGroup/GroupMember";
 import ItemRow from "./lobehub/ProfileEditor/ItemRow";
 import ToolListGroup from "./lobehub/ProfileEditor/ToolListGroup";
 import { MatterDirectory } from "./MatterDirectory";
-import { AttemptsField, criticNames, draftingNames, NoticeTeamFields, readTeam, teamCode } from "./NoticeTeam";
+import { AttemptsField, criticNames, draftingNames, NoticeTeamFields, readTeam, teamCode, withdrawnChoices } from "./NoticeTeam";
 
 type Member = {
     id: string; name: string; icon: LucideIcon; summary: string; fixed: boolean;
@@ -62,7 +62,9 @@ function teamPath(tab: string, code: string) {
     return "/agents?view=teams" + (tab === teamTab ? "" : "&tab=" + tab) + (code === defaultCode ? "" : "&team=" + code);
 }
 
-export function LegalTeam({ tab: requested, link }: { tab: string | null; link: string | null }) {
+export function LegalTeam({ tab: requested, link, withdrawn }: {
+    tab: string | null; link: string | null; withdrawn?: AgentComponent[];
+}) {
     const [team, setTeam] = useState(() => readTeam(link ?? undefined) ?? readTeam()!);
     const [invalid, setInvalid] = useState(() => readTeam(link ?? undefined) === null);
     const code = teamCode(team);
@@ -100,15 +102,17 @@ export function LegalTeam({ tab: requested, link }: { tab: string | null; link: 
         { icon: RotateCcw, title: attempts === 1 ? "The only attempt is used" : `${attempts} attempts are used`, description: "Start a new review to continue." },
     ];
 
+    const blocked = withdrawnChoices(team, withdrawn);
     const group: ReactNode = <>
         <GroupHeader icons={members.slice(1).map(({ icon }) => icon)} title="Contract Review team"
             headingRef={member ? undefined : heading}
             description="Checks a contract’s notice period against your playbook and prepares a private report."
             tag="Rule-based · No model or external service"
-            action={<button type="button" className="agent-action" onClick={() => {
+            action={<button type="button" className="agent-action" disabled={blocked.length > 0} onClick={() => {
                 matters.current?.scrollIntoView({ block: "start" });
                 matters.current?.focus({ preventScroll: true });
             }}>Choose a Matter</button>} />
+        {blocked.length > 0 && <p role="alert">An administrator has withdrawn {blocked.join(" and ")}. Choose another specialist before you start a review.</p>}
         <GroupMember title="Members" desc="They work in this order. Select a member to see its handoff or change its role." members={[
             ...members.map(({ id, name, icon, summary, fixed }) => ({ id, title: name, icon, description: summary,
                 tag: fixed ? "Fixed" : "You choose", href: teamPath(id, code) })),
@@ -118,7 +122,7 @@ export function LegalTeam({ tab: requested, link }: { tab: string | null; link: 
         <AttemptsField team={team} change={change} />
         <ToolListGroup title="When work stops" rows={stops.map(row => <ItemRow key={row.title} {...row} />)} />
         <section ref={matters} tabIndex={-1} aria-label="Start with this team" className="scroll-mt-4 focus:outline-none">
-            <MatterDirectory contract team={code} />
+            {!blocked.length && <MatterDirectory contract team={code} />}
         </section>
         <p className="text-muted-foreground">These choices apply to the next review you start. To test and save them, use{" "}
             <Link className="underline" href="/agents?view=builder">Agent Builder</Link>.</p>
@@ -131,7 +135,7 @@ export function LegalTeam({ tab: requested, link }: { tab: string | null; link: 
         member={member && <>
             <GroupHeader icons={[member.icon]} title={member.name} headingRef={heading} description={member.summary}
                 tag={member.fixed ? "Fixed. This member cannot be changed." : "You choose who fills this role."} />
-            {member.settings && <NoticeTeamFields team={team} change={change} attempts={false} only={member.settings} />}
+            {member.settings && <NoticeTeamFields team={team} change={change} attempts={false} only={member.settings} withdrawn={withdrawn} />}
             <ToolListGroup title="Handoff" rows={[
                 <ItemRow key="receives" icon={ArrowDownToLine} title="Receives" description={member.receives} />,
                 <ItemRow key="passes" icon={ArrowUpFromLine} title="Passes on" description={member.passes} />,
