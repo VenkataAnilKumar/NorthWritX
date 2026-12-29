@@ -1,0 +1,178 @@
+/* Copyright (c) 2024/06/17 - current LobeHub LLC. All rights reserved.
+ * Modified for NorthWrit. See ../README.md and ../LICENSE. */
+
+.header {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  align-items: center;
+
+  min-width: 0;
+}
+
+.headerTitle {
+  overflow: hidden;
+
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.back {
+  display: grid;
+  flex: none;
+  place-items: center;
+
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+
+  &:hover {
+    background: var(--liquid-glass-hover-background);
+  }
+}
+
+/* Fills the space between the sidebar header and the account button. */
+.layout {
+  container: nav-panel / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
+  min-height: 0;
+  padding: 8px 6px;
+}
+
+.body {
+  overflow: hidden auto;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+
+  min-height: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nested {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-inline-start: 16px;
+}
+
+.heading {
+  overflow: hidden;
+
+  padding: 4px 8px;
+
+  font-size: 12px;
+  font-weight: 600;
+  color: #a8c5bf;
+  white-space: nowrap;
+}
+
+.footer {
+  padding-block-start: 8px;
+  border-block-start: 1px solid #ffffff1a;
+}
+
+.item {
+  position: relative;
+
+  overflow: hidden;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+
+  height: 36px;
+  padding-inline: 8px;
+  border-radius: 8px;
+
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--liquid-glass-hover-background);
+  }
+
+  &[aria-current='page'] {
+    color: white;
+    background: var(--liquid-glass-selected-background);
+  }
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+
+  width: 24px;
+  height: 24px;
+}
+
+.title {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+}
+
+.count {
+  padding: 2px 6px;
+  border-radius: 4px;
+
+  font-size: 12px;
+  color: #78350f;
+
+  background: #fef3c7;
+}
+
+/* The collapsed rail shows icons. Names stay available to assistive technology. */
+@container nav-panel (max-width: 100px) {
+  .item {
+    gap: 0;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .nested {
+    padding-inline-start: 0;
+  }
+
+  .title,
+  .heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+  }
+
+  .count {
+    position: absolute;
+    inset-block-start: 5px;
+    inset-inline-end: 3px;
+
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+
+    font-size: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .item[aria-current='page'] {
+    color: HighlightText;
+    background: Highlight;
+  }
+}

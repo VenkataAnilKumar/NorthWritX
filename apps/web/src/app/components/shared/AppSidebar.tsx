@@ -5,6 +5,7 @@ import { UserAvatar } from "@/app/components/ui/user-avatar";
 import {
     useState,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useCallback,
     useRef,
@@ -50,6 +51,8 @@ import {
 } from "@northwrit/ui";
 import { SidebarHeading } from "@/app/components/shared/SidebarHeading";
 import { SidebarLogo } from "@/app/components/shared/SidebarLogo";
+import SideBarHeaderLayout, { BackButton } from "@/app/components/agents/lobehub/NavPanel/SideBarHeaderLayout";
+import { useNavPanelContent } from "@/app/components/agents/lobehub/NavPanel/registry";
 import { SidebarProjectItem } from "@/app/components/shared/SidebarProjectItem";
 import {
     TabularReviewCompleteIcon,
@@ -166,6 +169,31 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
         setWasOpen(isOpen);
         if (isOpen) setShouldAnimate(true);
     }
+    // A page can show its own menu here in place of the main one. The main
+    // menu stays mounted so its scroll position and open sections survive.
+    const panel = useNavPanelContent();
+    const panelOpen = panel !== null;
+    const sidebarRef = useRef<HTMLDivElement>(null);
+    const returningToMenu = useRef(false);
+    useLayoutEffect(() => {
+        const sidebar = sidebarRef.current;
+        if (!sidebar) return;
+        // Keep keyboard focus in the sidebar when its menu is swapped.
+        if (panelOpen) {
+            if (!document.activeElement?.closest("[data-sidebar-menu]")) return;
+            const links = sidebar.querySelector("[data-sidebar-panel]");
+            (links?.querySelector<HTMLElement>("[aria-current]") ??
+                links?.querySelector<HTMLElement>("a"))?.focus();
+        } else if (returningToMenu.current) {
+            returningToMenu.current = false;
+            sidebar
+                .querySelector<HTMLElement>("[data-sidebar-menu] [aria-current]")
+                ?.focus();
+        }
+    }, [panelOpen]);
+    const handleBackToMenu = () => {
+        returningToMenu.current = true;
+    };
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     // The toggle slides out from under the pointer as the sidebar resizes, so
     // its hover background is held off after a click until the pointer next
@@ -480,6 +508,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 />
             )}
             <div
+                ref={sidebarRef}
                 className={cn(
                     isOpen
                         ? "w-62 md:w-[235px] h-[calc(100dvh-1rem)] md:h-[calc(100dvh-1.5rem)]"
@@ -498,7 +527,10 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                         !isOpen ? "hidden md:flex" : "flex"
                     }`}
                 >
-                    {isOpen && (
+                    {isOpen && panel && (
+                        <SideBarHeaderLayout left={panel.title} backTo={WORKSPACE_HOME} onBack={handleBackToMenu} />
+                    )}
+                    {isOpen && !panel && (
                         <div className="min-w-0 flex-1 px-1.5">
                             <Link
                                 href="/assistant"
@@ -560,10 +592,25 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     </button>
                 </div>
 
+                {panel && (
+                    <div data-sidebar-panel className={cn("min-h-0 flex-1 flex-col", isOpen ? "flex" : "hidden md:flex")}>
+                        {!isOpen && (
+                            <div className="flex justify-center">
+                                <BackButton to={WORKSPACE_HOME} onClick={handleBackToMenu} />
+                            </div>
+                        )}
+                        {panel.node}
+                    </div>
+                )}
+
                 {/* Everything between the header and the account button
                     scrolls as one when the window is short, so the sidebar
                     never grows past the screen or slides under the footer. */}
-                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+                <div
+                    data-sidebar-menu
+                    hidden={panelOpen}
+                    className={cn("min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden", !panelOpen && "flex")}
+                >
                     {/* Nav items */}
                     <nav aria-label="Primary" className="pt-1.5">
                         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {

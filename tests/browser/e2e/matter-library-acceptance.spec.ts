@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 test("install, configure and run a private notice preset through LexHub", async ({ page }) => {
     test.setTimeout(600_000);
@@ -26,9 +26,29 @@ test("install, configure and run a private notice preset through LexHub", async 
     const button = (name: string) => main.getByRole("button", { name, exact: true });
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
     const inboxEnabled = process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
+    const catalogEnabled = process.env.NEXT_PUBLIC_LEXHUB_CATALOG === "1";
+    // With the switch on, the main sidebar shows the sections in place of its menu.
+    const nav = page.getByRole("navigation", { name: "Agents sections" });
+    const back = page.getByRole("link", { name: "Back to main menu" });
+    // With the switch on, the Builder shows one page of settings at a time.
+    async function openBuilderPage(name: string, target: Page = page) {
+        if (!inboxEnabled) return;
+        const picker = target.getByRole("combobox", { name: "Builder page" });
+        if (await picker.isVisible()) await picker.selectOption({ label: name });
+        else await target.getByRole("navigation", { name: "Agents sections" }).getByRole("link", { name, exact: true }).click();
+        await expect(target.getByRole("heading", { name, exact: true, level: 2 })).toBeVisible();
+    }
+    async function openMainMenu() {
+        if (!inboxEnabled) return;
+        await back.click();
+        await expect(page).toHaveURL(url => url.pathname === "/assistant");
+        await expect(primary).toBeVisible();
+        await expect(nav).toHaveCount(0);
+    }
     const inbox = main.getByRole("region", { name: "Agent Inbox" });
     if (inboxEnabled) {
         await expect(inbox).toBeVisible();
+        await expect(primary).toBeHidden();
         await button("New task").click();
     }
     await expect(main.getByRole("region", { name: "Workspace overview" })).toBeVisible({ timeout: 60000 });
@@ -72,27 +92,90 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(main.locator(`a[href="/projects/${fixture.matterId}/agents?view=catalog"]`)).toBeVisible();
     await button("New task").click();
     await expect(taskBox).toHaveValue("");
-    await link("Resources").click();
+    await nav.getByRole("link", { name: "Resources" }).click();
     const skillSearch = main.getByRole("searchbox", { name: "Search skills and procedures" });
     await skillSearch.fill("pinned excerpts");
     await expect(main.getByRole("heading", { name: "Notice period comparison" })).toBeVisible();
     await expect(link("Choose a Matter")).toHaveAttribute("href", "/agents?view=overview&start=contract");
-    await link("Teams").click();
+    await nav.getByRole("link", { name: inboxEnabled ? "Legal Teams" : "Teams" }).click();
+    const members = main.getByRole("navigation", { name: "Team members" });
+    if (inboxEnabled) {
+        const list = main.getByRole("region", { name: "Members" });
+        await expect(list.getByRole("listitem")).toHaveCount(6);
+        await list.getByRole("link", { name: "Work Product Drafting" }).press("Enter");
+        await expect(main.getByRole("heading", { name: "Work Product Drafting", level: 2 })).toBeFocused();
+    }
     await main.getByLabel("Drafting specialist").selectOption("findings-drafting@1");
+    if (inboxEnabled) await members.getByRole("link", { name: "Term Review" }).click();
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
+    if (inboxEnabled) {
+        await expect(page).toHaveURL(/view=teams&tab=critic&team=findings-complete-3$/);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(main.getByLabel("Review specialist")).toHaveValue("completeness-critic@1");
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const name of ["Team settings", "Master Agent", "Evidence Review", "Contract Review", "Findings Drafting", "Completeness Review"]) {
+                const tab = members.getByRole("link", { name, exact: true });
+                await tab.click();
+                await expect(tab).toHaveAttribute("aria-current", "page");
+                await expect(tab).toBeInViewport({ ratio: 0.99 });
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            }
+            await page.screenshot({ path: test.info().outputPath("agent-team-member-" + width + ".png"), animations: "disabled" });
+            await members.getByRole("link", { name: "Team settings" }).click();
+            await expect(main.getByRole("heading", { name: "Contract Review team" })).toBeVisible();
+            await page.screenshot({ path: test.info().outputPath("agent-team-" + width + ".png"), animations: "disabled" });
+        }
+        await button("Choose a Matter").click();
+        await expect(main.getByRole("region", { name: "Start with this team" })).toBeFocused();
+    }
     await main.getByLabel("Maximum preparation attempts").selectOption("2");
-    const sequence = main.getByRole("region", { name: "Review sequence" });
+    const sequence = main.getByRole("region", { name: inboxEnabled ? "Members" : "Review sequence" });
     await expect(sequence.getByText("Findings Drafting")).toBeVisible();
     await expect(sequence.getByText("Completeness Review")).toBeVisible();
     await expect(main.locator(`a[href="/projects/${fixture.matterId}/drafts?intake=notice&team=findings-complete-2"]`)).toBeVisible({ timeout: 60000 });
+    await openMainMenu();
     const hub = primary.getByRole("button", { name: "LexHub" });
     await hub.focus();
     await hub.press("Enter");
     await expect(button("Add to My Agents · Contract Review")).toBeVisible({ timeout: 60000 });
-    await expect(hub).toHaveAttribute("aria-current", "page");
     await expect(page).toHaveTitle("LexHub | NorthWrit");
     await expect(main.getByText("NorthWrit", { exact: true })).toBeVisible();
-    await expect(main.getByText("NorthWrit Official · contract-notice@1")).toBeVisible();
+    const catalogNav = page.getByRole("navigation", { name: "LexHub sections" });
+    const listingTitle = (name: string) => main.getByRole("heading", { name, exact: true, level: 2 });
+    if (catalogEnabled) {
+        await expect(primary).toBeHidden();
+        await expect(catalogNav.getByRole("link", { name: "Agents", exact: true })).toBeFocused();
+        await expect(catalogNav.getByRole("link")).toHaveText(["Agents", "Legal Skills", "Installed"]);
+        await expect(main.getByText("Research Memo")).toHaveCount(0);
+        const capture = async (name: string) => {
+            for (const width of [320, 390, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+                await page.screenshot({ path: test.info().outputPath("agent-lexhub-" + name + "-" + width + ".png"), animations: "disabled" });
+            }
+        };
+        await capture("agents");
+        // A listing outside the pilot says nothing about itself.
+        await page.goto("/lexhub?view=agents&item=research-ai%401", { waitUntil: "domcontentloaded" });
+        await expect(listingTitle("This listing isn’t available")).toBeVisible({ timeout: 60000 });
+        await expect(main.getByText(/Research|Ontario/)).toHaveCount(0);
+        await capture("restricted");
+        await catalogNav.getByRole("link", { name: "Legal Skills" }).click();
+        await expect(listingTitle("Legal Skills")).toBeVisible();
+        await capture("skills");
+        await link("Notice period comparison").press("Enter");
+        await expect(listingTitle("Notice period comparison")).toBeFocused();
+        await expect(main.getByRole("button", { name: /Add/ })).toHaveCount(0);
+        await capture("skill");
+        await link("Contract Review").press("Enter");
+        await capture("agent");
+        await expect(listingTitle("Contract Review")).toBeFocused();
+        await expect(main.getByText("contract-notice@1", { exact: true })).toBeVisible();
+    } else {
+        await expect(hub).toHaveAttribute("aria-current", "page");
+        await expect(main.getByText("NorthWrit Official · contract-notice@1")).toBeVisible();
+    }
     const example = main.getByRole("region", { name: "Notice comparison example" });
     await expect(example.getByRole("heading")).toHaveText("Notice exceeds the limit by 2 days");
     const amendment = example.locator("summary").filter({ hasText: "Amendment §2" });
@@ -101,11 +184,18 @@ test("install, configure and run a private notice preset through LexHub", async 
     await amendment.press("Space");
     await expect(amendment).toBeFocused();
     await expect(example.locator("mark:visible")).toHaveCount(0);
+    if (catalogEnabled) await main.getByRole("link", { name: "Agents", exact: true }).click();
     const search = main.getByRole("searchbox");
     await search.fill("unavailable");
     await button("Clear search").click();
     await expect(search).toBeFocused();
     await button("Add to My Agents · Contract Review").click();
+    if (catalogEnabled) {
+        // Adding from the list opens the agent's page.
+        await expect(listingTitle("Contract Review")).toBeFocused();
+        await expect(main.getByText("Default setup")).toBeVisible();
+        await expect(link("Choose a Matter")).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    }
     await link("Open My Agents").click();
     if (inboxEnabled) {
         const display = main.getByRole("group", { name: "Agent directory display" });
@@ -141,8 +231,11 @@ test("install, configure and run a private notice preset through LexHub", async 
     });
     const task = main.getByRole("textbox", { name: "Describe a notice review" });
     const minimum = main.getByLabel("Minimum days above the ceiling");
-    await expect(task).toBeHidden();
-    await button("Describe changes").click();
+    if (inboxEnabled) await expect(task).toBeVisible();
+    else {
+        await expect(task).toBeHidden();
+        await button("Describe changes").click();
+    }
     await task.fill("Show findings only. Email the supplier.");
     await button("Review setup").click();
     await expect(main.getByRole("heading", { name: "Clarify your request" })).toBeFocused();
@@ -175,20 +268,56 @@ test("install, configure and run a private notice preset through LexHub", async 
     }
     await button("Review setup").press("Enter");
     await expect(main.getByRole("heading", { name: "Proposed settings" })).toBeFocused();
-    await expect(minimum).toHaveCount(0);
+    if (inboxEnabled) await expect(minimum).toBeDisabled();
+    else await expect(minimum).toHaveCount(0);
     expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.keyboard.press("Tab");
     await expect(button("Apply changes")).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(main.getByLabel("Preset name")).toBeFocused();
+    await expect(inboxEnabled ? main.getByRole("heading", { name: "Instructions" }) : main.getByLabel("Preset name")).toBeFocused();
     await expect(minimum).toHaveValue("2");
     await expect(main.getByLabel("Drafting specialist")).toHaveValue("findings-drafting@1");
     await expect(main.getByLabel("Private reviewer instructions")).toHaveValue(note);
     await page.setViewportSize({ width: 1440, height: 900 });
+    if (inboxEnabled) {
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const name of ["Visual Builder", "Instructions", "Knowledge", "Skills", "Guardrails", "Test & Save"]) {
+                await openBuilderPage(name);
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+                await page.screenshot({ path: test.info().outputPath("agent-page-" + name.split(" ")[0] + "-" + width + ".png"), animations: "disabled" });
+            }
+        }
+    }
+    // Select a step on the canvas by keyboard and by touch-sized layout, then edit it beside the canvas.
+    const canvas = main.getByRole("group", { name: "Contract Review steps" });
+    if (inboxEnabled) {
+        await openBuilderPage("Visual Builder");
+        await expect(canvas.locator("button[aria-pressed]")).toHaveCount(7);
+        await expect(canvas.locator(".react-flow__edge-path")).toHaveCount(7);
+        await canvas.getByRole("button", { name: /Report rule/ }).press("Enter");
+        const panel = main.getByRole("region", { name: "Report rule" });
+        await expect(panel.getByRole("heading")).toBeFocused();
+        await minimum.fill("4");
+        await expect(canvas.getByText("Under 4 days above limit")).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-step-1440.png"), animations: "disabled" });
+        await minimum.fill("2");
+        await panel.getByRole("button", { name: "Close step" }).press("Enter");
+        await expect(canvas.getByRole("button", { name: /Report rule/ })).toBeFocused();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await canvas.getByRole("button", { name: /Findings Drafting/ }).click();
+        await expect(main.getByRole("region", { name: "Findings Drafting" }).getByRole("heading")).toBeInViewport();
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-step-390.png"), animations: "disabled" });
+        await button("Close step").click();
+        await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    await openBuilderPage("Skills");
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
+    await openBuilderPage("Guardrails");
     await main.getByLabel("Maximum preparation attempts").selectOption("2");
     await expect(main.getByText("Unsaved changes", { exact: true })).toBeVisible();
     expect(libraryWrites).toBe(0);
+    await openBuilderPage("Test & Save");
     await button("Save private draft").click();
     await expect(main.getByText(/Private draft saved.*Test the example/)).toBeVisible({ timeout: 30000 });
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -206,13 +335,18 @@ test("install, configure and run a private notice preset through LexHub", async 
         const testOther = second.getByRole("button", { name: "Test example", exact: true });
         await expect(otherMinimum).toHaveValue("2", { timeout: 60000 });
         await page.setViewportSize({ width: 390, height: 844 });
+        await openBuilderPage("Guardrails");
         await minimum.fill("3");
+        await openBuilderPage("Guardrails", other);
         await otherMinimum.fill("1");
+        await openBuilderPage("Instructions", other);
         await otherNote.fill("Confirm the recipient in the amendment.");
+        await openBuilderPage("Test & Save", other);
         await testOther.click();
         await expect(second.getByRole("button", { name: "Save private version" })).toBeEnabled();
         const comparison = main.getByRole("region", { name: "Draft recovery" });
         const stale = page.waitForResponse(r => r.url().includes("/api/agent-library?") && r.status() === 409);
+        await openBuilderPage("Test & Save");
         await button("Test example").click();
         await stale;
         await expect(comparison.getByText("Confirm the recipient in the amendment.")).toBeVisible();
@@ -227,8 +361,11 @@ test("install, configure and run a private notice preset through LexHub", async 
         expect(libraryWrites).toBe(before);
 
         // Change the baseline again before this tab retests its reapplied edit.
+        await openBuilderPage("Guardrails", other);
         await otherMinimum.fill("2");
+        await openBuilderPage("Instructions", other);
         await otherNote.fill(note);
+        await openBuilderPage("Test & Save", other);
         await testOther.click();
         await expect(second.getByRole("button", { name: "Save private version" })).toBeEnabled();
         await button("Test example").click();
@@ -258,29 +395,46 @@ test("install, configure and run a private notice preset through LexHub", async 
     expect(committed).toBe(true);
     expect(libraryWrites).toBe(beforeLoss + 1);
     await expect(button("Save private version")).toBeEnabled();
-    await button("Describe changes").click();
+    if (!await task.isVisible()) await button("Describe changes").click();
     await task.fill("At least 4 days above the playbook limit.");
     await button("Review setup").click();
     const proposed = main.getByLabel("Proposed minimum days above the limit");
     await expect(proposed).toHaveValue("4");
     await proposed.fill("3");
     await expect(main.getByText("Manually adjusted")).toBeVisible();
-    await expect(minimum).toHaveCount(0);
+    if (inboxEnabled) await expect(minimum).toBeDisabled();
+    else await expect(minimum).toHaveCount(0);
     await button("Apply changes").click();
     await expect(minimum).toHaveValue("3");
     await expect(button("Save private version")).toBeDisabled();
     await expect(main.getByText(/would prepare a report/)).toHaveCount(0);
     await button("Test example").click();
     await expect(main.getByText(/Below the minimum/)).toBeVisible();
-    await main.getByLabel("Minimum days above the ceiling").fill("2");
+    await openBuilderPage("Guardrails");
+    await minimum.fill("2");
+    await openBuilderPage("Test & Save");
     await expect(button("Save private version")).toBeDisabled();
     await button("Test example").click();
     await expect(main.getByText(/would prepare a report/)).toBeVisible();
     await expect(main.getByText("Change from original (days) · 17")).toBeVisible();
+    if (inboxEnabled) {
+        await openBuilderPage("Visual Builder");
+        await expect(main.getByText(/last sample test, which would prepare a report/)).toBeVisible();
+        await expect(canvas.locator("button[data-on-path=true]")).toHaveCount(7);
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-passed-1440.png"), animations: "disabled" });
+        await openBuilderPage("Test & Save");
+    }
     await main.getByLabel("A schedule is missing").check();
     await expect(button("Save private version")).toBeDisabled();
     await button("Test example").click();
     await expect(main.getByText(/stopped at the missing schedule/)).toBeVisible();
+    if (inboxEnabled) {
+        await openBuilderPage("Visual Builder");
+        await expect(canvas.locator("button[data-on-path=true]")).toHaveCount(4);
+        await expect(canvas.locator("div[data-on-path=true]", { hasText: "No report" })).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("agent-canvas-stopped-1440.png"), animations: "disabled" });
+        await openBuilderPage("Test & Save");
+    }
     await expect(button("Save private version")).toBeDisabled();
     await main.getByLabel("A schedule is missing").uncheck();
     await button("Test example").click();
@@ -374,7 +528,6 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(inspect).toBeFocused();
     await page.setViewportSize({ width: 1440, height: 950 });
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
-    const nav = page.getByRole("navigation", { name: "Agents sections" });
     if (inboxEnabled) {
         const decision = inbox.getByRole("link", { name: /Review decision/ });
         await expect(decision).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
@@ -422,11 +575,33 @@ test("install, configure and run a private notice preset through LexHub", async 
         await expect(button("Stop run")).toBeVisible();
         await page.goBack();
         await expect(inbox).toBeVisible();
-        await nav.getByRole("link", { name: "Overview" }).click();
+        const shot = (name: string) => page.screenshot({ path: test.info().outputPath("agent-sidebar-" + name + ".png"), animations: "disabled" });
+        for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 844 });
+            await expect(nav).toBeHidden();
+            expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            await page.getByRole("button", { name: "Open sidebar" }).click();
+            await expect(nav.getByRole("link", { name: "Resources" })).toBeInViewport();
+            await shot(String(width));
+            await nav.getByRole("link", { name: "Agent Inbox" }).click();
+            await expect(nav).toBeHidden();
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(nav).toBeVisible();
+        await shot("1440");
+        await page.evaluate(() => document.documentElement.classList.add("dark"));
+        await shot("1440-dark");
+        await page.evaluate(() => document.documentElement.classList.remove("dark"));
+        await page.getByRole("button", { name: "Close sidebar" }).click();
+        await expect(nav.getByRole("link", { name: "Tasks & Runs" })).toBeInViewport();
+        await shot("rail");
+        await page.getByRole("button", { name: "Open sidebar" }).click();
+        await expect(nav.getByText("Agent Inbox")).toBeVisible();
+        await button("New task").click();
     }
     await expect(main.getByRole("link", { name: /Contract Review.*Awaiting your review/ }).first()).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("agents-overview.png"), animations: "disabled" });
-    await nav.getByRole("link", { name: "Runs", exact: true }).click();
+    await nav.getByRole("link", { name: inboxEnabled ? "Tasks & Runs" : "Runs", exact: true }).click();
     await button("Needs review").click();
     const activitySearch = main.getByRole("searchbox", { name: "Search by Matter, agent or status" });
     await activitySearch.fill("Contract Review");
@@ -465,6 +640,35 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(page).toHaveURL(run, { timeout: 30000 });
     await expect(main.getByText(/Stopped · Attempt/)).toBeVisible();
     await hub.click();
+    if (catalogEnabled) {
+        await catalogNav.getByRole("link", { name: "Installed" }).click();
+        await expect(listingTitle("Installed")).toBeVisible();
+        await expect(main.getByText(/Setup version 1/)).toBeVisible();
+        await expect(main.getByText(/Supplier notice/)).toHaveCount(0);
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await button("Remove").click();
+            await expect(button("Cancel")).toBeFocused();
+            expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            await page.screenshot({ path: test.info().outputPath("agent-lexhub-installed-" + width + ".png"), animations: "disabled" });
+            await button("Cancel").click();
+            await expect(button("Remove")).toBeFocused();
+        }
+        await button("Remove").click();
+        await button("Confirm removal").click();
+        await expect(main.getByText("You haven’t added any agents.")).toBeVisible();
+        // Adding it again restores the setup. The Matter's own copy and runs never depended on it.
+        await link("Browse agents").click();
+        await button("Add to My Agents · Contract Review").click();
+        await expect(main.getByText("Setup version 1")).toBeVisible();
+        await button("Remove").click();
+        await button("Confirm removal").click();
+        await expect(main.getByText("Not added")).toBeVisible();
+        await expect(listingTitle("Contract Review")).toBeFocused();
+        await page.goto(run, { waitUntil: "domcontentloaded" });
+        await expect(main.getByText(/Stopped · Attempt/)).toBeVisible({ timeout: 60000 });
+        return;
+    }
     await link("Installed").click();
     // Discover also has a Remove button. Wait for the destination before opening its confirmation.
     await expect(main.getByRole("heading", { name: "Installed in this workspace" })).toBeVisible();

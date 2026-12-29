@@ -40,8 +40,8 @@ export function RunRow({ row, children }: { row: LibraryRun; children?: React.Re
 
 // Searches the server-authorized window only. Keep the query mounted during refresh,
 // but never retain a previous response in local state.
-export function ActivityWorkspace({ data, pending, refresh, failed }: {
-    data?: AgentLibrary; pending: boolean; refresh: () => void; failed: boolean;
+export function ActivityWorkspace({ title, data, pending, refresh, failed }: {
+    title: string; data?: AgentLibrary; pending: boolean; refresh: () => void; failed: boolean;
 }) {
     const [search, setSearch] = useState("");
     const [reviewOnly, setReviewOnly] = useState(false);
@@ -50,7 +50,7 @@ export function ActivityWorkspace({ data, pending, refresh, failed }: {
     const filtered = rows.filter(row => (!reviewOnly || row.pending) &&
         [row.matter, agentName(row), activityLabel(row)].join(" ").toLowerCase().includes(query));
     return <section className="space-y-5">
-        <AgentPageIntro title={pending ? "Approvals" : "Runs"} description={pending
+        <AgentPageIntro title={title} description={pending
             ? "Review private results before sharing. The next ten decisions appear in deadline order."
             : "Reopen your ten latest runs across Matters and check their progress."}>
             <AgentSearch label="Search by Matter, agent or status" value={search} onChange={setSearch} />

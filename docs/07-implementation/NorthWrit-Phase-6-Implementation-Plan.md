@@ -211,7 +211,7 @@ All 23 allocations retain their [feature priorities](NorthWrit-Feature-Dispositi
 | 6D · Libraries, Packs, identity and Word | — | AS04, AS06, CN03, CU04, DR05, SA10 | CN06 |
 | 6E · Routines and intake | — | AG06, AG07, AG08 | AG12, AG13 |
 
-Keep visual Flow Builder AG14 and a public marketplace in the post-pilot backlog. Select further specialists and presets using measured pilot needs.
+Keep free-form flow building (AG14) and a public marketplace in the post-pilot backlog. The [Visual Builder](NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b8--visual-builder--ag05-and-ag14) shows and edits the fixed Contract Review only. Select further specialists and presets using measured pilot needs.
 
 ## Verification and release handoff
 

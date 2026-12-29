@@ -65,7 +65,11 @@ exports.runConnectedMatter = async function ({ repo, work, webPort, apiUrl, fixt
     let build, server, browser;
     const webUrl = `http://127.0.0.1:${webPort}`;
     const childEnv = { PATH: process.env.PATH, NODE_ENV:production ? 'production' : 'development', API_BASE_URL:apiUrl, SENTRY_DISABLED:'true', NEXT_PUBLIC_SENTRY_DISABLED:'true', NEXT_TELEMETRY_DISABLED:'1', TMPDIR:work };
-    if (library && !team && process.env.NEXT_PUBLIC_AGENT_INBOX === '1') childEnv.NEXT_PUBLIC_AGENT_INBOX = '1';
+    // Both journeys cover the workspace with its build switches on and off.
+    for (const name of library ? ['NEXT_PUBLIC_AGENT_INBOX', 'NEXT_PUBLIC_LEXHUB_CATALOG'] : []) {
+        if (process.env[name] === '1') childEnv[name] = '1';
+    }
+    if (library) console.log('Web build switches: ' + (Object.keys(childEnv).filter(name => /AGENT_INBOX|LEXHUB/.test(name)).join(', ') || 'none'));
     const next = path.join(app, 'node_modules/next/dist/bin/next');
     const spawnNext = args => {
         const log = fs.openSync(logFile, 'a', 0o600);

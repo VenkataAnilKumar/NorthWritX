@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NorthWritApiError } from "@/app/lib/northwritApi";
 import LexHubPage from "../lexhub/page";
-import AgentWorkspacePage from "./page";
+import AgentsPage from "./page";
+import { useNavPanelContent } from "@/app/components/agents/lobehub/NavPanel/registry";
 
 const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), read: vi.fn(), write: vi.fn(), push: vi.fn(), list: vi.fn(), workspace: vi.fn(), account: vi.fn(), retry: vi.fn(), more: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), useSearchParams: () => mocks.params }));
@@ -17,12 +18,18 @@ vi.mock("@/app/lib/userFacingError", () => ({ userFacingApiError: () => "Workspa
 vi.mock("@/app/hooks/usePaginatedProjects", () => ({ usePaginatedProjects: mocks.list }));
 vi.mock("@/app/contexts/WorkspaceContext", () => ({ useWorkspace: () => ({ workspaceId: mocks.workspace(), accountId: mocks.account() }) }));
 vi.mock("@/app/contexts/UserProfileContext", () => ({ useUserProfile: () => ({ profile: { displayName: "Avery" } }) }));
+// Stands in for the main sidebar, which shows the menu the page provides.
+function PanelHost() {
+    return <aside>{useNavPanelContent()?.node}</aside>;
+}
+const AgentWorkspacePage = () => <><PanelHost /><AgentsPage /></>;
 const projects = [{ id: "a", name: "Purchase", access_role: "editor" }, { id: "b", name: "Dispute", access_role: "viewer" }];
 const empty = { recent: [], pending: [], pending_count: 0, sources: [], installed: [], versions: [], memo_project: null };
 const installed = { ...empty, installed: ["contract-notice@1"] };
 afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "0");
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "0");
     vi.resetAllMocks();
     mocks.params = new URLSearchParams();
     mocks.read.mockResolvedValue(empty);
@@ -867,6 +874,228 @@ it("keeps the inbox opt-in and leaves LexHub and explicit overview links intact"
     expect(screen.getByRole("link", { name: "Agent Inbox" })).toHaveAttribute("href", "/agents?view=inbox");
 });
 
+it("lists only delivered sections in the sidebar and counts each pending decision once", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.read.mockResolvedValue({ ...empty, pending: [pendingReview], pending_count: 3 });
+    render(<AgentWorkspacePage />);
+    const sidebar = screen.getByRole("navigation", { name: "Agents sections" });
+    expect(await within(sidebar).findByText("3")).toBeVisible();
+    expect(within(sidebar).getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
+        ["/agents?view=inbox", "Agent Inbox"], ["/agents?view=mine", "My Agents"], ["/agents?view=builder", "Agent Builder"],
+        ["/agents?view=teams", "Legal Teams"], ["/agents?view=runs", "Tasks & Runs"], ["/agents?view=approvals", "Approvals3"],
+        ["/agents?view=resources", "Resources"],
+    ]);
+    expect(within(sidebar).getByRole("link", { name: "Agent Inbox" })).toHaveAttribute("aria-current", "page");
+    expect(within(sidebar).getByRole("link", { name: "Approvals" })).toHaveAccessibleDescription("3 pending");
+    expect(screen.getAllByRole("navigation", { name: "Agents sections" })).toHaveLength(1);
+});
+
+it.each([
+    ["runs", "Tasks & Runs", "Tasks & Runs"], ["approvals", "Approvals", "Approvals"],
+    ["teams", "Legal Teams", "Contract Review team"], ["resources", "Resources", "Resources"],
+])("opens the existing %s link from the sidebar", async (view, label, heading) => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", view);
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+    const current = screen.getByRole("navigation", { name: "Agents sections" }).querySelectorAll("[aria-current]");
+    expect([...current].map(el => el.textContent)).toEqual([label]);
+});
+
+it("keeps one set of team choices across member pages and carries it into the Matter", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const replace = vi.spyOn(window.history, "replaceState");
+    try {
+        mocks.params = new URLSearchParams("view=teams");
+        const view = render(<AgentWorkspacePage />);
+        const open = (tab: string) => {
+            mocks.params = new URLSearchParams(tab ? "view=teams&tab=" + tab : "view=teams");
+            view.rerender(<AgentWorkspacePage />);
+        };
+        const tabs = within(screen.getByRole("navigation", { name: "Team members" }));
+        expect(tabs.getAllByRole("link").map(el => el.textContent)).toEqual(["Team settings", "Master Agent",
+            "Evidence Review", "Contract Review", "Work Product Drafting", "Term Review"]);
+        expect(within(screen.getByRole("region", { name: "Members" })).getAllByRole("listitem")).toHaveLength(6);
+        expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=full-terms-3");
+        expect(replace).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByLabelText("Maximum preparation attempts"), { target: { value: "2" } });
+        expect(screen.getByText("2 attempts are used")).toBeVisible();
+
+        within(screen.getByRole("region", { name: "Members" })).getByRole("link", { name: "Work Product Drafting" }).focus();
+        open("drafting");
+        expect(screen.queryByRole("region", { name: "Members" })).toBeNull();
+        expect(screen.getByRole("heading", { name: "Work Product Drafting" })).toHaveFocus();
+        fireEvent.change(screen.getByLabelText("Drafting specialist"), { target: { value: "findings-drafting@1" } });
+        expect(screen.getByRole("heading", { name: "Findings Drafting" })).toBeVisible();
+        expect(screen.getByText("A private draft report without suggested wording.")).toBeVisible();
+        expect(replace).toHaveBeenLastCalledWith(null, "", "/agents?view=teams&tab=drafting&team=findings-terms-2");
+
+        tabs.getByRole("link", { name: "Term Review" }).focus();
+        open("critic");
+        expect(tabs.getByRole("link", { name: "Term Review" })).toHaveFocus();
+        fireEvent.change(screen.getByLabelText("Review specialist"), { target: { value: "completeness-critic@1" } });
+        expect(screen.getByText(/or you report a missing schedule/)).toBeVisible();
+        expect(tabs.getByRole("link", { name: "Completeness Review" })).toHaveAttribute("aria-current", "page");
+
+        open("evidence");
+        expect(screen.getByRole("heading", { name: "Evidence Review" })).toBeVisible();
+        expect(screen.queryByRole("combobox")).toBeNull();
+
+        open("");
+        expect(screen.getByLabelText("Maximum preparation attempts")).toHaveValue("2");
+        expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=findings-complete-2");
+        expect(within(screen.getByRole("region", { name: "Dispute" })).queryByText("Start Contract Review")).toBeNull();
+        expect(mocks.write).not.toHaveBeenCalled();
+    } finally {
+        replace.mockRestore();
+    }
+});
+
+it("restores a team from its link and replaces an invalid one with the default", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=teams&tab=critic&team=findings-complete-1");
+    const view = render(<AgentWorkspacePage />);
+    expect(screen.getByLabelText("Review specialist")).toHaveValue("completeness-critic@1");
+    expect(screen.queryByRole("alert")).toBeNull();
+    view.unmount();
+    mocks.params = new URLSearchParams("view=teams&tab=unknown&team=findings-auto-9");
+    render(<AgentWorkspacePage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("This team link isn’t valid. The default team is shown.");
+    expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=full-terms-3");
+    fireEvent.change(screen.getByLabelText("Maximum preparation attempts"), { target: { value: "1" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("The only attempt is used")).toBeVisible();
+});
+
+it("gives the sidebar back when the page closes and never takes it for LexHub", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const { rerender } = render(<AgentWorkspacePage />);
+    expect(screen.getByRole("complementary")).toContainElement(screen.getByRole("navigation", { name: "Agents sections" }));
+    rerender(<><PanelHost /><LexHubPage /></>);
+    expect(await screen.findByRole("navigation", { name: "LexHub sections" })).toBeVisible();
+    expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
+});
+
+const catalogLink = (query: string) => {
+    mocks.params = new URLSearchParams(query);
+    return <><PanelHost /><LexHubPage /></>;
+};
+
+it("lists only delivered LexHub sections and opens older links in Agents", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const view = render(catalogLink(""));
+    const nav = within(screen.getByRole("complementary")).getByRole("navigation", { name: "LexHub sections" });
+    expect(within(nav).getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
+        ["/lexhub?view=agents", "Agents"], ["/lexhub?view=skills", "Legal Skills"], ["/lexhub?view=installed", "Installed"]]);
+    expect(screen.getAllByRole("navigation", { name: "LexHub sections" })).toHaveLength(1);
+    for (const query of ["", "view=discover", "view=agents", "view=mcp"]) {
+        view.rerender(catalogLink(query));
+        expect(await screen.findByRole("article", { name: "Contract Review" })).toBeVisible();
+        expect(nav.querySelector("[aria-current]")).toHaveTextContent("Agents");
+    }
+    // Agents keeps its own menu when only this switch is on.
+    mocks.params = new URLSearchParams();
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
+});
+
+it("adds an agent once, opens its page and lets the reader remove it there", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const view = render(catalogLink("view=agents"));
+    const add = await screen.findByRole("button", { name: "Add to My Agents · Contract Review" });
+    mocks.write.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(add);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(mocks.push).not.toHaveBeenCalled();
+    mocks.write.mockResolvedValueOnce({ ...installed, versions: [{ name: "Supplier", revision: 3, minimum_days: 1 }] });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/lexhub?view=agents&item=contract-notice%401"));
+    expect(mocks.write).toHaveBeenCalledTimes(2);
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "install", resource: "contract-notice@1" });
+    expect(screen.getByText("Added")).toBeVisible();
+
+    view.rerender(catalogLink("view=agents&item=contract-notice@1"));
+    const heading = screen.getByRole("heading", { name: "Contract Review", level: 2 });
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Choose a Matter" })).toHaveAttribute("href", "/agents?view=overview&start=contract");
+    expect(screen.getByText("Setup version 3")).toBeVisible();
+    expect(screen.queryByText(/Supplier/)).toBeNull();
+    expect(screen.getByRole("region", { name: "Notice comparison example" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    mocks.write.mockResolvedValueOnce(empty);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+    expect(await screen.findByText("Not added")).toBeVisible();
+    expect(heading).toHaveFocus();
+    expect(mocks.write).toHaveBeenLastCalledWith("firm", { action: "remove", resource: "contract-notice@1" });
+});
+
+it("explains a legal skill without offering to add it and keeps the search on the way back", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    const view = render(catalogLink("view=skills"));
+    const search = await screen.findByRole("searchbox", { name: "Search legal skills" });
+    fireEvent.change(search, { target: { value: "NOTICE-REPORT@1" } });
+    expect(screen.getByRole("link", { name: "Notice period comparison" })).toHaveAttribute("href", "/lexhub?view=skills&item=notice-report%401");
+    view.rerender(catalogLink("view=skills&item=notice-report@1"));
+    expect(screen.getByRole("heading", { name: "Notice period comparison", level: 2 })).toHaveFocus();
+    expect(screen.getByText(/Evidence Review checks both pinned excerpts/)).toBeVisible();
+    expect(screen.getByText("Requires Matter edit access. No external actions.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Contract Review" })).toHaveAttribute("href", "/lexhub?view=agents&item=contract-notice%401");
+    expect(screen.queryByRole("button", { name: /Add/ })).toBeNull();
+    view.rerender(catalogLink("view=skills"));
+    expect(screen.getByRole("searchbox")).toHaveValue("NOTICE-REPORT@1");
+    view.rerender(catalogLink("view=agents"));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it.each(["view=agents&item=research-ai@1", "view=skills&item=research@2", "view=agents&item=unknown@1"])(
+    "shows the same unavailable page for a restricted or unknown listing at %s", async query => {
+        vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+        render(catalogLink(query));
+        expect(await screen.findByRole("heading", { name: "This listing isn’t available" })).toBeVisible();
+        expect(screen.queryByText(/Research|Ontario|pilot/)).toBeNull();
+    });
+
+it("offers the memo to its pilot and shows installed setup status without private names", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LEXHUB_CATALOG", "1");
+    mocks.read.mockResolvedValue({ ...installed, memo_project: "pilot", draft: builderDraft,
+        recent: [{ agent: "contract", matter: "Purchase" }] });
+    const view = render(catalogLink("view=agents"));
+    expect(await screen.findByRole("button", { name: "Add to My Agents · Research Memo" })).toBeEnabled();
+    view.rerender(catalogLink("view=skills&item=research@2"));
+    expect(screen.getByRole("heading", { name: "Ontario email formation", level: 2 })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Notice comparison example" })).toBeNull();
+    view.rerender(catalogLink("view=installed"));
+    const list = within(screen.getByRole("region", { name: "Your agents" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByText(/Setup draft, not saved as a version/)).toBeVisible();
+    expect(list.getByRole("link", { name: "Configure preset" })).toHaveAttribute("href", "/agents?view=builder");
+    expect(screen.queryByText(/Purchase|Supplier/)).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Supplier" } });
+    expect(screen.getByText("No matching installed agents.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    mocks.write.mockResolvedValueOnce(empty);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+    expect(await screen.findByRole("link", { name: "Browse agents" })).toHaveAttribute("href", "/lexhub?view=agents");
+    expect(screen.getByRole("heading", { name: "Installed" })).toHaveFocus();
+});
+
+it("keeps the original section names and header navigation when the switch is off", async () => {
+    mocks.params.set("view", "runs");
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("heading", { name: "Runs" })).toBeVisible();
+    expect(screen.getByRole("complementary")).toBeEmptyDOMElement();
+    const nav = within(screen.getByRole("navigation", { name: "Agents sections" }));
+    expect(nav.getAllByRole("link").map(el => el.textContent)).toEqual(
+        ["Overview", "My Agents", "Agent Builder", "Teams", "Runs", "Approvals", "Resources"]);
+});
+
 it("merges the two authorized windows once in deadline order and searches only loaded activity", async () => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
     const memo = { ...pendingReview, id: "m", matter: "Beacon", agent: "memo", review_until: "2099-01-23T01:00:00Z" };
@@ -1041,10 +1270,119 @@ it.each([
     expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("9");
     fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    expect(screen.getByRole("heading", { name: "Instructions" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Test the example" })).toHaveAttribute("href", "/agents?view=builder&section=test");
     expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue(days);
     expect(screen.getByLabelText("Drafting specialist")).toHaveValue(drafting);
     expect((screen.getByLabelText(/Include change from/) as HTMLInputElement).checked).toBe(comparison);
     expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("shows one Builder page at a time and keeps unsaved edits between them", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=builder");
+    mocks.read.mockResolvedValue(installed);
+    const view = render(<AgentWorkspacePage />);
+    const open = (section: string) => {
+        mocks.params = new URLSearchParams("view=builder&section=" + section);
+        view.rerender(<AgentWorkspacePage />);
+    };
+    expect(await screen.findByRole("heading", { name: "Instructions" })).toBeVisible();
+    const pages = within(screen.getByRole("group", { name: "Agent Builder" }));
+    expect(pages.getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
+        ["/agents?view=builder&section=visual", "Visual Builder"], ["/agents?view=builder&section=instructions", "Instructions"], ["/agents?view=builder&section=knowledge", "Knowledge"],
+        ["/agents?view=builder&section=skills", "Skills"], ["/agents?view=builder&section=guardrails", "Guardrails"],
+        ["/agents?view=builder&section=test", "Test & Save"],
+    ]);
+    const current = () => [...screen.getByRole("navigation", { name: "Agents sections" }).querySelectorAll("[aria-current]")]
+        .map(el => el.textContent);
+    expect(current()).toEqual(["Instructions"]);
+    fireEvent.change(screen.getByRole("textbox", { name: "Preset name" }), { target: { value: "Supplier" } });
+    expect(screen.queryByRole("textbox", { name: "Minimum days above the ceiling" })).toBeNull();
+
+    open("guardrails");
+    expect(current()).toEqual(["Guardrails"]);
+    expect(screen.queryByRole("textbox", { name: "Preset name" })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Minimum days above the ceiling" }), { target: { value: "2" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Maximum preparation attempts" }), { target: { value: "4" } });
+    expect(screen.getByText("You decide what is shared")).toBeVisible();
+
+    open("skills");
+    fireEvent.change(screen.getByRole("combobox", { name: "Review specialist" }), { target: { value: "completeness-critic@1" } });
+
+    open("knowledge");
+    expect(screen.getAllByText("Required")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Include change from/ }));
+
+    open("test");
+    fireEvent.click(screen.getByRole("button", { name: "Test example" }));
+    expect(mocks.write).toHaveBeenCalledWith("firm", expect.objectContaining({ action: "test", input: expect.objectContaining({
+        name: "Supplier", minimum_days: 2, workflow: { instructions: "", team: { drafting: "work-product-drafting@1",
+            critic: "completeness-critic@1", max_passes: 4, comparison: "notice-change@1" } },
+    }) }));
+});
+
+it("edits a review from its steps on the canvas", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    mocks.params = new URLSearchParams("view=builder&section=visual");
+    mocks.read.mockResolvedValue(installed);
+    const view = render(<AgentWorkspacePage />);
+    const canvas = within(await screen.findByRole("group", { name: "Contract Review steps" }));
+    const steps = () => canvas.getAllByRole("button").filter(el => el.hasAttribute("aria-pressed"));
+    expect(steps().map(el => el.querySelector("span > span")?.textContent)).toEqual(["Matter evidence", "Evidence Review",
+        "Contract Review", "Report rule", "Work Product Drafting", "Term Review", "Your decision"]);
+    expect(screen.getByText(/Test the example to see which path/)).toBeVisible();
+
+    fireEvent.click(canvas.getByRole("button", { name: /Report rule/ }));
+    const panel = within(screen.getByRole("region", { name: "Report rule" }));
+    expect(panel.getByRole("heading")).toHaveFocus();
+    fireEvent.change(panel.getByLabelText("Minimum days above the ceiling"), { target: { value: "2" } });
+    expect(canvas.getByText("Under 2 days above limit")).toBeInTheDocument();
+    fireEvent.change(panel.getByLabelText("Minimum days above the ceiling"), { target: { value: "0" } });
+    expect(canvas.queryByText("No report")).toBeNull();
+    fireEvent.change(panel.getByLabelText("Minimum days above the ceiling"), { target: { value: "2" } });
+
+    fireEvent.click(canvas.getByRole("button", { name: /Term Review/ }));
+    const critic = within(screen.getByRole("region", { name: "Term Review" }));
+    expect(critic.queryByLabelText("Drafting specialist")).toBeNull();
+    fireEvent.change(critic.getByLabelText("Review specialist"), { target: { value: "completeness-critic@1" } });
+    expect(canvas.getByText("Schedule missing")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close step" }));
+    expect(canvas.getByRole("button", { name: /Completeness Review/ })).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "Completeness Review" })).toBeNull();
+
+    mocks.params = new URLSearchParams("view=builder&section=guardrails");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("2");
+    expect(mocks.write).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+});
+
+it("links the test page to the settings that block it", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=builder&section=test");
+    mocks.read.mockResolvedValue(installed);
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("link", { name: "Name the preset" })).toHaveAttribute("href", "/agents?view=builder&section=instructions");
+    expect(screen.getByRole("button", { name: "Test example" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Minimum days above the ceiling"), { target: { value: "two" } });
+    expect(screen.getByRole("link", { name: "Correct the minimum days" })).toHaveAttribute("href", "/agents?view=builder&section=guardrails");
+});
+
+it("falls back to Instructions, and lists no Builder pages before Contract Review is installed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=builder&section=tools");
+    mocks.read.mockResolvedValueOnce(installed);
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("heading", { name: "Instructions" })).toBeVisible();
+    fireEvent.change(screen.getByRole("combobox", { name: "Builder page" }), { target: { value: "skills" } });
+    expect(mocks.push).toHaveBeenCalledWith("/agents?view=builder&section=skills");
+    view.unmount();
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("link", { name: "Open LexHub" })).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Agent Builder" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Agent Builder" })).toHaveAttribute("aria-current", "page");
 });
 
 it("protects an edited description and rejects unsupported instructions added to a suggestion", async () => {

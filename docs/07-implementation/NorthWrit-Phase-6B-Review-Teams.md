@@ -8,7 +8,7 @@ On December 23, 2026 we reviewed [Harvey Agents](https://www.harvey.ai/platform/
 
 ## Design
 
-[Agents → Teams](../guides/user-guide.md#choose-a-contract-review-team) carries only the role choices and attempt limit into the Matter. An editor confirms the draft revision, original agreement, operative amendment and owned playbook rule. The coordinator, evidence and contract checks stay fixed. The team applies to this run. Changing an assignment before submission creates a new request identity.
+[Agents → Teams](../guides/user-guide.md#choose-a-contract-review-team) carries only the role choices and attempt limit into the Matter. An editor confirms the draft revision, original agreement, operative amendment and owned playbook rule. The coordinator, evidence and contract checks stay fixed. The team applies to this run. With the inbox flag on, [Legal Teams](NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b9--legal-teams--as05-and-ag10) offers the same choices with a page for each member. Changing an assignment before submission creates a new request identity.
 
 | Decision | Default | Alternative |
 | --- | --- | --- |

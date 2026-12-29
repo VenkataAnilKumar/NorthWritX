@@ -1,6 +1,6 @@
 # NorthWrit user guide
 
-Navigation updated December 27, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
+Navigation updated December 27, 2026. The original capability baseline was reviewed November 14, 2026 against `7c08dba`. Matter, contract review, research and approval steps were updated December 29, 2026 from the source at `78adcf0e`. This guide describes existing application surfaces. Available models, tools and content depend on your account, workspace and instance configuration. The [product catalogue](../02-product/NorthWrit-Product-Catalogue.md) explains capabilities and limitations; the [proposed journeys](../04-specs/Northwrit_User-Journeys.md) describe future legal workflows.
 
 ## Navigation
 
@@ -8,7 +8,9 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. If your workspace opens **Agent Inbox**, pending decisions appear first in deadline order. Search covers the next ten decisions and the ten latest runs. A run in both lists appears once. The Approvals count covers all pending decisions. Choose **Review decision** to open the exact run in its Matter. Opening the run leaves it private.
+Select **Agents** below **Workflows**. If your workspace has the Agents sidebar, the main menu changes to **Agent Inbox**, **My Agents**, **Agent Builder**, **Legal Teams**, **Tasks & Runs** and **Approvals**, with **Resources** at the bottom. Select the back arrow next to **Agents** to return to the main menu, which opens **Assistant**. Settings, Administration and the account menu stay at the bottom. On a phone, select **Open sidebar** to see the sections. **Tasks & Runs** is the view this guide calls **Runs**. **Legal Teams** replaces **Teams**. **New task** opens **Overview**, which has no sidebar entry. To open LexHub, select **Explore LexHub** at the bottom of the page or go back to the main menu.
+
+If your workspace opens **Agent Inbox**, pending decisions appear first in deadline order. Search covers the next ten decisions and the ten latest runs. A run in both lists appears once. The Approvals count covers all pending decisions. Choose **Review decision** to open the exact run in its Matter. Opening the run leaves it private.
 
 For a pending Contract Review, choose **View finding** to compare the original notice period, the amendment and the playbook limit. The change from the original and the excess over the limit answer different questions. For example, going from 30 to 47 days adds 17 days and exceeds a 45-day limit by 2 days.
 
@@ -41,6 +43,8 @@ Open **Agents → Resources** and use **Search skills and procedures**. Try `pin
 4. Select **Review contract notice**, choose your playbook rule and paste both notice sentences. Select **Preview notice finding**, check the evidence and team, then **Confirm and prepare privately**.
 5. Select **Open review in Agents**. Expand **Assistant handoff** for specialist versions and **Review history** for the result. Read the cited sources before sharing. These checks cannot determine which amendment governs.
 
+If your workspace has the Agents sidebar, open **Legal Teams** instead. **Team settings** lists the members, the attempt limit and when work stops. Select a member to see what it receives and passes on. Change the drafting or review role on that member’s page, then return to **Team settings** and select **Choose a Matter**. Your choices stay in the page address, so you can reload or bookmark them.
+
 If preparation is interrupted, use **Retry preparation** while attempts remain. If the report is withheld, check the inputs and start a new review. Saving to the Matter and submitting for Folio approval are separate decisions.
 
 ### Resume a private review
@@ -56,6 +60,7 @@ Choose **Refresh activity** to check for changes. The list also refreshes when y
 ### Install and reuse a starter
 
 1. Open **LexHub → Discover**. Search for **Contract Review** and expand **How it works and what it needs**. Open each sample clause to compare the agreement, amendment and playbook limit. The Ontario Research Memo is available only to the configured pilot reviewer.
+   If your workspace has the LexHub sidebar, open **LexHub → Agents** and select **Contract Review** instead. Its page shows what it needs, how it works and the same sample clauses. **Legal Skills** explains the procedure it follows. After you add it, the page shows your setup and a **Remove** button.
 2. Select **Add to My Agents** and open **My Agents**. This saves a personal shortcut in the current workspace. It grants no document access and starts no job. You can also start directly inside a Matter.
 3. Choose **Configure preset** or open **Agents → Agent Builder**. Name your workflow and add any private reviewer instructions. For example, “Confirm the notice address before sharing.” Only the reviewer sees this reminder. Leave out confidential details.
 4. [Describe the review](#describe-a-notice-review) or set the minimum excess manually. Choose the drafting and review specialists and decide whether to **Include change from the original notice period**. Select **Save private draft** to continue later in the same workspace. The heading shows **Private draft** when the save succeeds. **Unsaved changes** means you still need to save or test your edits.
@@ -68,7 +73,9 @@ Owners and editors can use agents. Viewers can open the Matter and need editor a
 
 ### Describe a notice review
 
-In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes**. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
+If your workspace has the Agents sidebar, Agent Builder has six pages: **Visual Builder**, **Instructions**, **Knowledge**, **Skills**, **Guardrails** and **Test & Save**. Select them in the sidebar, or from the page list on a phone. **Visual Builder** shows how the review runs. Select a step to change its settings. After you test the example, the steps it reached are highlighted. You cannot add or move steps. Your edits are kept as you move between pages. Closing or reloading the tab before you save loses them.
+
+In **Agents → Agent Builder**, open the installed **Contract Review** starter. Open **Describe changes** if the description is hidden. Select **Use example** or enter one supported sentence per setting. Separate sentences with periods.
 
 In the local Builder evaluation, the empty description offers three examples instead of **Use example**. **Flag supplier exceptions** suggests a two-day minimum and findings only. **Draft wording for any excess** suggests a one-day minimum and proposed language. **Compare every amendment** removes the minimum and includes the change from the original. Selecting an example fills the editor. Clear the text to see all three again.
 
@@ -102,9 +109,11 @@ A local Ollama or OpenAI-compatible model requires instance configuration and a 
 
 ## Organize work in Matters
 
-Open Matters to create or select a matter, organize files/folders and use project conversations or reviews. Check the project access/sharing settings for the intended collaborators. A project can provide context for a conversation, but the complete proposed Matter workspace and its legal metadata are future work.
+Open Matters to create or select a matter. Each Matter has **Overview**, **Documents**, **Conversations**, **Reviews** and **Drafts**. Owners and editors also see **Agents**. **Research** appears only when an operator has configured it for that Matter.
 
-Keep separate evaluation projects for separate synthetic matters. If a project or file is unavailable, ask an authorized owner to check sharing rather than copying the material into a broader workspace.
+A Matter can record the client name, jurisdiction and status (open, on hold or closed). These fields describe the work; they do not change who has access. Check the access and sharing settings for the intended collaborators.
+
+Use a separate Matter for each evaluation. If a Matter or file is unavailable, ask an authorized owner to check sharing rather than copying the material into a broader workspace.
 
 ## Add and inspect documents
 
@@ -120,9 +129,11 @@ When comparing an agreement and amendments, attach every relevant file to the sa
 
 With Ollama and web search off, attach the documents, ask one focused question, and add **Cite the exact passage for each answer.** NorthWrit returns quoted evidence when it can verify a matching passage from every selected file. If an attachment does not contain the answer, select only the relevant files or narrow the question.
 
+If your organization has Shield configured, Matter conversations accept only the approved Matter, model and two selected document versions. Other requests in that organization's Matters are refused. Ask your administrator which Matter and documents to use.
+
 Supported streams can reconnect while their server-owned run exists. Use the explicit Stop control when you intend to cancel; closing a tab or losing the connection does not necessarily stop generation. Recent activity provides saved conversations and other recent work; it is not the Word conversation list.
 
-Optional web search is controlled under Settings → Features and applies to Assistant/project chats. CourtListener can be connected for US case law. These tools do not establish Canadian legal coverage or the planned Verified/Unverified/Contradicted/Unavailable CiteCheck workflow. See [web search](../engineering/web-search.md) and [CourtListener](../engineering/courtlistener.md).
+Optional web search is controlled under Settings → Features and applies to Assistant/project chats. CourtListener can be connected for US case law. These tools do not provide Canadian legal coverage or a CiteCheck result. For the separate pilot, see [Research Ontario electronic contract law](#research-ontario-electronic-contract-law). See [web search](../engineering/web-search.md) and [CourtListener](../engineering/courtlistener.md).
 
 ## Review documents in a table
 
@@ -134,7 +145,47 @@ Review chat and generation have different permissions and execution paths. The s
 
 Open Library → Playbooks to author rules or import a supported negotiation guide. Inspect compiled rules, preferred/fallback positions and source references before running a contract review. Manually authored rules do not have imported source references. Reviews retain saved-rule snapshots, so editing a playbook is distinct from rerunning a review.
 
-Inspect proposed document edits and accept/reject them deliberately in the applicable editor/client. Existing drafting tools do not establish the proposed Folio reviewer-approval workflow. See [playbooks](../engineering/playbooks.md).
+Inspect proposed document edits and accept/reject them deliberately in the applicable editor/client. Accepting an edit is not an approval. See [playbooks](../engineering/playbooks.md).
+
+### Save a draft in a Matter
+
+Open **Matters → Drafts** and choose **New draft**. Add the text, scope and assumptions, then attach the exact document versions it relies on. Each save creates a new revision. If your session is interrupted, look under **Private recovery copies** and choose **Recover edits**. Only you can see those copies, and they expire after 24 hours.
+
+### Check a contract notice period
+
+This pilot compares one notice period with one playbook limit. It uses fixed rules, not a model.
+
+1. Save a draft with the agreement and its amendment attached as sources. You need Matter editor access and must own the playbook.
+2. Under **Contract Intelligence**, choose **Review contract notice**. Select the playbook, the rule, the original agreement and the operative amendment. You decide which amendment governs.
+3. Paste each full notice sentence exactly as it appears, such as “The notice period is 30 days.” The rule must read “The notice period must not exceed 45 days.” Other wording is rejected.
+4. Choose **Preview notice finding** and check both passages against the limit.
+5. Choose **Prepare private report** to review it privately first, or **Save draft review report** to share it with the Matter's readers.
+
+For a guided version, see [Choose a Contract Review team](#choose-a-contract-review-team).
+
+### Approve and export a notice report
+
+1. The Matter owner opens the saved report, finds **Folio review** and chooses **Manage Matter reviewer**. The reviewer must be a Matter editor or owner and cannot approve a revision they wrote.
+2. An owner or editor chooses **Submit revision** (the button includes the revision number).
+3. The reviewer chooses **Approve revision** (also numbered) or **Request changes** with a reason. To correct a report, save a new revision and submit that one.
+4. After approval, choose **Export approved DOCX**. If a cited source or the selected rule changes, the approval no longer applies and the export is blocked. Run a new notice review to refresh the evidence.
+
+Folio review covers notice reports only. Other drafts export as **DRAFT — NOT APPROVED**.
+
+### Record whether a source supports a claim
+
+Open a saved draft and choose **Review contract claims**. Copy the claim from the draft, select its pinned source and paste the exact passage. Mark it **Verified**, **Unverified** or **Contradicted** and explain why. If the draft refers to a document you do not have, choose **Referenced source is missing** and name it. NorthWrit records your assessment; it does not judge the claim for you.
+
+## Research Ontario electronic contract law
+
+This pilot covers selected provisions of Ontario's *Electronic Commerce Act*. If the Matter has no **Research** tab, it is not configured. It is also unavailable in deployments that run the API in production mode.
+
+1. Open **Matters → Research**. Enter the question, choose the jurisdiction and set the as-of date. Only Ontario is covered. The question is saved with the memo, while the jurisdiction and date determine which provisions appear.
+2. Choose **Open electronic contract provisions** and read each passage.
+3. Write your **Finding**. Choose **Save memo** to share it in the Matter, or **Start source check** to keep the run private until you approve it.
+4. Open the saved memo. Under **CiteCheck**, copy a claim from the finding, select its cited passages, choose an assessment and give your rationale. An assessment shows **Unavailable** if its evidence can no longer be inspected.
+
+To update a memo, choose **Start memo for a new as-of date**. The original stays unchanged. The model-assisted Ontario Research Memo is limited to the configured pilot reviewer. These outputs have not had independent legal review; check them before relying on them.
 
 ## Reuse workflows and control memory
 
@@ -168,4 +219,4 @@ Check the workspace, item access, provider availability and document processing 
 
 ## Planned legal workflow
 
-The [implementation plan](../07-implementation/NorthWrit-Implementation-Plan.md) schedules the coherent Matter workspace, Canadian research, Bearings, four-state CiteCheck, Shield and version-bound Folio approvals. Those requirements are described in [workflow contracts](../04-specs/Northwrit_Workflow-Contracts.md) and are not instructions for current controls. See the [capability matrix](../04-specs/NorthWrit-Capability-Matrix.md) for the distinction between existing building blocks and remaining acceptance work.
+The research, contract review, approval and Shield steps above cover bounded pilots. Wider Canadian sources, approval for other work products, broader Shield controls and external filing remain planned in the [implementation plan](../07-implementation/NorthWrit-Implementation-Plan.md). The [workflow contracts](../04-specs/Northwrit_Workflow-Contracts.md) describe target requirements, not current controls. See the [capability matrix](../04-specs/NorthWrit-Capability-Matrix.md) for the distinction between existing building blocks and remaining acceptance work.

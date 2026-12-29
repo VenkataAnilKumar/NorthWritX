@@ -22,7 +22,7 @@ Reviewed NorthWrit `5305b18` and LobeHub `326ed0c8`. Implementation notes below 
 
 **Agent Inbox** groups Pending approvals, Needs attention, In progress, Completed and Notifications. Notifications link to the underlying task. Stopped runs remain in history and never count as completed.
 
-**LexHub** has six target sections in order — **Apps**, **Legal Skills**, **Agents**, **MCP Servers**, **Connected Apps** and **Installed**. See the [catalog responsibilities and migration](../05-design/NorthWrit-LexHub.md#target-catalog). The current Discover and Installed views remain available during the transition. Private presets and run history stay in Agents.
+**LexHub** has six target sections in order — **Agents**, **Legal Skills**, **Apps**, **MCP Servers**, **Connected Apps** and **Installed**. See the [catalog responsibilities and migration](../05-design/NorthWrit-LexHub.md#target-catalog). The current Discover and Installed views remain available during the transition. Private presets and run history stay in Agents.
 
 **Protected surfaces** include Assistant, Matters, Library, Workflows, Settings, Administration, authentication, the global sidebar, Word and the Windows shell. Preserve their routes, contracts, permissions, styling and behaviour. Any required change outside Agents or LexHub needs a separate impact review and explicit approval first.
 
@@ -184,6 +184,87 @@ The three suggestions use NorthWrit's supported sentence grammar. A selection fi
 Run the connected library command above and the Agents page and notice proposal tests. Check for zero library writes before saving, preservation of private instructions, rejection of an added outbound action and correct keyboard focus. All three choices must parse without a partial edit.
 
 **Local verification.** The 108 targeted tests passed, including all three suggestions, cancellation, manual edits and rejection of a request to email a client. Linux Chromium completed the signed-in production journey using synthetic data. It checked layout at 320, 390 and 1440 pixels and selected the supplier example by keyboard at 390 pixels. Applying the proposal preserved the reviewer note. The run verified zero library writes before saving, draft recovery, private versioning and the Matter handoff. Windows and live model execution were outside this test.
+
+### Phase 6B.6 · Agents sidebar · AG02 to AG05 and AS05
+
+A lawyer moving between a pending decision, a preset and earlier runs needs to see where they are and what is waiting. The header row held seven labels of equal weight. [Harvey](https://eu.help.harvey.ai/release-notes) released a redesigned sidebar in October 2026 that brings agents and recent work together. [W3C guidance](https://www.w3.org/TR/wai-aria-1.2/#aria-current) asks for one current item in a set. Adapt the pinned LobeHub files listed in the [source record](../../apps/web/src/app/components/agents/lobehub/README.md).
+
+The inbox build flag enables the sidebar. Opening Agents replaces the menu in the main sidebar with the Agents sections, as LobeHub does, and a back arrow returns to the main menu at Assistant. The sections are Agent Inbox, then My Agents, Agent Builder and Legal Teams, then Tasks & Runs and Approvals. Resources is pinned below. Settings, Administration and the account menu stay in place. On a phone the sidebar opens over the page and closes after a choice. The collapsed sidebar shows icons. Teams and Runs are renamed only when the flag is on. Their `view=teams` and `view=runs` links are unchanged. New task opens Overview, and existing Overview links still work. Only Approvals carries a count. Conversations and Analytics have no entry until they are built. LexHub is unchanged and opens from the main menu or the Agents footer. Rebuild with the flag off to restore the header row.
+
+**Protected surface.** This changes the global sidebar, which the plan protects. On December 29, 2026 the product owner rejected a second column beside the main sidebar and chose the single panel. The impact is limited to `AppSidebar.tsx`, which shows a menu only when the current page supplies one. Only Agents supplies one, and only with the flag on. The main menu stays mounted while hidden, so its lists keep their state. Routes, permissions and requests are unchanged.
+
+**Acceptance.** Every sidebar entry opens a working view and exactly one entry is current. The pending count matches the authorized response. Old links resolve with the flag on or off. Only one menu shows at a time. Keyboard focus stays in the sidebar when the menu changes, and opening Agents directly does not move focus. There is no horizontal page overflow at 320, 390 and 1440 pixels. The licensing limitations above apply.
+
+**Local verification.** On December 29, 2026 the web suite ran 4,586 tests. One existing Settings export test exceeded its expected polling count while the machine was under load, then passed three times alone. Type checks and scoped lint passed. The connected library journey passed in Linux Chromium against production web builds with the flag on and with it off, using real sign-in, an isolated database and synthetic Matters. With the flag on it opened the sections from the main sidebar, returned through the back arrow, reached LexHub from the main menu, and used the sidebar at 320 and 390 pixels, collapsed and at 1440 pixels. The dark theme was inspected in a screenshot. The run used a scratch copy with `xlsx` 0.18.5 because the pinned package host was unreachable. The collapsed icon spacing was adjusted after that run. Windows, live model execution and commercial licensing remain open.
+
+### Phase 6B.7 · Agent Builder pages · AG05 and AG09
+
+A reviewer returning to one setting had to find it in a single long form. LobeHub gives each part of an agent its own page and keeps one editing session, with the Builder docked beside it. [LibreChat](https://www.librechat.ai/docs/features/agents) uses one side form. On December 29, 2026 the product owner chose LobeHub for the Builder and Sim for a later visual builder.
+
+With the inbox flag on and Contract Review installed, Agent Builder lists these pages under it in the sidebar. The [Visual Builder](#phase-6b8--visual-builder--ag05-and-ag14) was added next. A page picker replaces that list on phones.
+
+| Page | Settings |
+| --- | --- |
+| Instructions | Preset name and private reviewer notes. |
+| Knowledge | Required evidence and the comparison with the original notice period. Versions are chosen in the Matter. |
+| Skills | The two fixed checks, the drafting specialist and the review specialist. |
+| Guardrails | Minimum days, preparation attempts and three rules that cannot be changed. |
+| Test & Save | Synthetic test, private versions, restore and copy to a Matter. |
+
+The description panel opens beside the page when there is room and follows it on narrow screens. Applying a proposal changes the form only. Links use `view=builder&section=`. An unknown section opens Instructions. All pages share the existing form, API, draft recovery and version records. Models and Tools have no page because neither can be set yet. Firm-wide publishing is not available, so the last page is named for what it does. With the flag off, the single form is unchanged.
+
+**Acceptance.** Edits survive moving between pages and reach one test request. A blocked test links to the setting that needs attention. Two tabs, a lost response and an unsaved proposal behave as before. There is no horizontal page overflow at 320, 390 and 1440 pixels.
+
+**Verification, December 29, 2026.** All 4,589 web tests, type checking and repository checks passed. The signed-in browser journey passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers, dark mode for these pages and live AI were not checked. No reviewer timing has been collected.
+
+### Phase 6B.8 · Visual Builder · AG05 and AG14
+
+A reviewer could change each setting but could not see where a review stops or which step a setting belongs to. [Harvey](https://help.harvey.ai/articles/workflow-builder) shows a workflow as linked steps, including logic steps. On December 29, 2026 the product owner asked for a visual builder based on [Sim](../../apps/web/src/app/components/agents/sim/README.md) and approved starting it before the pilot. This first part draws the existing Contract Review. The rest of AG14, adding and connecting steps, stays deferred because the server can only run this fixed review.
+
+**Agent Builder → Visual Builder** shows seven steps from Matter evidence to Your decision.
+
+- Selecting a step opens its settings beside the canvas, or below it on narrow screens. They are the same fields as on the other pages and share the same unsaved draft.
+- **Report rule** lists the conditions in the order the server checks them. A missing schedule comes first when Completeness Review is selected, then the minimum days. Each stop leads to **No report**.
+- After a sample test, the canvas highlights the steps it reached and states the result in words. Any edit clears the highlight.
+- Steps cannot be moved, added, removed or reconnected. Nothing new is stored.
+- All steps are buttons in reading order, so the canvas works from the keyboard. [React Flow's own keyboard handling](https://reactflow.dev/learn/advanced-use/accessibility) is turned off because it is for moving nodes.
+
+**Acceptance.** Only stops that the settings apply appear. Each test result follows a line that is on the canvas. A finger drag scrolls the page until the zoom changes.
+
+**Verification, December 29, 2026.** All 4,592 web tests, type checking and repository checks passed. The signed-in browser journey passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. It opened a step from the keyboard, edited it, and followed a passed and a stopped sample test on the canvas. Touch scrolling, dark mode and the 320-pixel canvas were checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
+
+### Phase 6B.9 · Legal Teams · AS05 and AG10
+
+The Teams view let a reviewer choose two roles but did not show what each role receives, what it passes on or when it stops. [Harvey](https://www.harvey.ai/blog/rebuilding-playbook-review-as-a-multi-agent-system) describes a coordinator that sends rules to reviewers and makes a final check. LobeHub gives a group one settings page and one page per member. On December 29, 2026 the product owner approved using LobeHub's group screens for the existing [Contract Review team](NorthWrit-Phase-6B-Review-Teams.md).
+
+With the inbox flag on, **Legal Teams** opens **Team settings**, with a tab for each of the five members.
+
+- **Team settings** lists the members in working order and ends with the reviewer's decision. It sets the attempt limit, explains when work stops and starts the review in a Matter.
+- A member page shows what the member receives, passes on and stops for. The drafting and review roles can be changed. The other three are fixed.
+- The choices stay in the page address, so a reload or bookmark restores them. The Matter receives the same values as before and the server checks them again. An invalid link shows the default team and says so.
+- Nothing is stored. Agent Builder remains the place to test and save a setup.
+
+Members cannot be added, removed, reordered or given instructions. The server accepts only the fixed roles. With the flag off, Teams is unchanged.
+
+**Acceptance.** Choices survive moving between members and reloading. The Matter opens with the chosen team, and the finished report records it. The handoff text matches the server checks in `workProducts.noticeReview.ts`. The current tab is visible and there is no horizontal page overflow at 320, 390 and 1440 pixels.
+
+**Verification, December 29, 2026.** All 4,594 web tests, type checking, lint and repository checks passed. The signed-in library and team journeys passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. With the flag on, the team journey set both roles on their member pages, prepared a report in a Matter, reopened it with the same roles and attempt limit, and shared it only after an explicit save. The first record of that run was wrong. The [browser runner](../../tests/browser/run-isolated-matter.cjs) had dropped the flag, so the team journey ran with it off. The runner now passes the flag and prints it, and the journey then passed with it on. The first run found that opening a member from the keyboard lost focus. That is fixed and covered by both suites. Dark mode was checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
+
+### Phase 6B.10 · LexHub sections · AS05, AG04 and AG05
+
+A lawyer could add an agent from one long Discover card but had no page to return to, share or compare, and the skill behind it was described only under Agents → Resources. [Harvey](https://www.harvey.ai/blog/built-by-lawyers-tailored-by-you) offers a library of ready-made agents to start from. [Clio](https://www.clio.com/blog/clio-launches-vincent-skills/) presents skills as named procedures that a firm applies consistently. NorthWrit adopts both ideas for the resources it can run today. On December 29, 2026 the product owner approved using LobeHub's marketplace screens for Agents, Legal Skills and Installed.
+
+Set `NEXT_PUBLIC_LEXHUB_CATALOG=1` before building the web app. This switch is separate from `NEXT_PUBLIC_AGENT_INBOX`. LexHub then places its sections in the main sidebar, as Agents does. `AppSidebar.tsx` did not change.
+
+- **Agents** lists eligible agents as cards. Each has a page with what it needs, its method and result, its skill, a synthetic example, your setup status and publisher details. Adding one opens its page.
+- **Legal Skills** explains each procedure, its limits and the agent that uses it. A skill comes with its agent and cannot be added alone, because the server installs agents only.
+- **Installed** lists your agents in this workspace with their setup status. The status never shows a private preset name.
+
+Links to `/lexhub` and `?view=discover` open Agents. A listing link that is unknown, or limited to the Ontario pilot, shows the same unavailable page. Searches stay out of the address because a reader may type client details. Apps, MCP Servers and Connected Apps stay hidden until Phase 6C.
+
+**Acceptance.** Adding twice sends one request and leaves one entry. Removal needs a confirmation, and adding again restores the saved setup. Matter runs stay available after removal. Someone outside the pilot cannot tell that the memo exists. Keyboard focus follows each page change. There is no horizontal page overflow at 320, 390 and 1440 pixels.
+
+**Verification, December 29, 2026.** All 4,601 web tests, type checking, lint and repository checks passed. The signed-in library journey passed with both switches on, with only LexHub on and with both off. The team journey passed with both on. Each used real Postgres, permissions and a production web build with synthetic Matters in Linux Chromium. The library journey opened every section at all three widths, added the agent, saved a setup version, ran it in a Matter, removed the agent, added it again with its setup and reopened the earlier run. Two early attempts failed because the test reloaded the app 15 times and reached the API request limit. The test now moves between pages with links and the limit is unchanged. Only the unit tests cover the listed memo, because the journey has no pilot reviewer. Dark mode was checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
 
 ### Data flow for the first delivery
 

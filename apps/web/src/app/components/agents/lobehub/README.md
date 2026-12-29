@@ -41,3 +41,63 @@ The two files below come from [LobeHub AgentBuilder at 326ed0c](https://github.c
 | Newly implemented | NoticeTask selection guard, page and browser tests | Limit suggestion insertion to the empty editor. Test the default and opt-in paths, keyboard access, unsupported text and private draft continuity. |
 
 The upstream conversation provider, model selector, file uploads, topic history and tool execution are outside this increment.
+
+## Phase 6B.6 · Agents sidebar
+
+These files come from [AgentSidebar](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentSidebar) and [NavPanel](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/NavPanel). The local evaluation terms and NorthWrit web maintenance owner above apply. No new package dependencies. Compressed bundle impact remains unmeasured.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentSidebar/ProfileNav.tsx | Keep the grouped sections, headings and icon map, including the grouping from AgentProfileTabs/tabOptions.ts. Replace agent profile pages, translations and stores with the delivered Agents views. Remove the agent switcher. |
+| Adapted | NavPanel/registry.ts, NavPanel/NavPanelPortal.tsx | Keep the owner checks, registration and cleanup that let a page supply the sidebar menu. Hold one menu and its title instead of a map keyed by route. |
+| Adapted | NavPanel/SideBarHeaderLayout.tsx | Keep the back button and title, including components/BackButton.tsx. Always return to Assistant. Remove breadcrumbs, entity history and desktop insets. |
+| Adapted | NavPanel/NavItem.tsx | Keep the icon, title, active state and title suffix. Render a Next.js link and close the sidebar after a choice on a phone. Remove row actions, context menus, loading states, title marquee and density settings. |
+| Adapted | NavPanel/SideBarLayout.tsx | Keep the scrolling body and pinned footer. Render one labelled navigation landmark. Remove the header slot, skeletons and stored scroll offsets. |
+| Adapted | NavPanel/navPanel.module.css | Extract the header, row and section styles from the components above. Use NorthWrit sidebar colours. Add an icon rail for the collapsed sidebar. |
+| Integrated | AgentHome, ActivityWorkspace, AppSidebar | Existing routes, permissions, pending count and views remain NorthWrit code. |
+
+Upstream topics, tasks, profile routes, permissions and global stores are excluded.
+
+## Phase 6B.7 · Agent Builder pages
+
+These files come from [agent/profile](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/routes/%28main%29/agent/profile), [AgentProfileTabs](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentProfileTabs) and [ProfileEditor](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/ProfileEditor). The terms and maintenance owner above apply. No new package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentProfile/index.tsx, AgentProfile/profile.module.css | Keep the header, one page at a time, the shared editing session and the docked Builder. Replace stores, edit locks and lazy routes with NorthWrit form state. Follow the page on narrow screens instead of opening a drawer. |
+| Adapted | AgentProfile/tabOptions.ts, AgentProfile/AgentProfileTabs.tsx | Keep the page list, URL per page and phone picker. List only pages with working NorthWrit settings. |
+| Adapted | ProfileEditor/ItemRow.tsx, ProfileEditor/ToolListGroup.tsx, ProfileEditor/rows.module.css | Keep the icon tile, title, description, tag and divided list. Remove detail panels, folding, counts and add controls. |
+| Adapted | AgentSidebar/ProfileNav.tsx | List the Builder pages under Agent Builder while it is open. |
+| Integrated | NoticeStudio, NoticeTeam, AgentHome | Existing fields, validation, tests, versions and recovery remain NorthWrit code. |
+
+Upstream engine, environment, credential, tool, market and sharing pages are excluded.
+
+## Phase 6B.9 · Legal Teams
+
+These files come from [the agent group pages](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/routes/%28main%29/group). The terms and maintenance owner above apply. No new package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentGroup/index.tsx | Keep the team page, one page per member and the tab kept in the address. Keep the team page mounted while a member is open. Remove stores, skeletons and the docked Builder. |
+| Adapted | AgentGroup/ChromeTabs.tsx | Keep the scrolling tab row and the check that brings the current tab into view. Render links. Remove adding members. |
+| Adapted | AgentGroup/GroupHeader.tsx, AgentGroup/GroupAvatar.tsx | Keep the avatar, large name and main action from GroupProfile, GroupHeader and MemberProfile/AgentHeader. Use icons. Remove renaming, uploads, model choice and menus. |
+| Adapted | AgentGroup/GroupMember.tsx | Keep the member list with the reader included. Show it on the team page in working order. Remove adding, removing and sorting members. |
+| Adapted | AgentGroup/group.module.css | Extract the styles from the files above. Use NorthWrit theme tokens. |
+| Integrated | LegalTeam, NoticeTeam, AgentHome | Roles, choices, Matter access and the review itself remain NorthWrit code. |
+
+Upstream group chat, topics, supervisor prompts, member settings, sharing and permissions are excluded.
+
+## Phase 6B.10 · LexHub sections
+
+These files come from [the Marketplace](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/Marketplace) and [its sidebar](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/routes/%28main%29/community/_layout/Sidebar). The terms and maintenance owner above apply. No new package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | Marketplace/MarketNav.tsx, Marketplace/paths.ts | Keep one sidebar entry per catalog and a page address per listing. List Agents, Legal Skills and Installed. |
+| Adapted | Marketplace/CatalogHeader.tsx, Marketplace/CatalogLayout.tsx, Marketplace/MarketSection.tsx | Keep the title, description, search and counted groups. Keep the search in memory. Remove tabs, paging and imports. |
+| Adapted | Marketplace/MarketListing.tsx | Combine FeaturedAgentCard, MarketAgentRow, SkillRow and MarketAgentAction. Open pages with links. Keep adding from the list, which opens the page. |
+| Adapted | Marketplace/MarketDetail.tsx | Keep the back link, icon, state, actions and facts from AgentDetail and SkillDetail. Remove ratings, reviews, forks and prompt previews. |
+| Adapted | Marketplace/market.module.css | Extract the styles from the files above. Use NorthWrit theme tokens. |
+| Integrated | LexHubCatalog, StarterCatalog, AgentHome | Listings, pilot access, installation and setup status remain NorthWrit code. |
+
+Upstream marketplace services, community content, install counts, connectors and MCP servers are excluded.
