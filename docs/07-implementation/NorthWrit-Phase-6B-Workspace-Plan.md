@@ -339,6 +339,23 @@ Suspending and retiring stay available while a draft is open, and unsaved Builde
 
 **Limits.** It checks the rule only, with no model call. Withdrawn sources and unsupported claims need real evidence, so the Matter test and the worker cover those. It compares outcomes and does not judge them. Expected legal results need a qualified reviewer.
 
+### Phase 6B.15 · Can the local model read notice clauses? · AG05
+
+**Question.** Contract Review runs on rules and accepts a few fixed sentences. A model-backed step would let it read ordinary wording such as “ninety (90) days’ prior written notice”. A **Models** page makes sense only once such a step exists.
+
+**Test, December 29, 2026.** `ollama/qwen2.5:3b`, the research pilot's local model, read 32 synthetic clauses on four CPUs. Seventeen state one no-cause notice period in days. Two prompts were written against the first 16 clauses, then tried on 16 new ones. An answer counted only if its quote appeared exactly in the passage and contained the number.
+
+| Prompt | Periods found | Wrong answers that passed the check | Average time |
+| --- | ---: | ---: | ---: |
+| Ask for the period directly | 14 of 17 | 5 of 32 | 4.5 s |
+| Classify every period first | 6 of 17 | 0 of 32 | 8.8 s |
+
+The direct prompt read cure and insolvency periods as notice periods, and chose one figure when the clause had two. An exact quote does not catch that. The stricter prompt missed most real periods. [Clauses, prompts and answers](evidence/phase-6b-clause-reading-20261229.json).
+
+**Decision.** Do not add this model to Contract Review. There is no Models page, because no step would use it. The review keeps its rules. A later attempt needs a stronger permitted model, more clauses with answers set by a qualified reviewer, and a step where the reviewer confirms the quoted clause. That step belongs in the Matter's Contract Review form, which the product owner asked to keep unchanged.
+
+**Limits.** This is a small developer-written sample, not a legal evaluation. It says nothing about the memo pilot or other models.
+
 ### Phase 6D.1 · Share a setup with the firm · AS04, CN03 and CN06
 
 **Problem.** Each lawyer rebuilt the same Contract Review settings. [Clio](https://help.clio.com/hc/articles/50043205675035) sends a request for firm-wide use to an administrator, who publishes it or asks for changes. [Harvey](https://help.harvey.ai/articles/manage-workflow-permissions-and-sharing) describes administrator approval for shared workflows. NorthWrit adopts that step because a shared setup affects other people's Matters.
