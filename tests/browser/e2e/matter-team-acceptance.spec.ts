@@ -22,8 +22,14 @@ test("configure a notice team, inspect its private critique and approve the repo
     await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Agents", exact: true }).click();
     await page.getByRole("navigation", { name: "Agents sections" }).getByRole("link", { name: "Teams" }).click();
     const main = page.getByRole("main");
+    // With the inbox switch on, each role is set on its member's page.
+    const inboxEnabled = process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
+    const members = main.getByRole("navigation", { name: "Team members" });
+    if (inboxEnabled) await members.getByRole("link", { name: "Work Product Drafting" }).click();
     await main.getByLabel("Drafting specialist").selectOption("findings-drafting@1");
+    if (inboxEnabled) await members.getByRole("link", { name: "Term Review" }).click();
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
+    if (inboxEnabled) await members.getByRole("link", { name: "Team settings" }).click();
     await main.getByLabel("Maximum preparation attempts").selectOption("2");
     const path = `/projects/${fixture.matterId}/drafts?intake=notice&team=findings-complete-2`;
     await main.locator(`a[href="${path}"]`).click();

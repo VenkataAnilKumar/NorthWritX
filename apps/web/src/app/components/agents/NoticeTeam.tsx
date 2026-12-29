@@ -24,6 +24,10 @@ export function readTeam(value?: string | string[]): NoticeTeam | null {
     };
 }
 
+export function teamCode({ drafting, critic, max_passes }: NoticeTeam) {
+    return `${drafting === "findings-drafting@1" ? "findings" : "full"}-${critic === "completeness-critic@1" ? "complete" : "terms"}-${max_passes}`;
+}
+
 export const draftingNames = {
     "work-product-drafting@1": "Work Product Drafting",
     "findings-drafting@1": "Findings Drafting",
@@ -115,7 +119,7 @@ export function ContractTeam() {
             </section>
         </div>
         <div className="agent-paper agent-team-matters p-5 @xl:p-7">
-            <MatterDirectory contract team={`${draft}-${critic}-${team.max_passes}`} />
+            <MatterDirectory contract team={teamCode(team)} />
         </div>
     </section>;
 }

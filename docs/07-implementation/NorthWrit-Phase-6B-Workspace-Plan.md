@@ -233,6 +233,23 @@ A reviewer could change each setting but could not see where a review stops or w
 
 **Verification, December 29, 2026.** All 4,592 web tests, type checking and repository checks passed. The signed-in browser journey passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. It opened a step from the keyboard, edited it, and followed a passed and a stopped sample test on the canvas. Touch scrolling, dark mode and the 320-pixel canvas were checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
 
+### Phase 6B.9 · Legal Teams · AS05 and AG10
+
+The Teams view let a reviewer choose two roles but did not show what each role receives, what it passes on or when it stops. [Harvey](https://www.harvey.ai/blog/rebuilding-playbook-review-as-a-multi-agent-system) describes a coordinator that sends rules to reviewers and makes a final check. LobeHub gives a group one settings page and one page per member. On December 29, 2026 the product owner approved using LobeHub's group screens for the existing [Contract Review team](NorthWrit-Phase-6B-Review-Teams.md).
+
+With the inbox flag on, **Legal Teams** opens **Team settings**, with a tab for each of the five members.
+
+- **Team settings** lists the members in working order and ends with the reviewer's decision. It sets the attempt limit, explains when work stops and starts the review in a Matter.
+- A member page shows what the member receives, passes on and stops for. The drafting and review roles can be changed. The other three are fixed.
+- The choices stay in the page address, so a reload or bookmark restores them. The Matter receives the same values as before and the server checks them again. An invalid link shows the default team and says so.
+- Nothing is stored. Agent Builder remains the place to test and save a setup.
+
+Members cannot be added, removed, reordered or given instructions. The server accepts only the fixed roles. With the flag off, Teams is unchanged.
+
+**Acceptance.** Choices survive moving between members and reloading. The Matter opens with the chosen team, and the finished report records it. The handoff text matches the server checks in `workProducts.noticeReview.ts`. The current tab is visible and there is no horizontal page overflow at 320, 390 and 1440 pixels.
+
+**Verification, December 29, 2026.** All 4,594 web tests, type checking, lint and repository checks passed. The signed-in library and team journeys passed with the flag on and off against real Postgres, permissions and a production web build, using synthetic Matters in Linux Chromium. With the flag on, the team journey set both roles on their member pages, prepared a report in a Matter, reopened it with the same roles and attempt limit, and shared it only after an explicit save. The first run found that opening a member from the keyboard lost focus. That is fixed and covered by both suites. Dark mode was checked in a local preview only. The run used npm `xlsx` 0.18.5 in a temporary copy because the pinned package host was unreachable. Windows, screen readers and live AI were not checked.
+
 ### Data flow for the first delivery
 
 Read [the authorized library](../../apps/api/migrations/20261227_01_private_review_reuse.sql#L238-L254) through [the existing hook](../../apps/web/src/app/components/agents/useAgentLibrary.ts). It supplies up to ten recent rows, up to ten pending decisions and a separate pending total. Preserve deadline order, deduplicate by run ID and label searches as limited to loaded rows. Keep full history accessible by Matter. Derive updates from authorized runs only. New assignment feeds require separate approval. Enable the existing activity refresh behaviour while Agent Inbox is visible.

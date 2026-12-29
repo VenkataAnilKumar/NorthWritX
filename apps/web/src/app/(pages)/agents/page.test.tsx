@@ -901,6 +901,71 @@ it.each([
     expect([...current].map(el => el.textContent)).toEqual([label]);
 });
 
+it("keeps one set of team choices across member pages and carries it into the Matter", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const replace = vi.spyOn(window.history, "replaceState");
+    try {
+        mocks.params = new URLSearchParams("view=teams");
+        const view = render(<AgentWorkspacePage />);
+        const open = (tab: string) => {
+            mocks.params = new URLSearchParams(tab ? "view=teams&tab=" + tab : "view=teams");
+            view.rerender(<AgentWorkspacePage />);
+        };
+        const tabs = within(screen.getByRole("navigation", { name: "Team members" }));
+        expect(tabs.getAllByRole("link").map(el => el.textContent)).toEqual(["Team settings", "Master Agent",
+            "Evidence Review", "Contract Review", "Work Product Drafting", "Term Review"]);
+        expect(within(screen.getByRole("region", { name: "Members" })).getAllByRole("listitem")).toHaveLength(6);
+        expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=full-terms-3");
+        expect(replace).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByLabelText("Maximum preparation attempts"), { target: { value: "2" } });
+        expect(screen.getByText("2 attempts are used")).toBeVisible();
+
+        within(screen.getByRole("region", { name: "Members" })).getByRole("link", { name: "Work Product Drafting" }).focus();
+        open("drafting");
+        expect(screen.queryByRole("region", { name: "Members" })).toBeNull();
+        expect(screen.getByRole("heading", { name: "Work Product Drafting" })).toHaveFocus();
+        fireEvent.change(screen.getByLabelText("Drafting specialist"), { target: { value: "findings-drafting@1" } });
+        expect(screen.getByRole("heading", { name: "Findings Drafting" })).toBeVisible();
+        expect(screen.getByText("A private draft report without suggested wording.")).toBeVisible();
+        expect(replace).toHaveBeenLastCalledWith(null, "", "/agents?view=teams&tab=drafting&team=findings-terms-2");
+
+        tabs.getByRole("link", { name: "Term Review" }).focus();
+        open("critic");
+        expect(tabs.getByRole("link", { name: "Term Review" })).toHaveFocus();
+        fireEvent.change(screen.getByLabelText("Review specialist"), { target: { value: "completeness-critic@1" } });
+        expect(screen.getByText(/or you report a missing schedule/)).toBeVisible();
+        expect(tabs.getByRole("link", { name: "Completeness Review" })).toHaveAttribute("aria-current", "page");
+
+        open("evidence");
+        expect(screen.getByRole("heading", { name: "Evidence Review" })).toBeVisible();
+        expect(screen.queryByRole("combobox")).toBeNull();
+
+        open("");
+        expect(screen.getByLabelText("Maximum preparation attempts")).toHaveValue("2");
+        expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=findings-complete-2");
+        expect(within(screen.getByRole("region", { name: "Dispute" })).queryByText("Start Contract Review")).toBeNull();
+        expect(mocks.write).not.toHaveBeenCalled();
+    } finally {
+        replace.mockRestore();
+    }
+});
+
+it("restores a team from its link and replaces an invalid one with the default", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params = new URLSearchParams("view=teams&tab=critic&team=findings-complete-1");
+    const view = render(<AgentWorkspacePage />);
+    expect(screen.getByLabelText("Review specialist")).toHaveValue("completeness-critic@1");
+    expect(screen.queryByRole("alert")).toBeNull();
+    view.unmount();
+    mocks.params = new URLSearchParams("view=teams&tab=unknown&team=findings-auto-9");
+    render(<AgentWorkspacePage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("This team link isn’t valid. The default team is shown.");
+    expect(screen.getByRole("link", { name: "Start Contract Review" })).toHaveAttribute("href", "/projects/a/drafts?intake=notice&team=full-terms-3");
+    fireEvent.change(screen.getByLabelText("Maximum preparation attempts"), { target: { value: "1" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("The only attempt is used")).toBeVisible();
+});
+
 it("gives the sidebar back when the page closes and never takes it for LexHub", async () => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
     const { rerender } = render(<AgentWorkspacePage />);

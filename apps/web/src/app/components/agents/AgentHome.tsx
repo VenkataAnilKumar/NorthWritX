@@ -16,6 +16,7 @@ import { useAgentLibrary } from "./useAgentLibrary";
 import { MatterDirectory } from "./MatterDirectory";
 import { SkillResources, StarterCatalog } from "./StarterCatalog";
 import { ContractTeam } from "./NoticeTeam";
+import { LegalTeam } from "./LegalTeam";
 import { NoticeStudio } from "./NoticeStudio";
 import AgentSidebar from "./lobehub/AgentSidebar/ProfileNav";
 import { resolveAgentProfileTab } from "./lobehub/AgentProfile/tabOptions";
@@ -138,8 +139,9 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     // The Builder pages need an installed preset to edit.
     const section = inboxEnabled && view === "builder" && data?.installed.includes("contract-notice@1")
         ? resolveAgentProfileTab(params.get("section")) : undefined;
+    const teamTab = inboxEnabled && view === "teams" ? params.get("tab") : null;
     const page = useRef<HTMLDivElement>(null);
-    useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [section]);
+    useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [section, teamTab]);
     const sidebar = useMemo(() => <AgentSidebar active={view} labels={inboxSections} pendingCount={pendingCount} profileTab={section} />,
         [view, pendingCount, section]);
     const overview = view === "overview";
@@ -152,7 +154,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             <div className={`mx-auto space-y-6 p-4 sm:p-6 ${section ? "max-w-6xl" : "max-w-5xl"}`}>
                 {intake ? <MatterDirectory contract />
                     : view === "inbox" ? <AgentInbox data={data} refresh={refresh} failed={!!error} />
-                    : view === "teams" ? <ContractTeam />
+                    : view === "teams" ? inboxEnabled ? <LegalTeam tab={teamTab} link={params.get("team")} /> : <ContractTeam />
                     : view === "runs" || view === "approvals"
                     ? <ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
                     : !data ? !error && <Loading panels builder={view === "builder"} />

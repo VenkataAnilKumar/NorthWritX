@@ -8,7 +8,7 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. If your workspace has the Agents sidebar, the main menu changes to **Agent Inbox**, **My Agents**, **Agent Builder**, **Legal Teams**, **Tasks & Runs** and **Approvals**, with **Resources** at the bottom. Select the back arrow next to **Agents** to return to the main menu, which opens **Assistant**. Settings, Administration and the account menu stay at the bottom. On a phone, select **Open sidebar** to see the sections. **Legal Teams** and **Tasks & Runs** are the views this guide calls **Teams** and **Runs**. **New task** opens **Overview**, which has no sidebar entry. To open LexHub, select **Explore LexHub** at the bottom of the page or go back to the main menu.
+Select **Agents** below **Workflows**. If your workspace has the Agents sidebar, the main menu changes to **Agent Inbox**, **My Agents**, **Agent Builder**, **Legal Teams**, **Tasks & Runs** and **Approvals**, with **Resources** at the bottom. Select the back arrow next to **Agents** to return to the main menu, which opens **Assistant**. Settings, Administration and the account menu stay at the bottom. On a phone, select **Open sidebar** to see the sections. **Tasks & Runs** is the view this guide calls **Runs**. **Legal Teams** replaces **Teams**. **New task** opens **Overview**, which has no sidebar entry. To open LexHub, select **Explore LexHub** at the bottom of the page or go back to the main menu.
 
 If your workspace opens **Agent Inbox**, pending decisions appear first in deadline order. Search covers the next ten decisions and the ten latest runs. A run in both lists appears once. The Approvals count covers all pending decisions. Choose **Review decision** to open the exact run in its Matter. Opening the run leaves it private.
 
@@ -42,6 +42,8 @@ Open **Agents → Resources** and use **Search skills and procedures**. Try `pin
 3. Set **Maximum preparation attempts** from one to five, including the first attempt. Check **Review sequence** as you change specialists. The final decision stays with you. Choose a Matter you can edit and open a draft with the agreement and amendment attached.
 4. Select **Review contract notice**, choose your playbook rule and paste both notice sentences. Select **Preview notice finding**, check the evidence and team, then **Confirm and prepare privately**.
 5. Select **Open review in Agents**. Expand **Assistant handoff** for specialist versions and **Review history** for the result. Read the cited sources before sharing. These checks cannot determine which amendment governs.
+
+If your workspace has the Agents sidebar, open **Legal Teams** instead. **Team settings** lists the members, the attempt limit and when work stops. Select a member to see what it receives and passes on. Change the drafting or review role on that member’s page, then return to **Team settings** and select **Choose a Matter**. Your choices stay in the page address, so you can reload or bookmark them.
 
 If preparation is interrupted, use **Retry preparation** while attempts remain. If the report is withheld, check the inputs and start a new review. Saving to the Matter and submitting for Folio approval are separate decisions.
 

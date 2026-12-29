@@ -71,3 +71,18 @@ These files come from [agent/profile](https://github.com/lobehub/lobehub/tree/32
 | Integrated | NoticeStudio, NoticeTeam, AgentHome | Existing fields, validation, tests, versions and recovery remain NorthWrit code. |
 
 Upstream engine, environment, credential, tool, market and sharing pages are excluded.
+
+## Phase 6B.9 · Legal Teams
+
+These files come from [the agent group pages](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/routes/%28main%29/group). The terms and maintenance owner above apply. No new package dependencies.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentGroup/index.tsx | Keep the team page, one page per member and the tab kept in the address. Keep the team page mounted while a member is open. Remove stores, skeletons and the docked Builder. |
+| Adapted | AgentGroup/ChromeTabs.tsx | Keep the scrolling tab row and the check that brings the current tab into view. Render links. Remove adding members. |
+| Adapted | AgentGroup/GroupHeader.tsx, AgentGroup/GroupAvatar.tsx | Keep the avatar, large name and main action from GroupProfile, GroupHeader and MemberProfile/AgentHeader. Use icons. Remove renaming, uploads, model choice and menus. |
+| Adapted | AgentGroup/GroupMember.tsx | Keep the member list with the reader included. Show it on the team page in working order. Remove adding, removing and sorting members. |
+| Adapted | AgentGroup/group.module.css | Extract the styles from the files above. Use NorthWrit theme tokens. |
+| Integrated | LegalTeam, NoticeTeam, AgentHome | Roles, choices, Matter access and the review itself remain NorthWrit code. |
+
+Upstream group chat, topics, supervisor prompts, member settings, sharing and permissions are excluded.

@@ -97,10 +97,39 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(main.getByRole("heading", { name: "Notice period comparison" })).toBeVisible();
     await expect(link("Choose a Matter")).toHaveAttribute("href", "/agents?view=overview&start=contract");
     await nav.getByRole("link", { name: inboxEnabled ? "Legal Teams" : "Teams" }).click();
+    const members = main.getByRole("navigation", { name: "Team members" });
+    if (inboxEnabled) {
+        const list = main.getByRole("region", { name: "Members" });
+        await expect(list.getByRole("listitem")).toHaveCount(6);
+        await list.getByRole("link", { name: "Work Product Drafting" }).press("Enter");
+        await expect(main.getByRole("heading", { name: "Work Product Drafting", level: 2 })).toBeFocused();
+    }
     await main.getByLabel("Drafting specialist").selectOption("findings-drafting@1");
+    if (inboxEnabled) await members.getByRole("link", { name: "Term Review" }).click();
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
+    if (inboxEnabled) {
+        await expect(page).toHaveURL(/view=teams&tab=critic&team=findings-complete-3$/);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(main.getByLabel("Review specialist")).toHaveValue("completeness-critic@1");
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const name of ["Team settings", "Master Agent", "Evidence Review", "Contract Review", "Findings Drafting", "Completeness Review"]) {
+                const tab = members.getByRole("link", { name, exact: true });
+                await tab.click();
+                await expect(tab).toHaveAttribute("aria-current", "page");
+                await expect(tab).toBeInViewport({ ratio: 0.99 });
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            }
+            await page.screenshot({ path: test.info().outputPath("agent-team-member-" + width + ".png"), animations: "disabled" });
+            await members.getByRole("link", { name: "Team settings" }).click();
+            await expect(main.getByRole("heading", { name: "Contract Review team" })).toBeVisible();
+            await page.screenshot({ path: test.info().outputPath("agent-team-" + width + ".png"), animations: "disabled" });
+        }
+        await button("Choose a Matter").click();
+        await expect(main.getByRole("region", { name: "Start with this team" })).toBeFocused();
+    }
     await main.getByLabel("Maximum preparation attempts").selectOption("2");
-    const sequence = main.getByRole("region", { name: "Review sequence" });
+    const sequence = main.getByRole("region", { name: inboxEnabled ? "Members" : "Review sequence" });
     await expect(sequence.getByText("Findings Drafting")).toBeVisible();
     await expect(sequence.getByText("Completeness Review")).toBeVisible();
     await expect(main.locator(`a[href="/projects/${fixture.matterId}/drafts?intake=notice&team=findings-complete-2"]`)).toBeVisible({ timeout: 60000 });
