@@ -867,6 +867,43 @@ it("keeps the inbox opt-in and leaves LexHub and explicit overview links intact"
     expect(screen.getByRole("link", { name: "Agent Inbox" })).toHaveAttribute("href", "/agents?view=inbox");
 });
 
+it("lists only delivered sections in the sidebar and counts each pending decision once", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.read.mockResolvedValue({ ...empty, pending: [pendingReview], pending_count: 3 });
+    render(<AgentWorkspacePage />);
+    const sidebar = screen.getByRole("navigation", { name: "Agents sections" });
+    expect(await within(sidebar).findByText("3")).toBeVisible();
+    expect(within(sidebar).getAllByRole("link").map(el => [el.getAttribute("href"), el.textContent])).toEqual([
+        ["/agents?view=inbox", "Agent Inbox"], ["/agents?view=mine", "My Agents"], ["/agents?view=builder", "Agent Builder"],
+        ["/agents?view=teams", "Legal Teams"], ["/agents?view=runs", "Tasks & Runs"], ["/agents?view=approvals", "Approvals3"],
+        ["/agents?view=resources", "Resources"],
+    ]);
+    expect(within(sidebar).getByRole("link", { name: "Agent Inbox" })).toHaveAttribute("aria-current", "page");
+    expect(within(sidebar).getByRole("link", { name: "Approvals" })).toHaveAccessibleDescription("3 pending");
+    expect(screen.getAllByRole("navigation", { name: "Agents sections" })).toHaveLength(1);
+});
+
+it.each([
+    ["runs", "Tasks & Runs", "Tasks & Runs"], ["approvals", "Approvals", "Approvals"],
+    ["teams", "Legal Teams", "Contract Review team"], ["resources", "Resources", "Resources"],
+])("opens the existing %s link from the sidebar", async (view, label, heading) => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", view);
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+    const current = screen.getByRole("navigation", { name: "Agents sections" }).querySelectorAll("[aria-current]");
+    expect([...current].map(el => el.textContent)).toEqual([label]);
+});
+
+it("keeps the original section names and header navigation when the switch is off", async () => {
+    mocks.params.set("view", "runs");
+    render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("heading", { name: "Runs" })).toBeVisible();
+    const nav = within(screen.getByRole("navigation", { name: "Agents sections" }));
+    expect(nav.getAllByRole("link").map(el => el.textContent)).toEqual(
+        ["Overview", "My Agents", "Agent Builder", "Teams", "Runs", "Approvals", "Resources"]);
+});
+
 it("merges the two authorized windows once in deadline order and searches only loaded activity", async () => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
     const memo = { ...pendingReview, id: "m", matter: "Beacon", agent: "memo", review_until: "2099-01-23T01:00:00Z" };

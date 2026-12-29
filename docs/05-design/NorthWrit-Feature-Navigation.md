@@ -1,6 +1,6 @@
 # NorthWrit feature navigation
 
-Updated: December 28, 2026
+Updated: December 29, 2026
 
 The shared Home sidebar includes six destinations. See the [Agents walkthrough](../07-implementation/NorthWrit-Phase-6B-My-Agents.md) and [LexHub catalog](NorthWrit-LexHub.md) for the supported subset.
 
@@ -27,7 +27,7 @@ Settings, role-restricted Administration and Account remain at the bottom. In th
 | Matters | Overview; Documents; Conversations; Reviews; Drafts & Approvals; Tasks; Facts & Timeline; Requests | Overview/settings is implemented locally in the [4C subset](../07-implementation/NorthWrit-Phase-4C-Overview-Verification.md); existing Documents/Conversations/Reviews stay available. Other sections and full journey acceptance remain pending |
 | Library | Files; Templates; Playbooks; Knowledge | Phase 5 adds authorized source selection. Phase 6 adds governed firm-wide collections and Firm Packs. |
 | Workflows | Saved Workflows; Review Grid; **Contract Intelligence** | Review Grid builds on existing tabular review; Contract Intelligence groups contract-focused workflows |
-| Agents | Agent Inbox · My Agents · Agent Builder · Legal Teams · Tasks & Runs · Conversations · Approvals | Recent Matters and Recent Activity are shortcuts. Keep Resources links available. See the [delivery sequence](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#delivery-sequence-and-architecture). |
+| Agents | Agent Inbox · My Agents · Agent Builder · Legal Teams · Tasks & Runs · Conversations · Approvals · Analytics | An [opt-in sidebar](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b6--agents-sidebar--ag02-to-ag05-and-as05) shows the delivered sections. Conversations and Analytics stay hidden until built. Recent Matters and Recent Activity are shortcuts. Keep Resources links available. See the [delivery sequence](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#delivery-sequence-and-architecture). |
 | LexHub | Apps · Legal Skills · Agents · MCP Servers · Connected Apps · Installed | Teams appear under Agents. [Catalog ownership](NorthWrit-LexHub.md#target-catalog) separates installations from private accounts. |
 | Settings | Account · Models & Provider Keys · Memory · Connectors · Plugins · Appearance · Security · Advanced | The Connectors section manages private connections today. The planned Plugins section manages tool versions and restrictions. |
 | Administration | Members & Access; Shield Policies; Audit; Insights | Shield and Insights are planned; access follows actual roles and policies |

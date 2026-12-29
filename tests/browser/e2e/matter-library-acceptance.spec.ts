@@ -77,7 +77,7 @@ test("install, configure and run a private notice preset through LexHub", async 
     await skillSearch.fill("pinned excerpts");
     await expect(main.getByRole("heading", { name: "Notice period comparison" })).toBeVisible();
     await expect(link("Choose a Matter")).toHaveAttribute("href", "/agents?view=overview&start=contract");
-    await link("Teams").click();
+    await link(inboxEnabled ? "Legal Teams" : "Teams").click();
     await main.getByLabel("Drafting specialist").selectOption("findings-drafting@1");
     await main.getByLabel("Review specialist").selectOption("completeness-critic@1");
     await main.getByLabel("Maximum preparation attempts").selectOption("2");
@@ -422,11 +422,17 @@ test("install, configure and run a private notice preset through LexHub", async 
         await expect(button("Stop run")).toBeVisible();
         await page.goBack();
         await expect(inbox).toBeVisible();
-        await nav.getByRole("link", { name: "Overview" }).click();
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expect(nav.getByRole("link", { name: "Agent Inbox" })).toBeInViewport();
+            expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            await page.screenshot({ path: test.info().outputPath("agent-sidebar-" + width + ".png"), animations: "disabled" });
+        }
+        await button("New task").click();
     }
     await expect(main.getByRole("link", { name: /Contract Review.*Awaiting your review/ }).first()).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("agents-overview.png"), animations: "disabled" });
-    await nav.getByRole("link", { name: "Runs", exact: true }).click();
+    await nav.getByRole("link", { name: inboxEnabled ? "Tasks & Runs" : "Runs", exact: true }).click();
     await button("Needs review").click();
     const activitySearch = main.getByRole("searchbox", { name: "Search by Matter, agent or status" });
     await activitySearch.fill("Contract Review");

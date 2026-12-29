@@ -17,10 +17,12 @@ import { MatterDirectory } from "./MatterDirectory";
 import { SkillResources, StarterCatalog } from "./StarterCatalog";
 import { ContractTeam } from "./NoticeTeam";
 import { NoticeStudio } from "./NoticeStudio";
+import AgentSidebar from "./lobehub/AgentSidebar/ProfileNav";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
     runs: "Runs", approvals: "Approvals", resources: "Resources" };
-const inboxSections = { inbox: "Agent Inbox", ...agents };
+// Overview stays reachable through New task and existing links.
+const inboxSections = { inbox: "Agent Inbox", ...agents, teams: "Legal Teams", runs: "Tasks & Runs" };
 const lexhub = { discover: "Discover", installed: "Installed" };
 export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     const { accountId, workspaceId: workspace } = useWorkspace();
@@ -133,13 +135,30 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
     const overview = view === "overview";
     const catalogView = catalog || view === "mine";
     const intake = overview && params.get("start") === "contract";
+    const content = <div key={view} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
+        {error && <div className="mx-5 mb-3" role="alert">{error} <PillButtonUI tone="white" disabled={busy} onClick={refresh}>Refresh</PillButtonUI></div>}
+        {message && <p className="mx-5 mb-3" role="status">{message}</p>}
+        {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
+            <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+                {intake ? <MatterDirectory contract />
+                    : view === "inbox" ? <AgentInbox data={data} refresh={refresh} failed={!!error} />
+                    : view === "teams" ? <ContractTeam />
+                    : view === "runs" || view === "approvals"
+                    ? <ActivityWorkspace title={inboxEnabled ? inboxSections[view] : agents[view]} data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
+                    : !data ? !error && <Loading panels builder={view === "builder"} />
+                    : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
+                    : view === "resources" ? <SkillResources data={data} />
+                    : <NoticeStudio key={editorKey} workspace={workspace} data={data} change={change} busy={busy}
+                        unavailable={unavailable} adopt={setData} />}
+            </div>}
+    </div>;
     return <>
         <header className="agent-header">
             <div className="flex items-center gap-2">
                 {catalog ? <Blocks size={18} aria-hidden /> : <Bot size={18} aria-hidden />}
                 <h1 className="text-base font-semibold">{catalog ? "LexHub" : "Agents"}</h1>
             </div>
-            <nav ref={sectionNav} className="ms-auto" aria-label={catalog ? "LexHub sections" : "Agents sections"}>
+            {!inboxEnabled && <nav ref={sectionNav} className="ms-auto" aria-label={catalog ? "LexHub sections" : "Agents sections"}>
                 {Object.entries(sections).map(([key, label]) => <Link key={key} href={path + "?view=" + key}
                     aria-description={key === "approvals" && data ? data.pending_count + " pending" : undefined}
                     aria-current={view === key ? "page" : undefined}>
@@ -147,30 +166,17 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
                     {key === "approvals" && !!data?.pending_count &&
                         <span aria-hidden="true" className="ms-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">{data.pending_count}</span>}
                 </Link>)}
-            </nav>
+            </nav>}
             {catalog ? <Link className="agent-chip" href="/agents">My workspace</Link>
                 : <button type="button" className="agent-action" disabled={busy} onClick={() => {
                     if (!overview || intake) router.push(inboxEnabled ? "/agents?view=overview" : "/agents");
                     setTaskKey(n => n + 1);
                 }}><Plus size={16} aria-hidden /> New task</button>}
         </header>
-        <div key={view} className="@container min-h-0 flex-1 overflow-auto text-sm [overflow-wrap:anywhere]">
-            {error && <div className="mx-5 mb-3" role="alert">{error} <PillButtonUI tone="white" disabled={busy} onClick={refresh}>Refresh</PillButtonUI></div>}
-            {message && <p className="mx-5 mb-3" role="status">{message}</p>}
-            {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
-                <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-                    {intake ? <MatterDirectory contract />
-                        : view === "inbox" ? <AgentInbox data={data} refresh={refresh} failed={!!error} />
-                        : view === "teams" ? <ContractTeam />
-                        : view === "runs" || view === "approvals"
-                        ? <ActivityWorkspace data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
-                        : !data ? !error && <Loading panels builder={view === "builder"} />
-                        : catalogView ? <StarterCatalog view={view} data={data} change={change} busy={busy} />
-                        : view === "resources" ? <SkillResources data={data} />
-                        : <NoticeStudio key={editorKey} workspace={workspace} data={data} change={change} busy={busy}
-                            unavailable={unavailable} adopt={setData} />}
-                </div>}
-        </div>
+        {inboxEnabled ? <div className="flex min-h-0 flex-1 flex-col @min-[951px]:flex-row">
+            <AgentSidebar ref={sectionNav} active={view} labels={inboxSections} pendingCount={data?.pending_count} />
+            {content}
+        </div> : content}
         <footer className="flex shrink-0 items-center justify-between border-t border-border px-5 py-2 text-xs text-muted-foreground">
             <span>NorthWrit</span>
             {!catalog && <Link className="inline-flex items-center gap-1.5 hover:underline" href="/lexhub"><Blocks aria-hidden size={14} />Explore LexHub</Link>}

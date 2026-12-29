@@ -41,3 +41,17 @@ The two files below come from [LobeHub AgentBuilder at 326ed0c](https://github.c
 | Newly implemented | NoticeTask selection guard, page and browser tests | Limit suggestion insertion to the empty editor. Test the default and opt-in paths, keyboard access, unsupported text and private draft continuity. |
 
 The upstream conversation provider, model selector, file uploads, topic history and tool execution are outside this increment.
+
+## Phase 6B.6 · Agents sidebar
+
+These files come from [AgentSidebar](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentSidebar) and [NavPanel](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/NavPanel). The local evaluation terms and NorthWrit web maintenance owner above apply. No new package dependencies. Compressed bundle impact remains unmeasured.
+
+| Classification | Files | Changes |
+| --- | --- | --- |
+| Adapted | AgentSidebar/ProfileNav.tsx | Keep the grouped sections, headings and icon map, including the grouping from AgentProfileTabs/tabOptions.ts. Replace agent profile pages, translations and stores with the delivered Agents views. Remove the back button and agent switcher. |
+| Adapted | AgentSidebar/NavItem.tsx | Keep the icon, title, active state and title suffix. Render a Next.js link. Remove row actions, context menus, loading states, title marquee and density settings. |
+| Adapted | AgentSidebar/SideBarLayout.tsx | Keep the scrolling body and pinned footer. Render one labelled navigation landmark. Remove the header slot, skeletons and stored scroll offsets. |
+| Adapted | AgentSidebar/sidebar.module.css | Extract the row and section styles from the components above. Use NorthWrit colours. Add a single scrolling row for narrow workspaces. |
+| Integrated | AgentHome, ActivityWorkspace | Existing routes, permissions, pending count and views remain NorthWrit code. |
+
+Upstream topics, tasks, profile routes, permissions and global stores are excluded.

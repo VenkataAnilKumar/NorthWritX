@@ -8,7 +8,9 @@ The main destinations are **Assistant**, **Matters**, **Library**, **Workflows**
 
 ### Open Agents
 
-Select **Agents** below **Workflows**. If your workspace opens **Agent Inbox**, pending decisions appear first in deadline order. Search covers the next ten decisions and the ten latest runs. A run in both lists appears once. The Approvals count covers all pending decisions. Choose **Review decision** to open the exact run in its Matter. Opening the run leaves it private.
+Select **Agents** below **Workflows**. If your workspace has the Agents sidebar, it lists **Agent Inbox**, **My Agents**, **Agent Builder**, **Legal Teams**, **Tasks & Runs** and **Approvals**, with **Resources** at the bottom. On a narrow screen the same sections appear in one row that scrolls sideways. **Legal Teams** and **Tasks & Runs** are the views this guide calls **Teams** and **Runs**. **New task** opens **Overview**, which has no sidebar entry.
+
+If your workspace opens **Agent Inbox**, pending decisions appear first in deadline order. Search covers the next ten decisions and the ten latest runs. A run in both lists appears once. The Approvals count covers all pending decisions. Choose **Review decision** to open the exact run in its Matter. Opening the run leaves it private.
 
 For a pending Contract Review, choose **View finding** to compare the original notice period, the amendment and the playbook limit. The change from the original and the excess over the limit answer different questions. For example, going from 30 to 47 days adds 17 days and exceeds a 45-day limit by 2 days.
 
