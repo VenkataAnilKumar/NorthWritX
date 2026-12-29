@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NorthWritApiError } from "@/app/lib/northwritApi";
 import LexHubPage from "../lexhub/page";
 import AgentWorkspacePage from "./page";
@@ -20,7 +20,9 @@ vi.mock("@/app/contexts/UserProfileContext", () => ({ useUserProfile: () => ({ p
 const projects = [{ id: "a", name: "Purchase", access_role: "editor" }, { id: "b", name: "Dispute", access_role: "viewer" }];
 const empty = { recent: [], pending: [], pending_count: 0, sources: [], installed: [], versions: [], memo_project: null };
 const installed = { ...empty, installed: ["contract-notice@1"] };
+afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "0");
     vi.resetAllMocks();
     mocks.params = new URLSearchParams();
     mocks.read.mockResolvedValue(empty);
@@ -846,4 +848,221 @@ it("does not start recovery for a late write failure after switching accounts", 
     expect(screen.getByLabelText("Private reviewer instructions")).toHaveValue("");
     expect(screen.queryByRole("region", { name: "Draft recovery" })).toBeNull();
     expect(mocks.read).toHaveBeenCalledTimes(2);
+});
+
+
+it("keeps the inbox opt-in and leaves LexHub and explicit overview links intact", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "0");
+    mocks.params.set("view", "inbox");
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByRole("region", { name: "Workspace overview" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Agent Inbox" })).toBeNull();
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    view.rerender(<LexHubPage />);
+    expect(await screen.findByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Agent Inbox" })).toBeNull();
+    mocks.params.set("view", "overview");
+    view.rerender(<AgentWorkspacePage />);
+    expect(await screen.findByRole("region", { name: "Workspace overview" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Agent Inbox" })).toHaveAttribute("href", "/agents?view=inbox");
+});
+
+it("merges the two authorized windows once in deadline order and searches only loaded activity", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const memo = { ...pendingReview, id: "m", matter: "Beacon", agent: "memo", review_until: "2099-01-23T01:00:00Z" };
+    const history = ["failed", "running", "completed", "cancelled"].map(status => ({
+        ...pendingReview, pending: false, review_until: null, id: status, matter: "Matter " + status, status,
+    }));
+    mocks.read.mockResolvedValue({ ...empty, pending: [pendingReview, memo], pending_count: 13,
+        recent: [memo, pendingReview, ...history] });
+    render(<AgentWorkspacePage />);
+    const inbox = within(screen.getByRole("region", { name: "Agent Inbox" }));
+    expect(await inbox.findByText("Showing 6 of 6 loaded runs.")).toBeVisible();
+    const decisions = inbox.getAllByRole("link", { name: /Review decision/ });
+    expect(decisions).toHaveLength(2);
+    expect(decisions[0]).toHaveAttribute("href", "/projects/a/agents?notice=r1&product=draft&version=v1");
+    expect(decisions[1]).toHaveAttribute("href", "/projects/a/agents?run=m");
+    const filter = inbox.getByRole("combobox");
+    fireEvent.change(filter, { target: { value: "Pending approvals" } });
+    fireEvent.change(inbox.getByRole("searchbox"), { target: { value: "MEMO" } });
+    expect(inbox.getByText("Showing 1 of 13 pending decisions.")).toBeVisible();
+    fireEvent.click(inbox.getByText("Clear filters"));
+    for (const [value, status] of [["Completed", "completed"], ["In progress", "running"],
+        ["Needs attention", "failed"], ["History", "cancelled"]]) {
+        fireEvent.change(filter, { target: { value } });
+        expect(inbox.getAllByRole("link", { name: /Open run/ })).toHaveLength(1);
+        expect(inbox.getByText("Matter " + status)).toBeVisible();
+    }
+    expect(inbox.getByText("Browse full history by Matter")).toHaveAttribute("href", "/agents?view=overview");
+    expect(mocks.read).toHaveBeenCalledOnce();
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("removes private inbox rows after a failed refresh and recovers on reconnect", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.read.mockResolvedValueOnce({ ...empty, pending: [pendingReview], pending_count: 1 })
+        .mockRejectedValueOnce(new Error("offline"));
+    render(<AgentWorkspacePage />);
+    await screen.findByText("Alder");
+    fireEvent.click(screen.getByText("Refresh activity"));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText("Alder")).toBeNull();
+    fireEvent(window, new Event("online"));
+    expect(await screen.findByText(/No activity yet/)).toBeVisible();
+    fireEvent.click(screen.getByText("New task"));
+    expect(mocks.push).toHaveBeenCalledWith("/agents?view=overview");
+});
+
+it("ignores late inbox results across account and workspace changes", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    let finish!: (value: unknown) => void;
+    mocks.read.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const view = render(<AgentWorkspacePage />);
+    const input = screen.getByRole("searchbox");
+    fireEvent.change(input, { target: { value: "private" } });
+    mocks.account.mockReturnValue("another");
+    view.rerender(<AgentWorkspacePage />);
+    expect(await screen.findByText(/No activity yet/)).toBeVisible();
+    await act(async () => finish({ ...empty, recent: [pendingReview] }));
+    expect(screen.queryByText("Alder")).toBeNull();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    mocks.workspace.mockReturnValue("different");
+    view.rerender(<AgentWorkspacePage />);
+    expect(await screen.findByText(/No activity yet/)).toBeVisible();
+    expect(mocks.read).toHaveBeenLastCalledWith("different", expect.any(AbortSignal));
+});
+
+it("reconciles an expiring decision with the service without losing the inbox search", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    vi.useFakeTimers();
+    try {
+        const review = { ...pendingReview, review_until: new Date(Date.now() + 10000).toISOString() };
+        mocks.read.mockResolvedValueOnce({ ...empty, pending: [review], pending_count: 1 })
+            .mockResolvedValueOnce({ ...empty, recent: [{ ...review, pending: false }] });
+        await act(async () => { render(<AgentWorkspacePage />); });
+        const search = screen.getByRole("searchbox");
+        fireEvent.change(search, { target: { value: "Alder" } });
+        expect(screen.getByRole("link", { name: /Review decision/ })).toBeVisible();
+        await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+        expect(screen.queryByRole("link", { name: /Review decision/ })).toBeNull();
+        expect(screen.getByRole("link", { name: /Review closed/ })).toBeVisible();
+        expect(search).toHaveValue("Alder");
+        expect(mocks.write).not.toHaveBeenCalled();
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
+it("keeps installed agents, current presets and authorized run links aligned in both directory layouts", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "mine");
+    mocks.read.mockResolvedValue({ ...empty, installed: ["research-ai@1", "contract-notice@1"],
+        memo_project: "pilot/alpha", versions: [{ name: "Supplier notice", revision: 4 }],
+        recent: [pendingReview, { ...pendingReview, agent: "memo", project_id: "wrong", matter: "Other pilot" }] });
+    render(<AgentWorkspacePage />);
+    const config = within(await screen.findByRole("group", { name: "Agent directory display" }));
+    const titles = () => screen.getAllByRole("article").map(el => within(el).getByRole("heading").textContent);
+    expect(titles()).toEqual(["Contract Review", "Research Memo"]);
+    expect(config.getByText("Cards")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(config.getByText("Name A–Z"));
+    expect(titles()).toEqual(["Research Memo", "Contract Review"]);
+    fireEvent.click(config.getByText("List"));
+    expect(titles()).toEqual(["Research Memo", "Contract Review"]);
+    expect(screen.getByText("Open Research Memo")).toHaveAttribute("href", "/projects/pilot%2Falpha/agents?starter=memo");
+    expect(screen.queryByText(/Other pilot/)).toBeNull();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "SUPPLIERnotice" } });
+    expect(titles()).toEqual(["Contract Review"]);
+    expect(screen.getByText("Version 4 · Supplier notice")).toBeVisible();
+    expect(screen.getByText("Configure preset")).toHaveAttribute("href", "/agents?view=builder");
+    expect(screen.getByRole("link", { name: /Latest Contract Review/ })).toHaveAttribute("href",
+        "/projects/a/agents?notice=r1&product=draft&version=v1");
+    fireEvent.change(search, { target: { value: "absent" } });
+    expect(screen.getByText("No matching agents or skills.")).toBeVisible();
+    expect(screen.queryByRole("article")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("List")).toHaveAttribute("aria-pressed", "true");
+    expect(titles()).toEqual(["Research Memo", "Contract Review"]);
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("excludes ineligible installations and clears directory data when the workspace changes", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "mine");
+    mocks.read.mockResolvedValueOnce({ ...installed, installed: ["contract-notice@1", "research-ai@1"], draft: builderDraft });
+    const view = render(<AgentWorkspacePage />);
+    expect(await screen.findByText("Private draft · Supplier")).toBeVisible();
+    expect(screen.queryByText("Research Memo")).toBeNull();
+    expect(screen.queryByText("Name A–Z")).toBeNull();
+    mocks.workspace.mockReturnValue("personal");
+    view.rerender(<AgentWorkspacePage />);
+    expect(screen.queryByText(/Supplier/)).toBeNull();
+    expect(await screen.findByText("No installed agents yet.")).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Agent directory display" })).toBeNull();
+    expect(screen.getByText("Discover agents")).toHaveAttribute("href", "/lexhub");
+});
+
+it("keeps the directory controls out of default My Agents and LexHub", async () => {
+    mocks.params.set("view", "mine");
+    mocks.read.mockResolvedValue(installed);
+    const view = render(<AgentWorkspacePage />);
+    await screen.findByText("Configure preset");
+    expect(screen.queryByRole("group", { name: "Agent directory display" })).toBeNull();
+    view.unmount();
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "installed");
+    render(<LexHubPage />);
+    await screen.findByText("Remove");
+    expect(screen.queryByRole("group", { name: "Agent directory display" })).toBeNull();
+});
+
+it.each([
+    ["Flag supplier exceptions", "2", "findings-drafting@1", true],
+    ["Draft wording for any excess", "1", "work-product-drafting@1", false],
+    ["Compare every amendment", "0", "findings-drafting@1", true],
+] as const)("previews %s locally and requires a separate apply action", async (title, days, drafting, comparison) => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue(installed);
+    render(<AgentWorkspacePage />);
+    fireEvent.change(await screen.findByLabelText("Minimum days above the ceiling"), { target: { value: "9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Describe changes" }));
+    const example = screen.getByRole("button", { name: new RegExp("^" + title) });
+    const input = screen.getByLabelText("Describe a notice review");
+    fireEvent.click(example);
+    expect(input).toHaveFocus();
+    expect(example).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("9");
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    expect(screen.getByLabelText("Proposed minimum days above the limit")).toHaveValue(days);
+    expect(screen.getByLabelText("Proposed drafting style")).toHaveValue(drafting);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel preview" }));
+    expect(input).toHaveFocus();
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue("9");
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    expect(screen.getByLabelText("Minimum days above the ceiling")).toHaveValue(days);
+    expect(screen.getByLabelText("Drafting specialist")).toHaveValue(drafting);
+    expect((screen.getByLabelText(/Include change from/) as HTMLInputElement).checked).toBe(comparison);
+    expect(mocks.write).not.toHaveBeenCalled();
+});
+
+it("protects an edited description and rejects unsupported instructions added to a suggestion", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    mocks.params.set("view", "builder");
+    mocks.read.mockResolvedValue(installed);
+    render(<AgentWorkspacePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Describe changes" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Compare every amendment/ }));
+    const input = screen.getByLabelText("Describe a notice review") as HTMLTextAreaElement;
+    const edited = input.value + " Email the client.";
+    fireEvent.change(input, { target: { value: edited } });
+    fireEvent.click(screen.getByText("Hide description"));
+    fireEvent.click(screen.getByText("Describe changes"));
+    expect(input).toHaveValue(edited);
+    expect(screen.queryByText("Flag supplier exceptions")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review setup" }));
+    expect(screen.getByText("Clarify your request")).toBeVisible();
+    expect(screen.queryByText("Apply changes")).toBeNull();
+    expect(mocks.write).not.toHaveBeenCalled();
 });

@@ -25,6 +25,12 @@ test("install, configure and run a private notice preset through LexHub", async 
     const link = (name: string) => main.getByRole("link", { name, exact: true });
     const button = (name: string) => main.getByRole("button", { name, exact: true });
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
+    const inboxEnabled = process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
+    const inbox = main.getByRole("region", { name: "Agent Inbox" });
+    if (inboxEnabled) {
+        await expect(inbox).toBeVisible();
+        await button("New task").click();
+    }
     await expect(main.getByRole("region", { name: "Workspace overview" })).toBeVisible({ timeout: 60000 });
     await expect(main.locator(`a[href="/projects/${fixture.matterId}/agents?view=catalog"]`)).toBeVisible({ timeout: 60000 });
     await expect(page).toHaveTitle("Agents | NorthWrit");
@@ -101,6 +107,24 @@ test("install, configure and run a private notice preset through LexHub", async 
     await expect(search).toBeFocused();
     await button("Add to My Agents · Contract Review").click();
     await link("Open My Agents").click();
+    if (inboxEnabled) {
+        const display = main.getByRole("group", { name: "Agent directory display" });
+        await expect(display.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "true");
+        await main.getByRole("searchbox").fill("contractreview");
+        await expect(link("Choose a Matter")).toHaveAttribute("href", "/agents?view=overview&start=contract");
+        await button("Clear search").click();
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const mode of ["Cards", "List"]) {
+                const option = display.getByRole("button", { name: mode });
+                await option.press("Enter");
+                await expect(option).toHaveAttribute("aria-pressed", "true");
+                await expect(link("Configure preset")).toHaveAttribute("href", "/agents?view=builder");
+                expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+                await page.screenshot({ path: test.info().outputPath("agent-directory-" + mode + "-" + width + ".png"), animations: "disabled" });
+            }
+        }
+    }
     await link("Configure preset").click();
     await main.getByLabel("Preset name").fill("Supplier notice");
     const note = "Confirm the supplier notice address.";
@@ -127,7 +151,28 @@ test("install, configure and run a private notice preset through LexHub", async 
     await button("Cancel preview").click();
     await expect(task).toBeFocused();
     await task.fill("");
-    await button("Use example").click();
+    if (inboxEnabled) {
+        const assistant = main.getByRole("region", { name: "Notice setup assistant" });
+        const example = assistant.getByRole("button", { name: /^Flag supplier exceptions/ });
+        for (const width of [1440, 320, 390]) {
+            await page.setViewportSize({ width, height: 1000 });
+            await expect(example).toBeVisible();
+            await expect(assistant.getByRole("button", { name: /^Compare every amendment/ })).toBeVisible();
+            expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+            await assistant.evaluate(el => el.scrollIntoView({ block: "center" }));
+            await page.screenshot({ path: test.info().outputPath("agent-builder-" + width + ".png"), animations: "disabled" });
+        }
+        await example.press("Enter");
+        await expect(task).toBeFocused();
+        await expect(task).toHaveValue(/^Flag supplier notice periods/);
+        await expect(example).toHaveCount(0);
+        await expect(main.getByLabel("Drafting specialist")).toHaveValue("work-product-drafting@1");
+        expect(libraryWrites).toBe(0);
+        expect(sentDescription).toBe(false);
+        await page.setViewportSize({ width: 390, height: 844 });
+    } else {
+        await button("Use example").click();
+    }
     await button("Review setup").press("Enter");
     await expect(main.getByRole("heading", { name: "Proposed settings" })).toBeFocused();
     await expect(minimum).toHaveCount(0);
@@ -330,6 +375,55 @@ test("install, configure and run a private notice preset through LexHub", async 
     await page.setViewportSize({ width: 1440, height: 950 });
     await primary.getByRole("button", { name: "Agents", exact: true }).click();
     const nav = page.getByRole("navigation", { name: "Agents sections" });
+    if (inboxEnabled) {
+        const decision = inbox.getByRole("link", { name: /Review decision/ });
+        await expect(decision).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
+        await inbox.getByLabel("Filter Agent Inbox").selectOption({ label: "Pending approvals" });
+        await expect(decision).toHaveCount(1);
+        await inbox.getByRole("button", { name: "View finding" }).click();
+        await expect(inbox.getByText("The amendment increases the notice period by 17 days.")).toBeVisible();
+        const sidebar = inbox.getByRole("navigation", { name: "Review tasks" });
+        const tasks = sidebar.locator("summary").first();
+        await expect(sidebar.locator('[aria-current="true"]')).toHaveCount(1);
+        await tasks.press("Enter");
+        await expect(sidebar.locator('[aria-current="true"]')).toBeHidden();
+        await tasks.press("Enter");
+        await expect(sidebar.locator('[aria-current="true"]')).toBeVisible();
+        const passages = inbox.getByRole("button", { name: "Inspect passages" });
+        const panel = page.getByRole("dialog", { name: "Review evidence" });
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expect(decision).toBeVisible();
+            expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            await page.screenshot({ path: test.info().outputPath("agent-inbox-" + width + ".png"), animations: "disabled" });
+            await passages.press("Enter");
+            await expect(panel.getByText("2 days over the playbook limit")).toBeVisible();
+            await expect(panel.getByText("The notice period is 30 days.", { exact: true })).toBeVisible();
+            await expect(panel.getByText("Executed amendment: replace the original notice clause with 47 days.", { exact: true })).toBeVisible();
+            await expect(panel.getByText("The notice period must not exceed 45 days.", { exact: true })).toBeVisible();
+            if (width === 1440) {
+                await panel.getByRole("slider").press("ArrowRight");
+                await expect(panel).toHaveCSS("width", "540px");
+            } else {
+                await expect(panel).toHaveCSS("width", width + "px");
+            }
+            expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+            await page.screenshot({ path: test.info().outputPath("agent-evidence-" + width + ".png"), animations: "disabled" });
+            await page.keyboard.press("Escape");
+            await expect(passages).toBeFocused();
+        }
+        await inbox.getByRole("button", { name: "Back to Agent Inbox" }).click();
+        await expect(inbox.getByRole("button", { name: "View finding" })).toBeFocused();
+        await expect(inbox.getByLabel("Filter Agent Inbox")).toHaveValue("Pending approvals");
+        await expect(decision).toHaveAttribute("href", new URL(run).pathname + new URL(run).search);
+        await decision.focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(run);
+        await expect(button("Stop run")).toBeVisible();
+        await page.goBack();
+        await expect(inbox).toBeVisible();
+        await nav.getByRole("link", { name: "Overview" }).click();
+    }
     await expect(main.getByRole("link", { name: /Contract Review.*Awaiting your review/ }).first()).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("agents-overview.png"), animations: "disabled" });
     await nav.getByRole("link", { name: "Runs", exact: true }).click();

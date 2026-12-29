@@ -6,6 +6,7 @@ import { TABLE_CHECKBOX_CLASS } from "../shared/TablePrimitive";
 import { FieldLabel, FORM_CONTROL_GLASS_CLASS, FormTextInput } from "../ui/form-field";
 import { ModalTextarea } from "../modals/ModalTextarea";
 import { criticNames, draftingNames } from "./NoticeTeam";
+import AgentBuilderWelcome from "./lobehub/AgentBuilder/AgentBuilderWelcome";
 import { daysLabel } from "./NoticeComparison";
 
 type Props = {
@@ -27,6 +28,7 @@ function minimum(days: string) {
 }
 
 export function NoticeTask({ days, team, busy, preview, review, apply }: Props) {
+    const builderWelcome = process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
     const [task, setTask] = useState("");
     const input = useRef<HTMLTextAreaElement>(null);
     const [adjustments, setAdjustments] = useState<{
@@ -57,6 +59,12 @@ export function NoticeTask({ days, team, busy, preview, review, apply }: Props) 
     function edit(value: string) {
         setTask(value);
         review(undefined);
+    }
+
+    function chooseExample(prompt: string) {
+        if (busy || task || preview) return;
+        edit(prompt);
+        input.current?.focus();
     }
 
     return <section aria-label="Notice setup assistant" className="agent-paper min-w-0">
@@ -95,13 +103,12 @@ export function NoticeTask({ days, team, busy, preview, review, apply }: Props) 
                             setAdjustments({});
                             review(parseNoticeTask(task));
                         }}>Review setup</PillButtonUI>
-                    {!task && <PillButtonUI tone="white" disabled={busy} onClick={() => {
-                        edit(noticeTaskExample);
-                        input.current?.focus();
-                    }}>Use example</PillButtonUI>}
+                    {!builderWelcome && !task && <PillButtonUI tone="white" disabled={busy}
+                        onClick={() => chooseExample(noticeTaskExample)}>Use example</PillButtonUI>}
                 </div>}
             </div>
-            {!preview ? <div className="agent-example space-y-2 rounded-2xl p-5">
+            {builderWelcome && !task && !preview ? <AgentBuilderWelcome disabled={busy} onChoose={chooseExample} />
+                : !preview ? <div className="agent-example space-y-2 rounded-2xl p-5">
                 <h3>Supported sentences</h3>
                 <ul className="list-disc space-y-1 pl-4">
                     <li>At least two days above the playbook limit.</li>

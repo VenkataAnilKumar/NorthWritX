@@ -4,6 +4,18 @@
 
 The [current builder](NorthWrit-Phase-6B-Agent-Builder.md) supports a private Contract Review preset. The Ontario Research Memo has a separate [pilot workflow](NorthWrit-Phase-6B-Live-Research-Memo.md). Installing that starter does not make the memo editable in Agent Builder.
 
+## Workspace placement
+
+The [Phase 6B workspace plan](NorthWrit-Phase-6B-Workspace-Plan.md#from-the-sidebar-to-a-private-preset) defines the proposed entry points. The table below retains the names of current controls where it describes working behavior.
+
+| Target entry | Requirement | Check before release |
+| --- | --- | --- |
+| Agent Inbox → Approvals | AG02–03 | Open the exact run and source revision. A completed decision disappears from both counts. |
+| My Agents → Create agent → Agent Builder | AG04–05, AG09 | Preserve one personal installation and reopen the tested private version. Keep Matter evidence out of the reusable definition. |
+| Legal Teams | AS05, AG10 | Verify the role handoff, attempt limit and human decision on the bounded workflow. |
+| LexHub → Agents or Legal Skills | AG04, AS05 | Show only eligible entries. Installation leaves account and Matter permissions unchanged. |
+| Apps, MCP Servers and Connected Apps | CN02, CN04–05 in 6C | Recheck the selected operation, connection and user at dispatch. Deny expired or revoked access. |
+
 ## Feature map
 
 Each row pairs a user action with the closest existing NorthWrit implementation. **Working** applies only to the stated scope. **Partial** means the user can perform part of the proposed action. **Planned** identifies a missing builder capability, even when an adjacent service exists. Priorities follow the [feature register](NorthWrit-Feature-Disposition.md). The [Phase 6 acceptance plan](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance) also requires bounded demonstrations of AG09 and AG10 in 6B.
@@ -88,9 +100,9 @@ Follow the [five delivery steps](NorthWrit-Phase-6-Implementation-Plan.md#advanc
 
 | Feature | Destination and phase | Delivery boundary |
 | --- | --- | --- |
-| Connectors, plugins and external agents | **LexHub → Connectors / Plugins**, **Agent Builder → Skills & Tools** · 6C, CN02 P1, CN04 and CN05 P2 | [LobeHub plugin confirmation](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/packages/builtin-tool-agent-builder/src/client/Intervention/InstallPlugin.tsx) informs the permission preview. Separate installation, assignment, per-operation consent and dispatch. Verify revocation and duplicate prevention. Test external delegation separately from filing. |
+| Connectors, plugins and external agents | **LexHub → Apps / MCP Servers / Connected Apps**, **Agent Builder → Skills & Tools** · 6C, CN02 P1, CN04 and CN05 P2 | [LobeHub plugin confirmation](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/packages/builtin-tool-agent-builder/src/client/Intervention/InstallPlugin.tsx) informs the permission preview. Separate installation, assignment, per-operation consent and dispatch. Verify revocation and duplicate prevention. Test external delegation separately from filing. |
 | Firm knowledge and distribution | **Library → Knowledge**, **LexHub → Installed** · 6D, CN03 P1 and CN06 P2 for Packs | Require an owner, sanitized content, a version and a tested audience. Private agent versions confer no firm distribution rights. |
 | Schedules and events | **Workflows** · 6E, AG06 P1 and AG12 P2 | [Filevine LOIS Routines](https://www.filevine.com/lois/) links triggers to repeatable steps. Recheck permissions on each invocation and handle duplicate events, missed runs and closed Matters. |
 | Free-form visual graph and public exchange | After pilot · AG14 and CN08 P2 | Keep both out of the guided 6B editor. The [LexHub design](../05-design/NorthWrit-LexHub.md) defines the scope of approved discovery. |
 
-**Reference policy.** The external code links point to the exact revisions reviewed. They illustrate individual patterns. NorthWrit retains its own authorization, persistence, UI and run history. No external implementation was imported. Review the [LobeHub Community License](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/LICENSE), [Dify license](https://github.com/langgenius/dify/blob/476ced03e7ca35d0ba4d40beaf732e161941d066/LICENSE) and [OpenAI Agents SDK license](https://github.com/openai/openai-agents-js/blob/f0012518a026788c21598f6ca62fb8d8f7a7755f/LICENSE) before considering any source reuse.
+**Reference policy.** The external code links point to the exact revisions reviewed. They illustrate individual patterns. NorthWrit retains its own authorization, persistence, UI and run history. Source adaptation remains confined to the separate design trial. Review the [LobeHub Community License](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/LICENSE), [Dify license](https://github.com/langgenius/dify/blob/476ced03e7ca35d0ba4d40beaf732e161941d066/LICENSE) and [OpenAI Agents SDK license](https://github.com/openai/openai-agents-js/blob/f0012518a026788c21598f6ca62fb8d8f7a7755f/LICENSE) before considering any source reuse.

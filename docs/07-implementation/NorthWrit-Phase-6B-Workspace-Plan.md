@@ -1,0 +1,213 @@
+# Agents and LexHub workspace plan
+
+**Approved direction · Phase 6B · 28 December 2026**
+
+Reviewed NorthWrit `5305b18` and LobeHub `326ed0c8`. Implementation notes below distinguish local evaluation from rollout.
+
+## Start with a review a lawyer needs to finish
+
+**First delivery.** Give a lawyer returning to a supplier agreement one place to find a pending review, inspect the exact evidence and resume the decision. Keep the existing six Home destinations. Limit the first change to the inside of Agents. Refresh LexHub separately after the review workflow passes.
+
+### The first five actions
+
+1. **Open Agents → Agent Inbox.** If a decision is due, show the Matter, review type and deadline. With no work yet, offer the available starter and a Matter picker. Never open a private report merely because the page loaded.
+2. **Select a review.** Keep the task list in a collapsible sidebar and open the selected run in the centre. Show whether the result is private and which revision it concerns.
+3. **Check a finding.** Select the reported two-day excess to inspect the 47-day amendment and 45-day playbook ceiling. Show the original 30-day term separately. The increase is 17 days. Both calculations need their own sources.
+4. **Inspect the passage.** Open the relevant excerpt in a resizable side panel. On narrow screens use a full-width view. Closing it returns focus to the same finding.
+5. **Resume the decision.** Open the existing Matter review for that exact run. The lawyer can share or stop there. Refresh status on return. A source change or expired review must prevent a stale decision.
+
+### What stays where
+
+**Agents** opens **Agent Inbox**. The proposed sidebar includes **My Agents**, **Agent Builder**, **Legal Teams**, **Tasks & Runs**, **Conversations** and **Approvals**. Recent Matters and Recent Activity are shortcuts to authorized records. Approvals filters the same pending decisions shown in Agent Inbox. Count each decision once. Keep legacy Overview, Teams, Runs and Resources links working, including their selected Matter and run.
+
+**Agent Inbox** groups Pending approvals, Needs attention, In progress, Completed and Notifications. Notifications link to the underlying task. Stopped runs remain in history and never count as completed.
+
+**LexHub** has six target sections in order — **Apps**, **Legal Skills**, **Agents**, **MCP Servers**, **Connected Apps** and **Installed**. See the [catalog responsibilities and migration](../05-design/NorthWrit-LexHub.md#target-catalog). The current Discover and Installed views remain available during the transition. Private presets and run history stay in Agents.
+
+**Protected surfaces** include Assistant, Matters, Library, Workflows, Settings, Administration, authentication, the global sidebar, Word and the Windows shell. Preserve their routes, contracts, permissions, styling and behaviour. Any required change outside Agents or LexHub needs a separate impact review and explicit approval first.
+
+### From the sidebar to a private preset
+
+1. The arrow beside Agents opens My Agents. The ellipsis manages shortcut visibility and, when supported, categories and list length. Hiding an agent preserves its installation, private versions and history.
+2. The plus menu offers **Create agent**, **Create legal team**, **Add from My Agents** and **Add from LexHub** as each action becomes available. Pinning an installed agent must never reinstall it. Catalog selection must respect pilot eligibility.
+3. Create agent asks for a name and eligible starter. In 6B, begin with an installed Contract Review preset. Open the private editor and keep selection of Matter evidence separate. Preserve the [current test and save requirements](NorthWrit-Phase-6B-Agent-Builder.md). The Research Memo pilot remains outside Builder.
+4. Show editable Instructions alongside the builder panel. Knowledge explains required sources and Access explains who may use the preset. Review any suggested change before applying it. Retain manual editing when a provider is unavailable. On narrow screens, return from the panel to the same field without losing changes.
+5. Reopen the saved version in My Agents. Test a copy against the selected Matter before use. For Legal Teams, start with the existing bounded drafter and reviewer. Show who checks the result and when work stops. Arbitrary membership and autonomous delegation remain future decisions.
+
+### Existing product boundaries
+
+| Owner | Workspace interaction | Regression check |
+| --- | --- | --- |
+| Assistant and Workflows | Keep existing conversations, workflow definitions and entry points. Reuse the approved execution path. | Reopen a thread and a Contract Intelligence review with the workspace switch both on and off. |
+| Matters and Library | Reference authorized documents and pinned revisions. Return to the exact review for a decision. | Revoke access or change the source between inspection and approval. Block the stale action. |
+| Settings and Administration | Keep identity, AI Providers, private accounts, role policy and audit in their existing services. | A pin, installation or team assignment grants no new authority. Verify denial across workspaces. |
+
+Use NorthWrit’s backend, PostgreSQL records, file storage and worker. Reuse selected presentation components through NorthWrit data adapters. Keep one identity, one run history and one approval record across entry points.
+
+## Core feature decisions
+
+These decisions describe placement and scope. “Later” indicates a dependency or a separate product decision. Only working capabilities should appear in navigation.
+
+| LobeHub feature | NorthWrit destination | Decision |
+| --- | --- | --- |
+| Home | Agent Inbox | Resume work through Agent Inbox. Keep the global Home intact. |
+| Chat | Agent Chat | Later, within a selected agent and Matter. Preserve Assistant and its existing threads. |
+| Agents | My Agents | Show personal installations and private configuration. Distinguish recent activity from runs proven to use a preset. |
+| Agent Builder | Agent Builder | Keep manual controls and optional descriptions. Preserve draft recovery, testing and private versions. |
+| Agent Groups | Legal Teams | Start with bounded drafting and review roles. Display the handoff and attempt limit. |
+| Topics | Conversations | Later, after thread ownership, history, retention and deletion are defined. A run is distinct from a conversation. |
+| Tasks | Tasks & Runs | First delivery. Group pending decisions and recent activity, with a route to full history by Matter. |
+| Marketplace | LexHub | Keep one catalog. Show publisher, version, inputs, processing method and installation scope. |
+| Skills | Legal Skills | Inspect supported procedures in Resources. Separate installing a starter from granting tool access. |
+| Knowledge Base | Library | Refer to authorized Library versions in the selected Matter. Keep source ownership in Library. |
+| Artifacts | Work Products | Inspect the existing revision alongside evidence. Keep sharing, approval and export separate. |
+| Pages | Legal Drafts | Open the existing draft editor. Consider inline editing only after conflict and revision rules are proven. |
+| Plugins | App actions | Phase 6C. Require an approved capability, assignment and operation scope. |
+| Apps | Apps | Phase 6C. Inspect a service, its tools, permissions and data destinations before setup. |
+| Connected Apps | Connected Apps | Phase 6C. Show the current user’s connection status and link to Settings → Connectors. |
+| MCP Servers | MCP Servers | Phase 6C. Describe each approved server once and authorize tools individually. |
+| Installed resources | Installed | Track personal versions independently of account connection state. |
+| Orchestrator | Master Agent | Coordinate only approved roles within the attempt limit. Human review remains mandatory for disclosure. |
+| Statistics | Usage & Audit | Show measured run activity only to authorized viewers. Retain existing audit controls. |
+| Model Settings | AI Providers | Use permitted configured routes only for supported model steps. Keep rule-based reviews model-free. |
+| Permissions | NorthWrit access controls | Keep authorization in NorthWrit services. Recheck at read, execution and decision time. |
+
+## Nine additional capabilities
+
+These are recommendations for sequencing. They do not expand the approved pilot or create nine new tabs. The [Phase 6 register](NorthWrit-Phase-6-Implementation-Plan.md#scope-and-acceptance-register) remains authoritative.
+
+| Capability | Placement and timing | Proof required |
+| --- | --- | --- |
+| Agent Inbox | 6B, AG02–03. Order pending approvals by deadline. Count only open decisions. | A run present in two lists appears once in the combined list. An expired decision drops out. A decision made elsewhere refreshes here. |
+| Agent Memory | After the first review. Extend the [limited Matter memory pilot](NorthWrit-Phase-6A-Agent-Memory.md) only with approval. | Start with nothing selected. Show the source revision. Deselect, revoke access or switch Matters and verify the fact is absent from subsequent requests. |
+| Agent Automations | 6E, AG06–08. Selected schedules and triggers use the workflow service. | Test duplicate triggers, missed runs, time zones, closed Matters and revoked permissions. Require a fresh decision for disclosure. |
+| Agent Evaluation | 6B, AG05. Start with test results inside Builder. | A missing source, unsupported claim or stale passing test blocks release. Record expected findings and reviewer disposition. |
+| Agent Usage | 6B run details where measured. | Distinguish zero model calls from missing usage. Show elapsed time, tokens and cost only with sufficient records. Reconcile retries. |
+| Agent Versioning | 6B, AG09. Preserve private versions and extend lifecycle controls separately. | A two-tab conflict preserves local edits. Restore creates a revision. In-flight runs retain their pinned version. Cloning transfers no authority. |
+| Multi-agent collaboration | 6B, AG10 and AS05. Constrain the drafting and review team. | Seed a false claim. The reviewer flags it or stops at the attempt limit. Verify only the selected evidence reaches each role. |
+| Interactive Artifacts | 6B first delivery, AG02–03. Read-only findings and excerpts. | Open the correct pinned passage in one action. Changing the source blocks stale sharing. Closing the panel restores focus. |
+| Agent Analytics | Later, following an explicit metrics and audience decision. | Reconcile outcomes and latency against run records. Exclude private text and inaccessible Matters. Keep firm reporting out of this change. |
+
+**Priorities.** Protect run history and checkpoints first (AG02 and AG03, P0). Preserve specialist setup, starters and Builder (AS05, AG04 and AG05, P1). Versioning and team handoffs remain bounded 6B demonstrations (AG09 and AG10, P2).
+
+**Later boundaries.** Phase 6C covers external tools and delegation. Phase 6D covers approved firm knowledge collections and Packs. Phase 6E covers scheduled execution. Public publishing, arbitrary autonomous teams and a second administration system are outside this proposal.
+
+## Source audit and reuse strategy
+
+### What the code review changed
+
+Both [Agents](../../apps/web/src/app/%28pages%29/agents/page.tsx) and [LexHub](../../apps/web/src/app/%28pages%29/lexhub/page.tsx) render [AgentHome](../../apps/web/src/app/components/agents/AgentHome.tsx). [AgentActivity](../../apps/web/src/app/components/agents/AgentActivity.tsx) is also used by Assistant and Workflows. Keep that shared entry point stable. Mount the new view only in the selected route and scope its styles locally.
+
+| Pinned upstream source | Review finding and proposed treatment |
+| --- | --- |
+| [Task sidebar](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentSidebar/Task) | The hook uses a task store and hides finished columns. Evaluate the grouping and keyboard behaviour with NorthWrit rows. Keep completed and stopped work reachable. |
+| [Right panel](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/features/RightPanel/index.tsx) | Evaluate resizing and mobile drawers. Keep panel state local and discard private content on scope change. |
+| [Chat drafts](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/features/ChatInput/draftStorage.ts) and [Builder](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentBuilder/index.tsx) | Chat persists text in browser storage. Builder uses global and agent stores. Exclude those mechanisms. Preserve NorthWrit’s in-tab recovery and server-owned tests. |
+| [Inbox](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentInbox/index.tsx) | Upstream includes invite and key management. Use NorthWrit’s Agent Inbox. No inbound credentials or remote invitations are needed. |
+| [Catalog tabs](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/features/Marketplace/CatalogViewTabs.tsx) | Separate discovery from installed resources. Retain NorthWrit routing, eligibility and installation records. |
+
+The isolated NorthWrit preview reused task grouping, panel behavior and directory utilities. It retained the 28-file AgentViewAll module separately for comparison. Its in-memory drafts, team selection and checklist demonstrate interactions only. No application integration or live inference was verified by that preview. Before importing code, record the file and revision, license clearance, notices, modifications, dependencies, bundle impact and maintenance owner. The product owner handles licensing. Review compatibility with [NorthWrit’s terms](../../NOTICE.md) and the [upstream terms](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/LICENSE). Use NorthWrit branding and retain required attribution.
+
+### What the local study established
+
+The self-hosted LobeHub study captured 85 desktop screens and states with synthetic data. The operator created an agent, reopened saved instructions and added it to a blank group. [Creation actions](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/features/HomeSidebar/hooks/useCreateMenuItems.tsx) separate creating, selecting and discovering agents. [Profile composition](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/routes/%28main%29/agent/profile/index.tsx) places Builder beside the editor. [Marketplace routing](https://github.com/lobehub/lobehub/blob/326ed0c86e57784419516e01acfe9a60325da962/src/features/Marketplace/paths.ts) distinguishes Apps from Connected Apps.
+
+Public search worked while the combined feed, a group detail and credential loading failed. Preserve filters on retry and distinguish unavailable data from a successful empty search. Paid hosting, external devices and live model runs were unverified. The pinned sources guide design. They do not establish NorthWrit acceptance.
+
+### Product research
+
+Primary sources reviewed 28 December 2026. [LobeHub tasks](https://lobehub.com/docs/usage/getting-started/task) distinguish pending review from completion. [Harvey](https://www.harvey.ai/platform/agents) and [Clio](https://www.clio.com/features/legal-ai-software/) inform explicit review points. [Legora](https://legora.com/product/skills) and [Filevine](https://www.filevine.com/lois/) inform reusable methods. NorthWrit’s first test is whether a lawyer can verify a finding before sharing it.
+
+## Delivery sequence and architecture
+
+Each increment follows [Requirements → Design → Architect → Code → Test → Review](../guides/developer.md#required-delivery-process-for-every-phase). These are delivery steps inside Phase 6B. The [Builder order](NorthWrit-Phase-6-Implementation-Plan.md#advanced-agent-builder-delivery-order) and wider Phase 6 acceptance requirements still apply.
+
+| Step and owner | Deliverable | Exit condition |
+| --- | --- | --- |
+| 1. Product and design | Show the current workflow beside a clearly labelled interactive proposal. Include pending work, no work, evidence, denied access and a mobile return path. | The product owner reviews the design before app code changes. Record the current task time, clicks and errors for comparison. |
+| 2. Web and security | Add an opt-in, read-only Agent Inbox under Agents. Use existing identity and library reads. | Verify two accounts, two workspaces, empty results, duplicate rows, deadlines, search and reconnect. Opening Agent Inbox sends no write or model request. |
+| 3. Web and legal | Add the finding and passage panel for pending Contract Reviews. Hand the decision to the existing Matter view. | Complete the five actions with a signed-in test account. Check both arithmetic results and the precise excerpt revision. Deny a withdrawn source. |
+| 4. Agent engineering | Deliver the sidebar, My Agents and private Builder first. Follow with Legal Teams and links to Resources. Keep the [draft recovery flow](NorthWrit-Phase-6B-Agent-Builder.md#private-draft-recovery). | Reopen, edit, test, version and copy a preset. Require a separate Matter test. Exercise a conflicting save and a lost response. |
+| 5. Catalog engineering | Refresh LexHub independently with Agents, Legal Skills and Installed where functional. Keep Apps, MCP Servers and Connected Apps gated on 6C. Preserve Contract Review and the restricted Research Memo pilot. | Install twice with one result, remove and reinstall. Existing Matter copies survive. A user outside the pilot cannot discover or start the memo. |
+| 6. Product and operations | Run regression checks, compare the old and new experiences and rehearse rollback. | Release only the accepted views. Record unresolved issues, owners and evidence. Keep unsupported options hidden. |
+
+### Agent Inbox implementation · AG02 and AG03
+
+The [read-only inbox](../../apps/web/src/app/components/agents/AgentInbox.tsx) is an opt-in web increment. Set `NEXT_PUBLIC_AGENT_INBOX=1` before building to land on Agent Inbox at `/agents` or open `/agents?view=inbox`. Unset the flag or set it to `0` and rebuild to restore the original landing view. The public build flag controls navigation only. Existing permissions and server decisions still apply. Keep explicit Overview and Contract Review intake links available in both builds.
+
+Use the existing wave header, search field, run rows and Approvals count. The inbox combines two bounded lists returned by the same authorized read. Pending entries take precedence by run ID. Stopped and closed reviews remain in History. Search and filters are local to this view. New task and full history open Overview. Each result opens its existing Matter run. This increment does not add an assignment feed, new notifications, an inline decision or agent creation.
+
+Run the [connected library journey](../../tests/browser/e2e/matter-library-acceptance.spec.ts) from the repository root with disposable infrastructure and synthetic data. Omit the flag for the default journey.
+
+```sh
+NEXT_PUBLIC_AGENT_INBOX=1 node apps/api/scripts/verify-source-journey.cjs --agent-library-browser --production-web --evidence /tmp/northwrit-inbox.json
+```
+
+Verification for AG02 and AG03 passed in an isolated production build with synthetic Matters on Linux Chromium. The inbox opened the same private review as Runs and Approvals. The browser test exercised Enter and Back at 1440 pixels and checked for horizontal overflow at 320, 390 and 1440 pixels. The 65 passing targeted web tests included [inbox cases](../../apps/web/src/app/%28pages%29/agents/page.test.tsx) for account changes, expired decisions and recovery after a failed request. Windows, live model execution and pilot sign-off remain outside this verification.
+
+### Phase 6B.2 · Inspect a pending Contract Review
+
+[Harvey’s agent workflow](https://www.harvey.ai/platform/agents) links claims to source material. For a lawyer reviewing a notice change, the measurable goal is one action from the finding to both pinned clauses and the rule. Keep the inbox list in place. Expand one finding below its row and use a side dialog for the evidence, full width on phones. The local 6B.3 evaluation replaces inline expansion with the separate review view.
+
+[View finding](../../apps/web/src/app/components/agents/InboxFinding.tsx) reads the selected private run on demand. It labels the run revision, derives the signed change from the two terms and uses the server's excess over the ceiling. Inspect passages repeats the authorized read before displaying quotes. The panel reuses the Matter evidence component. A failed read, stale scope or expired decision hides the evidence. Visibility changes and activity refreshes recheck the list. An already visible panel can reflect the previous read until refresh or expiry. The Matter remains responsible for the final decision and its authorization.
+
+Keep the existing inbox flag and rollback procedure. No additional model call, persistent copy or write is required. Run the connected command above and the [finding tests](../../apps/web/src/app/components/agents/InboxFinding.test.tsx) for stale responses, scope loss, retry and expiry.
+
+Verification passed with 76 targeted web tests and a signed-in Linux Chromium production build using synthetic data. At 320, 390 and 1440 pixels the reviewer could inspect both document versions and the playbook text, close with Escape and return focus to the trigger. The 1440-pixel test also resized the panel by keyboard and resumed the exact Matter run. The example increased by 17 days and exceeded the limit by 2 days. Withdrawal between reads was tested with a simulated scope loss. Live revocation, Windows and human acceptance remain unverified for this panel.
+
+### Phase 6B.3 · Task sidebar · AG02 and AG03
+
+A reviewer switching between Matters needs to retain the filtered list and verify the selected revision. The [Harvey agent workflow](https://www.harvey.ai/platform/agents) highlights explicit review points. Use [LobeHub task sidebar source](https://github.com/lobehub/lobehub/tree/326ed0c86e57784419516e01acfe9a60325da962/src/features/AgentSidebar/Task) for the grouping and navigation, keeping private reads and decisions in NorthWrit. Use pinned source for subsequent Agents and LexHub components. Record each component as copied, adapted, integrated or newly implemented. Obtain product approval before substituting a custom workspace implementation.
+
+The [component record](../../apps/web/src/app/components/agents/lobehub/README.md) lists modifications and unresolved commercial license and distribution requirements. Keep this evaluation local. The inbox switch only controls visibility.
+
+**Acceptance.** From a filtered inbox, open a finding, collapse and reopen Tasks by keyboard, inspect the clauses and return to the same filtered row. Confirm the same Matter destination. Use the [integration tests](../../apps/web/src/app/components/agents/AgentInbox.test.tsx) to switch between Matters, keep finished work reachable and drop private content after access loss. The selection is local to the inbox and its authorized library response. No upstream credentials, tasks or storage are used.
+
+**Local verification.** All 78 targeted web tests passed. The isolated Linux Chromium production journey verified keyboard collapse and reopening, evidence at 320, 390 and 1440 pixels, restored filter and focus, and the original Matter handoff. Multi-Matter switching and access loss were component tests. Windows, live revocation and commercial licensing remain open.
+
+### Phase 6B.4 · My Agents directory · AG04 and AG09
+
+A reviewer needs to find an installed starter by skill or current preset name and reach the correct Matter without reinstalling the starter. [Harvey](https://www.harvey.ai/platform/agents) highlights review of legal workflows. Keep each starter's requirements and scope available before entry. Adapt the pinned LobeHub AgentViewAll files listed in the [source record](../../apps/web/src/app/components/agents/lobehub/README.md).
+
+The local inbox flag enables the directory at `/agents?view=mine`. StarterCatalog restricts installations to the workspace and permitted memo pilot before search. Both layouts use identical actions. The latest visible run remains separate from the current preset because the run may have used another version. No new service, model calls or persistent preferences. The existing flag rollback restores the default presentation. The licensing limitations above apply.
+
+Run the connected library command above and the [Agents page tests](../../apps/web/src/app/%28pages%29/agents/page.test.tsx). Verify both directory layouts with keyboard controls, spaced and unspaced searches, empty results, private preset recovery, and workspace switching. Check that the default directory and LexHub retain their existing behavior.
+
+**Local verification.** All 81 targeted web tests passed. A Linux Chromium production build completed the signed-in LexHub installation, directory search, preset setup and private Matter journey with synthetic data. Both layouts passed keyboard switching and horizontal overflow checks at 320, 390 and 1440 pixels. The browser fixture installed one agent. Two-agent sorting, memo eligibility and workspace changes were covered by component tests. Windows and live pilot use remain unverified.
+
+### Phase 6B.5 · Agent Builder suggestions · AG04, AG05 and AG09
+
+A contract reviewer needs to start a valid notice rule and check its effect before changing a private preset. [Harvey's review and approval step](https://www.harvey.ai/platform/agents) supports retaining an explicit preview. Adapt the [LobeHub welcome and suggestion files](../../apps/web/src/app/components/agents/lobehub/README.md) for the empty description in **Agent Builder → Describe changes**. This local evaluation uses the same inbox build flag and license conditions. Rebuild with the flag off to restore the single example.
+
+The three suggestions use NorthWrit's supported sentence grammar. A selection fills and focuses an empty editor. A reviewer may edit, cancel the preview or explicitly apply the proposed fields. Existing draft recovery, server testing and save checks remain in place. No telemetry, chat history or external model receives the description. General conversational authoring remains out of scope.
+
+Run the connected library command above and the Agents page and notice proposal tests. Check for zero library writes before saving, preservation of private instructions, rejection of an added outbound action and correct keyboard focus. All three choices must parse without a partial edit.
+
+**Local verification.** The 108 targeted tests passed, including all three suggestions, cancellation, manual edits and rejection of a request to email a client. Linux Chromium completed the signed-in production journey using synthetic data. It checked layout at 320, 390 and 1440 pixels and selected the supplier example by keyboard at 390 pixels. Applying the proposal preserved the reviewer note. The run verified zero library writes before saving, draft recovery, private versioning and the Matter handoff. Windows and live model execution were outside this test.
+
+### Data flow for the first delivery
+
+Read [the authorized library](../../apps/api/migrations/20261227_01_private_review_reuse.sql#L238-L254) through [the existing hook](../../apps/web/src/app/components/agents/useAgentLibrary.ts). It supplies up to ten recent rows, up to ten pending decisions and a separate pending total. Preserve deadline order, deduplicate by run ID and label searches as limited to loaded rows. Keep full history accessible by Matter. Derive updates from authorized runs only. New assignment feeds require separate approval. Enable the existing activity refresh behaviour while Agent Inbox is visible.
+
+Fetch selected evidence through the existing [notice run API](../../apps/web/src/app/lib/northwritApi.ts#L4874-L4885) using Matter, work product, version and run identifiers. Clear old data before rendering a new selection, ignore late responses and stop displaying restricted content on access loss. If an excerpt cannot be verified, explain why and offer a safe return. No new identity provider, database, worker, outbound calls or schema migration is proposed.
+
+## Acceptance and safe rollout
+
+**Proposed success criteria.** On the same synthetic cases, compare the current and proposed layouts with reviewers. Record time to the correct passage, navigation steps, incorrect selections and help needed. Require the passage to open in one action from a finding, every decision to reach the intended revision and zero unauthorized disclosures or duplicate writes. Keep the existing layout if the trial introduces errors or makes the task slower. Agree on the review sample and performance budget before implementation.
+
+### Verification checklist
+
+| Area | Required evidence before switching views |
+| --- | --- |
+| Protected modules | Compare Assistant conversations and activity, Matter opening, Library access, Workflow launch and history, Settings and Administration before and after. Verify the same roles, deep links and outcomes. No global CSS, routing or account changes. |
+| Navigation | Reopen the same run from Assistant, Workflows, Matter and Agents. Test all seven existing Agents views, legacy catalog links, browser Back, keyboard focus, dark mode and 320, 390 and 1440 pixel widths. |
+| Confidentiality | Switch accounts or workspaces during a read. Revoke membership, replace a source and expire a checkpoint. Inspect storage, URLs, requests and logs for private text. No stale evidence may survive. |
+| Recovery | Disconnect, refresh, stop, retry and decide from a second tab. Confirm the run state and count against durable records. A lost response triggers reconciliation before another write. |
+| Connected tests | Extend the [library journey](../../tests/browser/e2e/matter-library-acceptance.spec.ts), [team journey](../../tests/browser/e2e/matter-team-acceptance.spec.ts) and [memo journey](../../tests/browser/e2e/matter-memo-acceptance.spec.ts). Use isolated services, synthetic records and production web builds. Verify AI steps with live inference and recorded citations. |
+| Platform and cost | Start with web. Check Windows shell compatibility and preserve the separate Phase 7 Windows acceptance gate. Compare bundle size, latency and request counts. Record unknown costs explicitly. |
+
+### Release and rollback
+
+Use separate reversible switches for Agents and LexHub, initially off. Preserve the existing route parameters and components. Freeze changes during an active edit or decision. Apply a switch at a safe navigation boundary so an in-memory draft is not discarded. Stop rollout on a permission failure, wrong citation, missing decision or duplicate action. Restore the affected view, reconcile pending actions and reopen the same run without starting a new one.
+
+Product, legal, security and operations record results against the [pilot register](NorthWrit-Phase-2A-Pilot-Scope.md). This proposal leaves pilot sign-off, general Agent Chat, new provider controls and the remaining [Phase 6 gates](NorthWrit-Phase-6-Implementation-Plan.md#agent-studio-and-workspace-acceptance) open.

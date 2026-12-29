@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Blocks, Plus } from "lucide-react";
 import { PillButtonUI } from "@northwrit/ui";
 import type { AgentLibraryAction } from "@northwrit/contracts";
+import { AgentInbox } from "./AgentInbox";
 import { AgentOverview } from "./AgentOverview";
 import { useWorkspace } from "@/app/contexts/WorkspaceContext";
 import { changeAgentLibrary } from "@/app/lib/northwritApi";
@@ -19,6 +20,7 @@ import { NoticeStudio } from "./NoticeStudio";
 
 const agents = { overview: "Overview", mine: "My Agents", builder: "Agent Builder", teams: "Teams",
     runs: "Runs", approvals: "Approvals", resources: "Resources" };
+const inboxSections = { inbox: "Agent Inbox", ...agents };
 const lexhub = { discover: "Discover", installed: "Installed" };
 export function AgentHome({ catalog = false }: { catalog?: boolean }) {
     const { accountId, workspaceId: workspace } = useWorkspace();
@@ -48,14 +50,16 @@ function Loading({ panels = false, builder = false }: { panels?: boolean; builde
 function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean }) {
     const params = useSearchParams();
     const router = useRouter();
-    const sections = catalog ? lexhub : agents;
+    const inboxEnabled = !catalog && process.env.NEXT_PUBLIC_AGENT_INBOX === "1";
+    const sections = catalog ? lexhub : inboxEnabled ? inboxSections : agents;
     const requested = params.get("view") ?? "";
-    const view = Object.hasOwn(sections, requested) ? requested : catalog ? "discover" : "overview";
+    const landing = inboxEnabled && !requested && !params.has("start") ? "inbox" : "overview";
+    const view = Object.hasOwn(sections, requested) ? requested : catalog ? "discover" : landing;
     const path = catalog ? "/lexhub" : "/agents";
     const [taskKey, setTaskKey] = useState(0);
     const [busy, setBusy] = useState(false);
     const { data, setData, error, setError, refresh: reload } =
-        useAgentLibrary(workspace, !busy && (view === "runs" || view === "approvals"));
+        useAgentLibrary(workspace, !busy && (view === "inbox" || view === "runs" || view === "approvals"));
     const [message, setMessage] = useState("");
     const sectionNav = useRef<HTMLElement>(null);
     const active = useRef(false);
@@ -146,7 +150,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             </nav>
             {catalog ? <Link className="agent-chip" href="/agents">My workspace</Link>
                 : <button type="button" className="agent-action" disabled={busy} onClick={() => {
-                    if (!overview || intake) router.push("/agents");
+                    if (!overview || intake) router.push(inboxEnabled ? "/agents?view=overview" : "/agents");
                     setTaskKey(n => n + 1);
                 }}><Plus size={16} aria-hidden /> New task</button>}
         </header>
@@ -156,6 +160,7 @@ function Workspace({ workspace, catalog }: { workspace: string; catalog: boolean
             {overview && !intake ? <AgentOverview key={taskKey} data={data} autoFocus={taskKey > 0} /> :
                 <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
                     {intake ? <MatterDirectory contract />
+                        : view === "inbox" ? <AgentInbox data={data} refresh={refresh} failed={!!error} />
                         : view === "teams" ? <ContractTeam />
                         : view === "runs" || view === "approvals"
                         ? <ActivityWorkspace data={data} pending={view === "approvals"} refresh={refresh} failed={!!error} />
