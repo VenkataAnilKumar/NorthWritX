@@ -45,16 +45,6 @@ Create/select the organization and manage membership through organization settin
 
 Use two synthetic users to check an allowed and a denied operation before pilot use. Include direct API reads, document downloads, searches, background results and exports; hiding a navigation item is not authorization evidence. Phase 4 owns completion of the Matter acceptance suite.
 
-## Agent permissions
-
-If the web app was built with `NEXT_PUBLIC_AGENT_INBOX=1`, organization owners and administrators can open **Agents → Permissions** to withdraw or restore the Contract Review skill, its drafting and review specialists and its one optional tool. The database enforces the choice for everyone in that organization, whether or not the page is built. Follow the steps in the [user guide](user-guide.md#choose-which-agents-your-firm-can-use). It does not cover Research Memo, model routes or personal workspaces. The [workspace plan](../07-implementation/NorthWrit-Phase-6B-Workspace-Plan.md#phase-6b11--agent-permissions--as05-ag03-and-ag10) lists what stops and when.
-
-The same page lists **Shared setups**. A number beside **Permissions** shows how many wait for you. Approve one to offer it to everyone in the organization, or select **Send back** with a reason. **Withdraw** stops every copy and withholds their unshared reports. A copy that someone turned into their own new draft is a separate setup. Withdraw the skill, specialist or tool it uses to stop those too.
-
-[Schedules](user-guide.md#run-a-review-on-a-schedule) need the background job queue. Nothing starts on a schedule while `DB_JOBS_ENABLED=false`. A review planned during an outage of more than an hour is recorded as missed and is not started late.
-
-Apply the `20261229_01_agent_permissions.sql` through `20261229_06_notice_schedules.sql` migrations, in order, before deploying the matching API.
-
 ## Models and provider credentials
 
 Users manage personal keys under Bring Your Own Keys; authorized organization administrators manage organization providers in organization settings. Verify behaviour with the organization selected rather than assuming that a working Personal model works there. Do not copy a user's personal credentials into organization settings without a deliberate credential ownership decision.

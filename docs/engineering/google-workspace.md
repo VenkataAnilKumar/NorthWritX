@@ -150,10 +150,6 @@ error after submission reports an uncertain outcome and asks the user to check
 Drive before trying again. It is never automatically retried. Permanent deletion
 and permission/sharing changes are not exposed.
 
-### Filing approved reports
-
-[Report filing](../07-implementation/NorthWrit-Phase-6C-Google-Drive-Filing.md) uses the same connection but not the assistant's tools. A reviewer approves one stored file and folder, and the worker sends it once. It needs `drive.file`, an administrator's permission in LexHub and the build switch `NEXT_PUBLIC_LEXHUB_APPS=1`.
-
 ### File support and resource budgets
 
 Docs and Slides export as plain text. Sheets export as CSV, which includes

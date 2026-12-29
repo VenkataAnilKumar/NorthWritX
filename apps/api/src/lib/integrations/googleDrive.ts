@@ -1194,35 +1194,6 @@ async function recheckDriveWrite(
         );
 }
 
-/**
- * The connection a report is filed with. Null when it is missing, replaced,
- * turned off, or not allowed to create files. A temporary failure throws.
- */
-export async function driveFilingAccess(
-    owner: ConnectorOwner,
-    db: Db,
-    grantId?: string,
-): Promise<{ token: string; grantId: string } | null> {
-    if (!isGoogleServiceAvailable("google-drive")) return null;
-    const row = await loadTokenRow(owner, db);
-    if (
-        !row?.encrypted_access_token ||
-        !row.grant_id ||
-        (grantId && row.grant_id !== grantId) ||
-        row.enabled === false ||
-        row.read_only ||
-        row.disabled_tools?.includes("google_drive_create_file") ||
-        !hasDriveWriteAccess(row)
-    )
-        return null;
-    try {
-        return { token: await getAccessToken(owner, db, row.grant_id), grantId: row.grant_id };
-    } catch (error) {
-        if (error instanceof GoogleDriveAuthRequiredError) return null;
-        throw error;
-    }
-}
-
 export async function planGoogleDriveCall(
     owner: ConnectorOwner,
     name: string,

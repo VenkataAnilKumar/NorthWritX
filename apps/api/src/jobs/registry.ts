@@ -1,8 +1,4 @@
 // Composition root: domain handlers are reached through their public facades.
-import { handleWorkflowSuggestion } from "../modules/assistant-routing/assistantRouting.service";
-import { handleNoticeRun } from "../modules/work-products/workProducts.service";
-import { handleReportFiling } from "../modules/report-filing/reportFiling.service";
-import { handleMemoDraft, handleResearchRun, handleResearchFiling } from "../modules/research/research.service";
 import { handleChatTurnAudit } from "../modules/audit/audit.service";
 import { handleAccountDelete } from "../application/jobs/accountDelete";
 import { handleExportBuild } from "../application/jobs/exportBuild";
@@ -16,12 +12,6 @@ import { type DbJobHandlers } from "../lib/dbq/types";
 import { type DbJobFailureHook } from "../lib/dbq/runner";
 
 export const DB_JOB_HANDLERS: DbJobHandlers = {
-  "research.draft": handleMemoDraft,
-  "research.file": handleResearchFiling,
-  "report.file": handleReportFiling,
-  "contract.notice": handleNoticeRun,
-  "assistant.suggest": handleWorkflowSuggestion,
-  "research.run": handleResearchRun,
   "audit.chat_turn": handleChatTurnAudit,
   "account.delete": handleAccountDelete,
   "storage.cleanup": handleStorageCleanup,

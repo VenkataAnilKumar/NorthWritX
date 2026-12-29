@@ -645,10 +645,11 @@ Two things about the catalog environment are worth knowing before you edit it:
 
 The web application uses `workspace.css` for its floating workspace. These web-owned `--workspace-*` variables do not override shared Word tokens. See the [implementation plan](../07-implementation/NorthWrit-Floating-Glass-Plan.md).
 
-- Use deep green (`#102e31`) for the sidebar and warm white (`#fdfdfb`) for the reading surface. Dark mode pairs a deeper green rail with an opaque navy reading surface. Keep tables, document previews, citation views and conversations opaque.
-- Use EB Garamond for the greeting and Inter for controls. The greeting follows the device clock and uses the profile display name when available. Preserve the selected organization’s name and logo in the sidebar.
-- On the Assistant start screen and Agents overview, keep the decorative mint curves behind the writing area. The composer has a solid fallback. Assistant retains its own attachments, model and message controls. Agents opens a local task review.
-- At wide widths, inset the content frame beside the 235 px expanded sidebar. On narrow screens, keep the existing dismissible sidebar, move section links to a horizontally scrollable second row and stack the run status under the Matter name.
-- Limit blur to headers and composers. Use opaque surfaces when transparency is reduced or unsupported. Hide the curves in forced colors. Skip the entrance animation and transitions when motion is reduced.
+- Canvas: warm ivory with static teal atmosphere; deep navy in dark mode.
+- Navigation and page controls: frosted, restrained borders and soft elevation. Blur is limited to navigation, headers and composers.
+- Content frame, document preview and chat reading surfaces: opaque, with stable backgrounds for selection, citations and dense text.
+- Composer: floating control surface with an opaque fallback; the existing attachment, model, send and stop behavior remains authoritative.
+- Desktop: detached sidebar and a content frame inset from the viewport. Mobile: smaller gutters, full available width and height, and the existing dismissible sidebar/document overlays.
+- Reduced transparency, unsupported backdrop filters and forced colors use opaque surfaces. Reduced motion disables workspace transitions. No animated background or continuous blur animation is used.
 
 Apply the same surface classes to loading states and loaded content. Preserve existing ARIA state, focus indicators, native scrolling, panel resizing and portal ordering. Do not use generated product findings as UI decoration.

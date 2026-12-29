@@ -14,9 +14,9 @@ Built for Canadian law firms and in-house teams. **Available as a development pr
 
 *Open the source document alongside its matter context, metadata and available versions. All screenshots use fictional documents and a synthetic account.*
 
-## Six places to focus
+## Four places to focus
 
-**Assistant** for document conversations · **Matters** for client work · **Library** for files, templates and playbooks · **Workflows** for reusable instructions and reviews · [**Agents**](docs/07-implementation/NorthWrit-Phase-6B-My-Agents.md) for private runs and approvals across Matters · [**LexHub**](docs/05-design/NorthWrit-LexHub.md) for finding and installing starters in your workspace.
+**Assistant** for document conversations · **Matters** for client work · **Library** for files, templates and playbooks · **Workflows** for reusable instructions and reviews.
 
 ![NorthWrit Assistant with Matters, Library and Workflows in the sidebar](docs/assets/demo/07-assistant.png)
 
@@ -110,9 +110,10 @@ These NorthWrit features are implemented for bounded pilots and were verified wi
 - **Canadian research and CiteCheck:** reviewer-led research over selected Ontario *Electronic Commerce Act* provisions, with Bearings, pinned citations and four claim-support states. Research requires a configured Matter and is unavailable when the API runs with `NODE_ENV=production`.
 - **Shield:** policy-checked Matter Chat for one configured Matter and its selected document versions.
 - **Contract notice review and Folio approval:** a rule-based check of supported notice-period wording against a playbook ceiling, then review, approval and DOCX export of the exact approved revision.
-- **Agents and LexHub:** private Contract Review and Ontario Research Memo runs (the memo has the same limits as Canadian research), a guided notice builder and personal starter installation. The newer Agent Inbox is off by default.
 
-Human legal review and independent CiteCheck calibration are on hold. Broader Canadian source coverage, wider Shield controls, general agent building and external integrations remain planned. Pilot acceptance, residency and security guarantees require their own evidence. See the [Phase 5 closeout](docs/07-implementation/NorthWrit-Phase-5-Closeout.md) and [Phase 6 plan](docs/07-implementation/NorthWrit-Phase-6-Implementation-Plan.md) for evidence and limits.
+Human legal review and independent CiteCheck calibration are on hold. Broader Canadian source coverage, wider Shield controls, agents and external integrations remain planned. Pilot acceptance, residency and security guarantees require their own evidence. See the [Phase 5 closeout](docs/07-implementation/NorthWrit-Phase-5-Closeout.md) for evidence and limits.
+
+Agents and LexHub are being rebuilt from LobeHub in a separate repository. Earlier Phase 6 work is on the `archive/phase-6` branch; see [ADR 0008](docs/decisions/0008-return-to-phase-5.md).
 
 <details>
 <summary>Develop and self-host NorthWrit</summary>
@@ -220,10 +221,10 @@ See the [workspace verification record](docs/07-implementation/NorthWrit-Workspa
 | 1 — Source audit | Complete |
 | 2 — Product and Architecture Foundation | Restored; foundation evidence available, remaining decisions/review pending |
 | 3 — Application integration | Complete; repository layout and npm workspace also merged |
-| 4 — Legal workspace | Accepted December 7, 2026 for the verified web workflow and bounded AI evaluation ([closeout](docs/07-implementation/NorthWrit-Phase-4E-Acceptance-Verification.md#phase-4-closeout-checklist)) |
-| 5 — Canadian legal capabilities and governance | Bounded technical journeys passed and product acceptance recorded December 18, 2026; legal review and CiteCheck calibration on hold ([closeout](docs/07-implementation/NorthWrit-Phase-5-Closeout.md)) |
-| 6 — Governed agents and integrations | In progress: bounded 6A runs and the 6B agent workspace are merged, with exit gates open; firm sharing, schedules and Google Drive filing are built but off by default, and Drive filing is untested with Google; other 6C–6E extensions are planned ([plan](docs/07-implementation/NorthWrit-Phase-6-Implementation-Plan.md)) |
-| 7 — Validation and pilot release | Planned; includes Windows browser acceptance |
+| 4 — Legal workspace | In progress locally: Matter metadata and Overview/settings subsets; full journey and reviewer acceptance pending |
+| 5 — Canadian legal capabilities and governance | Planned |
+| 6 — Governed integrations | Planned |
+| 7 — Validation and pilot release | Planned |
 
 Phase 2 is restored to consolidate product and architecture decisions; completed integration work is preserved. P0/P1/P2 in the product specifications are priority tiers, not these implementation phases. Read the [implementation plan](docs/07-implementation/NorthWrit-Implementation-Plan.md) for scope and acceptance gates.
 
@@ -234,4 +235,4 @@ Phase 2 is restored to consolidate product and architecture decisions; completed
 
 The [documentation index](docs/README.md) separates product requirements from implementation evidence. The current implementation plan and accepted [repository decision](docs/decisions/0002-expanded-repository-structure.md) govern the layout; older blueprints are historical proposals.
 
-Preserve the [license](LICENSE), [notice](NOTICE.md), [third-party notices](THIRD_PARTY_NOTICES.md), application [credits](Credit.md) and upstream provenance when changing or distributing the application. Do not commit credentials, local environment files, generated outputs or test documents containing real client information.
+Preserve the [license](LICENSE), [notice](NOTICE.md), application [credits](Credit.md) and upstream provenance when changing or distributing the application. Do not commit credentials, local environment files, generated outputs or test documents containing real client information.

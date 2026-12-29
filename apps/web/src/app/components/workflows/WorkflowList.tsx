@@ -29,7 +29,6 @@ import { UseWorkflowModal } from "./UseWorkflowModal";
 import { NewWorkflowModal } from "./NewWorkflowModal";
 import { TableToolbar } from "../shared/TableToolbar";
 import { RowActionMenuItems, RowActions } from "../shared/RowActions";
-import { AgentActivityButton } from "@/app/components/agents/AgentActivity";
 import { PageHeader } from "@/app/components/shared/PageHeader";
 import { PAGE_HEADER_TITLE_CLASS } from "@/app/components/shared/pageHeaderStyles";
 import { SubfolderSvgIcon } from "@/app/components/shared/FolderSvgIcon";
@@ -526,12 +525,9 @@ export function WorkflowList({
           },
         ]}
       >
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className={`${PAGE_HEADER_TITLE_CLASS} text-gray-900`}>
-            Workflows
-          </h1>
-          <AgentActivityButton />
-        </div>
+        <h1 className={`${PAGE_HEADER_TITLE_CLASS} text-gray-900`}>
+          Workflows
+        </h1>
       </PageHeader>
 
       <TableToolbar

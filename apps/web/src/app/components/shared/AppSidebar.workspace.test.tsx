@@ -100,7 +100,7 @@ const heading = () =>
   document.querySelector('[data-slot="sidebar-heading"]') as HTMLElement;
 
 const openAccountMenu = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole("button", { name: "Account menu, Alice" }));
+  user.click(screen.getByRole("button", { name: "Account menu" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -229,7 +229,7 @@ describe("AppSidebar workspace switcher", () => {
 
     expect(screen.queryByText(/Workspace:/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Account menu, Alice" }),
+      screen.getByRole("button", { name: "Account menu" }),
     ).not.toHaveTextContent("Acme LLP");
   });
 
@@ -406,17 +406,6 @@ describe("AppSidebar workspace switcher", () => {
     expect(state.setWorkspace).toHaveBeenCalledExactlyOnceWith(BETA.id);
   });
 
-  it("opens Agents from the collapsed sidebar and keeps it selected inside a Matter", () => {
-    state.pathname = "/projects/matter-1/agents";
-    render(<AppSidebar isOpen={false} onToggle={vi.fn()} />);
-    const primary = screen.getByRole("navigation", { name: "Primary" });
-    const agents = within(primary).getByRole("button", { name: "Agents" });
-    expect(agents).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Matters" })).not.toHaveAttribute("aria-current");
-    fireEvent.click(agents);
-    expect(state.push).toHaveBeenCalledWith("/agents");
-  });
-
   it("stays put when the workspace already active is chosen again", async () => {
     state.organizations = [ACME, BETA];
     state.workspaceId = BETA.id;
@@ -439,7 +428,7 @@ describe("AppSidebar workspace switcher", () => {
 
     // The collapsed sidebar has no heading to name the workspace in.
     expect(document.querySelector('[data-slot="sidebar-heading"]')).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await openAccountMenu(user);
     expect(
       screen.getByRole("menuitemradio", { name: "Acme LLP" }),
     ).toBeVisible();
