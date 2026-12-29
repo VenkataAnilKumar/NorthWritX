@@ -1689,6 +1689,27 @@ it("schedules an enabled setup in a named time zone", async () => {
     await waitFor(() => expect(mocks.schedule).toHaveBeenLastCalledWith("firm", { action: "pause", source_run: "s1", revision: 2 }));
 });
 
+it("reloads schedules when a review starts, not on every activity poll", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
+    const run = (id: string) => ({ id, project_id: "a", matter: "Purchase", created_at: "2026-12-29T10:00:00Z", status: "running",
+        pending: false, review_until: null, agent: "contract", product_id: "p1", version_id: "v1" });
+    mocks.read.mockImplementation(async () => ({ ...installed, recent: [run("r1")] }));
+    mocks.params = new URLSearchParams("view=runs");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+        render(<AgentWorkspacePage />);
+        await screen.findByText("Showing 1 of 1 recent runs.");
+        for (let i = 0; i < 2; i++) await act(async () => { await vi.advanceTimersByTimeAsync(10500); });
+        expect(mocks.read.mock.calls.length).toBeGreaterThan(2);
+        expect(mocks.schedules).toHaveBeenCalledOnce();
+        mocks.read.mockImplementation(async () => ({ ...installed, recent: [run("r2"), run("r1")] }));
+        await act(async () => { await vi.advanceTimersByTimeAsync(10500); });
+        expect(mocks.schedules).toHaveBeenCalledTimes(2);
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
 it("says why a schedule stopped, links its reviews and asks before deleting", async () => {
     vi.stubEnv("NEXT_PUBLIC_AGENT_INBOX", "1");
     mocks.read.mockResolvedValue({ ...installed, schedules_stopped: 2 });

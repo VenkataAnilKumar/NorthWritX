@@ -46,8 +46,10 @@ export function RunSchedules({ workspace, activity }: { workspace: string; activ
         return () => { active.current = false; };
     }, []);
 
-    // Follows the page's own refresh, so a started review and its schedule agree.
+    // Load with the page, on its refresh, and when a review starts or a schedule stops. Its polling alone changes nothing here.
+    const mark = activity && activity.recent[0]?.id + "-" + activity.schedules_stopped;
     useEffect(() => {
+        if (!mark) return;
         const controller = new AbortController();
         loadNoticeSchedules(workspace, controller.signal).then(result => {
             if (controller.signal.aborted) return;
@@ -57,7 +59,7 @@ export function RunSchedules({ workspace, activity }: { workspace: string; activ
             if (!controller.signal.aborted) setError(userFacingApiError(cause, "Could not load your schedules."));
         });
         return () => controller.abort();
-    }, [workspace, activity, reload]);
+    }, [workspace, mark, reload]);
 
     async function change(action: NoticeScheduleAction, done: string) {
         setBusy(true);
@@ -109,7 +111,7 @@ export function RunSchedules({ workspace, activity }: { workspace: string; activ
         {error && <div role="alert" className="px-5 pb-4">{error} <PillButtonUI tone="white" disabled={busy}
             onClick={() => { setEditing(undefined); setReload(n => n + 1); }}>Reload schedules</PillButtonUI></div>}
         {message && <p role="status" className="px-5 pb-4">{message}</p>}
-        {!data ? !error && <p role="status" className="px-5 pb-4">Loading schedules…</p> : <>
+        {!data ? !error && activity && <p role="status" className="px-5 pb-4">Loading schedules…</p> : <>
             {editing?.revision === 0 && <div className="border-t border-border px-5 py-4">{form(editing)}</div>}
             {!data.schedules.length && !data.setups.length && <p className="px-5 pb-4">Enable a Contract Review setup in a Matter first. Then you can schedule it here.</p>}
             {!data.schedules.length && !!data.setups.length && !editing && <p className="px-5 pb-4">Nothing is scheduled.</p>}
