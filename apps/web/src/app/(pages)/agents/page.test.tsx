@@ -793,6 +793,8 @@ it.each(["account", "workspace"] as const)("ignores late private draft reads aft
     mocks.write.mockRejectedValueOnce(apiFailure(409));
     clickAction("Test example");
     await screen.findByRole("region", { name: "Draft recovery" });
+    // The panel appears just before its read starts.
+    await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
     const signal = mocks.read.mock.calls[1][1];
     mocks[scope].mockReturnValue("other");
     view.rerender(<AgentWorkspacePage />);
