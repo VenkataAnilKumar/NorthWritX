@@ -339,6 +339,42 @@ Suspending and retiring stay available while a draft is open, and unsaved Builde
 
 **Limits.** It checks the rule only, with no model call. Withdrawn sources and unsupported claims need real evidence, so the Matter test and the worker cover those. It compares outcomes and does not judge them. Expected legal results need a qualified reviewer.
 
+### Phase 6D.1 · Share a setup with the firm · AS04, CN03 and CN06
+
+**Problem.** Each lawyer rebuilt the same Contract Review settings. [Clio](https://help.clio.com/hc/articles/50043205675035) sends a request for firm-wide use to an administrator, who publishes it or asks for changes. [Harvey](https://help.harvey.ai/articles/manage-workflow-permissions-and-sharing) describes administrator approval for shared workflows. NorthWrit adopts that step because a shared setup affects other people's Matters.
+
+| Step | Who | Rule |
+| --- | --- | --- |
+| Share a saved version from **Versions** | Its editor | Sends the name, settings and a short purpose. Private reviewer instructions, Matters and reviews are never included. One submission waits at a time. |
+| Approve or send back in **Permissions** | Owner or administrator | Sending back needs a reason, which the editor sees. Every part must be permitted at approval. |
+| Use it from **My Agents** or **LexHub → Agents** | Any member with Contract Review installed | Saves a private copy as the member's next version. It grants no Matter access and needs its own Matter test. |
+| Update | The member | A newer approved release is offered. Nothing changes until the member accepts it. |
+| Withdraw, with a reason | Owner or administrator | Every copy of that release stops. Queued reviews stop, unshared reports are withheld and the copy cannot be restored or copied. An earlier approved release is offered again. |
+
+[The migration](../../apps/api/migrations/20261229_05_firm_agents.sql) keeps every submission as its own row. Decisions also go to the firm's activity history.
+
+**Limits.** An administrator can approve their own submission, because small firms may have one administrator. Copying a shared setup to a new draft makes an independent setup that a later withdrawal does not reach. Permissions still does. Shared setups cover Contract Review settings only. Knowledge collections, Prompt Library, client delivery and package signing are not built.
+
+### Phase 6E.1 · Schedules · AG06
+
+**Problem.** A lawyer who wants a review repeated had to remember to start it. [Filevine](https://support.filevine.com/hc/en-us/articles/47890028699675) starts workflows on a schedule or an event. NorthWrit adopts the schedule and keeps the same checks and private decision as a manual start.
+
+**What an editor does.** **Tasks & Runs → Schedules** starts an enabled Matter setup every day, on weekdays, weekly or monthly, at a local time in a named zone. The editor can edit, pause, resume or delete it. The page shows the next time, or why there is none, and the last five outcomes.
+
+| Case | Behavior |
+| --- | --- |
+| Clocks change | The review keeps its local time. A skipped time moves forward by the gap. A repeated time runs once. |
+| Two workers see the same time | One row lock and one recorded outcome for each planned time. |
+| The last review is still open | Skipped, so undecided reports do not pile up. |
+| NorthWrit was unavailable for over an hour | Recorded as missed. The next planned time still runs. |
+| Access lost, Matter archived, setup changed, part withdrawn, version stopped or evidence changed | The schedule stops, records the reason and shows a count beside **Tasks & Runs**. Resuming checks everything again. |
+
+[The migration](../../apps/api/migrations/20261229_06_notice_schedules.sql) starts reviews through the same database function as **Run now**. The worker looks for due schedules every 30 seconds and does nothing while the job queue is off.
+
+**Limits.** A schedule belongs to the person who made it and does not move to another editor. If they lose access, it stops and another editor makes their own. Each person can keep 20. Event triggers (AG12), Deadline Watch (AG07), Intake (AG08) and Self-Service (AG13) are not built.
+
+### Verification for 6B.13, 6B.14, 6D.1 and 6E.1
+
 @@LIFEVERIFY@@
 
 ### Data flow for the first delivery

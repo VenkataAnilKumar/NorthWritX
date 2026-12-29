@@ -110,6 +110,20 @@ If your workspace has the Agents sidebar, open **Agents → Agent Builder → Ve
 
 **History** shows each change and its reason. Only you see your versions and reasons.
 
+### Share a setup with your firm
+
+1. In **Agent Builder → Versions**, select **Share with firm** on a saved version and say what it is for. Colleagues will see its name, its settings and your email. Your private reviewer instructions and Matters are not shared.
+2. An administrator approves it or sends it back with a reason. You see the answer on the same page.
+3. Colleagues find it in **My Agents** or **LexHub → Agents** under **From your firm**. **Use this setup** saves a private copy as their next version.
+
+If an administrator withdraws a shared setup, every copy stops and its unshared reports are withheld.
+
+### Run a review on a schedule
+
+Enable a Contract Review setup in its Matter first. Then open **Agents → Tasks & Runs → Schedules** and select **Add schedule**. Choose how often, a time and a time zone.
+
+Each review stays private and waits for your decision. The next one is skipped while the last is still open. If the evidence, your access or a permission changes, the schedule stops and says why. Fix the cause, then select **Resume**.
+
 ### Recover a private notice draft
 
 If a save is interrupted, **keep the editor tab open**. Agent Builder checks the saved settings. If you are offline, reconnect and choose **Retry check**. This checks the draft without sending the save again.

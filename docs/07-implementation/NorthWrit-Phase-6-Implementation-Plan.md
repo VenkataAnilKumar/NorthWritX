@@ -200,6 +200,8 @@ The 6B registry does not open a public marketplace or require third-party integr
 | **6D · Knowledge, identity and client teams** | Require sanitization, owner approval, audience and version before promoting material to firm knowledge. Test installation, update, revocation and historical references for selected Packs. Verify style and personal libraries stay within scope. Test identity deprovisioning and a real Word-host round trip if selected. |
 | **6E · Workflow engineering and operations** | Run selected schedules and event triggers through the same contract as manual starts. Test time zones, daylight-saving changes, duplicate and missed events, ownership transfer, closed matters and escalation. For selected intake or deadline flows, require review of the proposed assignment, date or outgoing message before action. |
 
+**Delivered so far.** [Sharing a Contract Review setup with the firm](NorthWrit-Phase-6B-Workspace-Plan.md#phase-6d1--share-a-setup-with-the-firm--as04-cn03-and-cn06) covers part of 6D. [Schedules](NorthWrit-Phase-6B-Workspace-Plan.md#phase-6e1--schedules--ag06) cover AG06 for Contract Review in 6E. 6C has not started. It needs a chosen destination, a credential owner and a test account.
+
 ## Scope and acceptance register
 
 All 23 allocations retain their [feature priorities](NorthWrit-Feature-Disposition.md). AG01–AG03 form the P0 baseline. The proposed 6B build also requires the bounded AS05, AG04, AG05, AG09 and AG10 demonstrations above. Record each 6C–6E selection or deferral, its owner and supporting evidence separately.
