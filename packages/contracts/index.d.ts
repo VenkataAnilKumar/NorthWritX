@@ -784,8 +784,6 @@ export type WorkProductVersion = {
   created_at: string;
 };
 export type WorkProduct = {
-  research_memo_id?: string | null;
-  research_revision?: number | null;
   id: string;
   project_id: string;
   title: string;
@@ -796,7 +794,6 @@ export type WorkProduct = {
 
 export type NoticeEvidenceStatus = "current" | "changed_or_unavailable";
 export type WorkProductSaveResponse = {
-  evidence_status?: "current" | "changed_or_unavailable";
   work_product: WorkProduct;
   version: WorkProductVersion;
   idempotent: boolean;
@@ -852,87 +849,6 @@ export type NoticeReviewResult = {
   audit_excerpt: string | null;
   saved?: WorkProductSaveResponse;
 };
-export type WorkflowMemorySelection = { line: number; revision: number; hash: string };
-export type WorkflowSuggestionInput = { request_id: string; task: string; memory?: WorkflowMemorySelection };
-export type WorkflowSuggestion = {
-  id: string;
-  status: "queued" | "running" | "cancelled" | "failed" | "completed";
-  created_at: string;
-  model: "qwen2.5:3b";
-  route: "notice" | "research" | "none" | null;
-  events: {
-    event: "queued" | "claimed" | "preparing" | "inference" | "suggested" | "cancelled" |
-      "denied" | "expired" | "invalid_output" | "unavailable" | "worker_failed" | "memory_changed";
-    memoryRevision?: number;
-    memoryLine?: number;
-    at: string;
-    inputTokens?: number;
-    outputTokens?: number;
-    elapsedMs?: number;
-  }[];
-};
-
-export type NoticeTeam = {
-  comparison?: "notice-change@1";
-  drafting: "work-product-drafting@1" | "findings-drafting@1";
-  critic: "terms-critic@1" | "completeness-critic@1";
-  max_passes: number;
-};
-export type NoticeIntake = {
-  team?: NoticeTeam;
-  goal: "check_notice_ceiling";
-  output: "private_report";
-  project_id: string;
-  product_id: string;
-  version_id: string;
-  original_version_id: string;
-  amendment_version_id: string;
-  rule_sha256: string;
-};
-export type NoticeHandoff = {
-  coordinator: "master@1";
-  evidence: "evidence-review@1";
-  review: "contract-review@1";
-  skill: "notice-report@1";
-} & (NoticeTeam | { drafting: "work-product-drafting@1"; critic?: never; max_passes?: never; comparison?: never });
-export type NoticeRunStart = {
-  intake?: NoticeIntake;
-  request_id: string;
-  preview_sha256: string;
-  scope: Omit<NoticeReviewInput, "save">;
-};
-export type NoticeRunDecision =
-  | { action: "retry" | "cancel"; revision: number }
-  | { action: "save"; revision: number; checkpoint: string };
-export type NoticeRunSummary = {
-  id: string;
-  created_at: string;
-  status: "queued" | "running" | "review" | "partial" | "failed" | "completed" | "cancelled";
-};
-export type NoticeRun = NoticeRunSummary & {
-  handoff?: NoticeHandoff | null;
-  reviewer_instructions?: string | null;
-  revision: number;
-  checkpoint: string | null;
-  current_scope: boolean;
-  expired: boolean;
-  /** Parts of this review an administrator has withdrawn. Its report is withheld until they are restored. */
-  withdrawn?: AgentComponent[];
-  /** The version that started this review is suspended. Its report is withheld until its owner resumes it. */
-  suspended?: boolean;
-  /** An administrator withdrew the shared setup that started this review. */
-  release_withdrawn?: boolean;
-  review_until: string | null;
-  finding: Omit<NoticeReviewResult, "saved"> | null;
-  report: string | null;
-  report_id: string | null;
-  events: {
-    at: string; revision: number; attempt?: number;
-    event: "critique_passed" | "unsupported_claim" | "missing_schedule" | "confirmed" | "delegated" | "checking" | "rescheduled" | "worker_failed" | "scope_changed" |
-      "prepared" | "expired" | "cancelled" | "retried" | "saved" | "agent_withdrawn" | "version_suspended" | "release_withdrawn";
-  }[];
-};
-
 export type WorkProductReadResponse = {
   work_product: WorkProduct;
   version: WorkProductVersion;
@@ -1054,57 +970,6 @@ export type ResearchAssessmentState = "verified" | "unverified" | "contradicted"
 
 export type ResearchEvidenceRef = Pick<ResearchPassage, "source_id" | "version_id" | "section_id" | "content_sha256">;
 
-export type ResearchFilingAction =
-    | { action: "prepare" }
-    | { action: "approve" | "cancel" | "reconcile"; checkpoint: string };
-
-export type ResearchFiling =
-    | { state: "available" | "unavailable" }
-    | {
-        state: "review" | "queued" | "dispatching" | "recorded" | "completed" | "expired" | "cancelled" | "partial" | "blocked";
-        checkpoint: string;
-        expires_at: string;
-        stop_requested: boolean;
-        receipt: string | null;
-        digest: string;
-        payload: {
-            operation: string; recipient: string; destination: string; revision: number;
-            content: { as_of: string; question: string; finding: string; evidence: ResearchEvidenceRef[] };
-        } | null;
-        events: { event: string; at: string; attempt?: number }[];
-    };
-
-export type ResearchRunInput = Pick<ResearchMemoInput, "id" | "question" | "finding" | "as_of" | "version_id"> & {
-    evidence: ResearchEvidenceRef[];
-};
-
-export type ResearchRunDecision =
-    | { action: "approve"; revision: number; checkpoint: string }
-    | { action: "revise"; revision: number; checkpoint: string; finding: string }
-    | { action: "retry" | "cancel"; revision: number };
-
-export type ResearchRunStatus = "queued" | "running" | "review" | "partial" | "failed" | "cancelled" | "completed";
-export type ResearchRunSummary = { id: string; question: string; created_at: string; status: ResearchRunStatus };
-export type ResearchRunEvent = {
-    event: "started" | "checking" | "rescheduled" | "worker_failed" | "source_changed" | "access_changed"
-        | "checked" | "revised" | "expired" | "retried" | "approved" | "cancelled";
-    at: string;
-    revision: number;
-    attempt?: number;
-    reviewer?: string;
-    checkpoint?: string | null;
-};
-export type ResearchRun = Omit<ResearchRunSummary, "question"> & {
-    test_filing_enabled?: boolean;
-    revision: number;
-    input: Omit<ResearchRunInput, "id">;
-    checkpoint: string | null;
-    review_until: string | null;
-    passages: ResearchPassage[];
-    events: ResearchRunEvent[];
-    memo_id: string | null;
-};
-
 export type ResearchAssessmentInput = {
     id: string;
     claim: string;
@@ -1121,153 +986,3 @@ export type ResearchAssessment = {
     { state: "unavailable"; historical_state: ResearchAssessmentState });
 
 export type ResearchAssessmentPage = { items: ResearchAssessment[]; next_cursor: string | null };
-
-export type MemoScenario = { question: string; facts: string; as_of: string; jurisdiction: string; source_id: string };
-export type MemoClaimCheck = { state: "verified" | "unverified" | "contradicted"; rationale: string };
-export type MemoDraftVersion = {
-    fields?: { offer: string; acceptance: string; differentMethod: string; electronicForm: string };
-    claims: { heading: string; text: string; source: number }[];
-    finding: string;
-    checks?: MemoClaimCheck[];
-};
-export type MemoDraftSummary = { phase: string; last_event: string; updated_at: string; id: string; status: ResearchRunStatus; revision: number; created_at: string };
-export type MemoDraftRun = Pick<MemoDraftSummary, "id" | "status" | "revision"> & {
-    folio_id?: string | null;
-    input: MemoScenario & { phase: "sources" | "claims" | "changes" | "approval"; attempts: number; versions: MemoDraftVersion[] };
-    events: { event: string; at: string; revision: number; inputTokens?: number; outputTokens?: number; elapsedMs?: number }[];
-    model: string;
-    checkpoint: string | null;
-    review_until: string | null;
-    memo_id: string | null;
-    passages: ResearchPassage[];
-};
-export type MemoDraftIndex = { scenario: MemoScenario; runs: MemoDraftSummary[]; enabled: boolean };
-export type MemoDraftDecision = { action: "cancel" | "retry" } | ({ checkpoint: string; revision: number } & (
-    { action: "draft" | "approve" | "folio" } | { action: "assess"; checks: MemoClaimCheck[] } | { action: "revise"; analysis: string }
-));
-
-export type MatterAgentRun = {
-    id: string;
-    created_at: string;
-    status: ResearchRunStatus;
-    revision: number;
-    review_until: string | null;
-    last_event: string;
-} & (
-    { agent: "contract"; product_id: string; version_id: string; phase: null }
-    | { agent: "memo"; product_id: null; version_id: null; phase: MemoDraftRun["input"]["phase"] }
-);
-export type MatterAgentPage = { items: MatterAgentRun[]; next: string | null };
-
-export type NoticeWorkflow = { instructions: string; team: NoticeTeam };
-export type NoticeAgentSource = {
-    private_until?: string | null;
-    workflow?: NoticeWorkflow | null;
-    preset_revision?: number | null;
-    version_state?: "suspended" | "retired" | "withdrawn" | null;
-    source_run: string; product_id: string; version_id: string; created_at: string;
-    task: string | null; minimum_days: number | null; revision: number | null;
-    state: "draft" | "tested" | "failed" | "active" | null;
-};
-export type NoticeAgentDecision = { source_run: string; revision: number } & (
-    { action: "save"; task: string; minimum_days: number } |
-    { action: "test" | "enable" | "disable" } | { action: "run"; request_id: string }
-);
-export type NoticeAgentResult = Pick<NoticeAgentSource, "source_run" | "task" | "minimum_days" | "revision" | "state"> & {
-    sample?: NoticeReviewResult; run_id?: string;
-};
-
-/** The versioned skill, specialists and optional tools an administrator can withdraw. */
-export type AgentComponent = "notice-report@1" | NoticeTeam["drafting"] | NoticeTeam["critic"] | NonNullable<NoticeTeam["comparison"]>;
-export type AgentPolicy = {
-    revision: number; withdrawn: AgentComponent[]; can_manage: boolean;
-    /** Newest first. Null unless the reader can manage the policy. */
-    history: { revision: number; withdrawn: AgentComponent[]; changed_at: string; changed_by: string | null }[] | null;
-};
-export type AgentResource = "contract-notice@1" | "research-ai@1";
-export type LibraryRun = {
-    id: string; project_id: string; matter: string; created_at: string; status: string;
-    pending: boolean; review_until: string | null; agent: "contract" | "memo";
-    product_id: string | null; version_id: string | null;
-};
-export type AgentPreset = { id: string; name: string; minimum_days: number; revision: number; workflow?: NoticeWorkflow | null;
-    created_at?: string; state?: "released" | "suspended" | "retired" | "withdrawn";
-    /** Copied from a setup the firm approved. */
-    shared?: boolean;
-    /** Your own Matter reviews started from this version. */
-    runs?: { started: number; prepared: number; rejected: number } };
-/** A setup shared with the firm. Settings only: no private instructions, Matter or access. */
-type FirmSetup = { id: string; revision: number; name: string; summary: string; minimum_days: number; team: NoticeTeam; author: string | null };
-export type FirmListing = FirmSetup & {
-    listing_id: string; decided_at: string; mine: boolean;
-    /** The reader's newest version copied from this setup, and the release it came from. */
-    adopted: { version: number; release: number } | null;
-};
-export type FirmRelease = {
-    id: string; revision: number; name: string; state: "submitted" | "cancelled" | "rejected" | "approved" | "withdrawn";
-    reason: string | null; submitted_at: string; decided_at: string | null; version: number | null;
-};
-export type FirmReview = FirmSetup & Omit<FirmRelease, "version"> & { decided_by: string | null };
-export type NoticeSchedule = {
-    source_run: string; revision: number; frequency: "daily" | "weekdays" | "weekly" | "monthly"; time: string; day: number | null; time_zone: string;
-    next_at: string | null;
-    /** Null while active. "owner" when paused by hand, otherwise why the server stopped it. */
-    paused: "owner" | "access" | "agent_withdrawn" | "version_unavailable" | "evidence_changed" | "setup_changed" | null;
-    /** Null once its owner can no longer edit the Matter. */
-    matter: string | null; project_id: string | null; task: string | null;
-    events: { id: number; event: "saved" | "paused" | "resumed" | "started" | "waiting" | "missed" | "failed" | "stopped";
-        due_at: string | null; reason: string | null; at: string;
-        run: { id: string; product_id: string; version_id: string; status: string } | null }[];
-};
-export type NoticeSchedules = { schedules: NoticeSchedule[]; setups: { source_run: string; task: string; matter: string }[] };
-export type NoticeScheduleAction =
-    | { action: "pause" | "resume" | "delete"; source_run: string; revision: number }
-    | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "daily" | "weekdays" }
-    | { action: "save"; source_run: string; revision: number; time: string; time_zone: string; frequency: "weekly" | "monthly"; day: number };
-/** One saved version on the fixed synthetic examples, under the current firm policy. */
-export type AgentEvaluation = {
-    preset_id: string; revision: number; example_set: string; elapsed_ms: number; at: string;
-    results: { id: string; status: "passed" | "below_minimum" | "missing_schedule" | "withdrawn"; excess: number | null; delta: number | null }[];
-};
-export type AgentVersionEvent = {
-    id: number; revision: number; at: string; actor: string | null; reason: string | null; source_revision: number | null;
-    event: "released" | "rolled_back" | "suspended" | "resumed" | "retired" | "cloned" | "adopted";
-    /** The passing sample test that allowed a release. */
-    test: (NonNullable<BuilderDraft["result"]> & { sample: BuilderInput["sample"] }) | null;
-};
-export type BuilderInput = {
-    name: string; minimum_days: number; workflow: NoticeWorkflow;
-    sample: { original: number; amended: number; ceiling: number; missing_schedule: boolean };
-};
-export type BuilderDraft = BuilderInput & {
-    id: string;
-    result: null | { status: "passed" | "below_minimum" | "missing_schedule"; excess: number; delta: number | null };
-};
-export type AgentLibrary = {
-    policy?: AgentPolicy;
-    draft?: BuilderDraft | null;
-    recent: LibraryRun[]; pending: LibraryRun[]; pending_count: number; sources: LibraryRun[];
-    private_sources?: LibraryRun[];
-    memo_project: string | null; installed: AgentResource[]; versions: AgentPreset[]; version_events?: AgentVersionEvent[];
-    /** Null in a personal workspace. Reviews are null unless the reader can decide them. */
-    firm?: { listings: FirmListing[]; mine: FirmRelease[]; reviews: FirmReview[] | null } | null;
-    /** Your schedules the server stopped. */
-    schedules_stopped?: number;
-    evaluations?: AgentEvaluation[]; examples?: (BuilderInput["sample"] & { id: string })[]; copied_to: string | null;
-};
-export type AgentLibraryAction =
-    | { action: "policy"; policy_revision: number; withdrawn: AgentComponent[] }
-    | { action: "install" | "remove"; resource: AgentResource }
-    | { action: "draft" | "test"; revision: number; draft_id: string | null; input: BuilderInput }
-    | { action: "save" | "discard"; revision: number; draft_id: string }
-    | { action: "restore" | "clone"; revision: number; preset_id: string }
-    | { action: "evaluate"; preset_ids: string[] }
-    | { action: "submit"; preset_id: string; summary: string }
-    | { action: "cancel_release"; release_id: string }
-    | { action: "decide"; release_id: string; decision: "approve" }
-    | { action: "decide"; release_id: string; decision: "reject"; reason: string }
-    | { action: "withdraw_release"; release_id: string; reason: string }
-    | { action: "adopt"; revision: number; release_id: string }
-    | { action: "suspend"; preset_id: string; reason: string }
-    | { action: "resume" | "retire"; preset_id: string; reason?: string }
-    | { action: "copy"; revision: number; preset_id: string; source_run: string; private_checkpoint?: string };

@@ -21,7 +21,7 @@ export function SidebarLogo({
     size?: number;
 }) {
     const logo = useOrganizationLogo(organization);
-    if (logo === null) return <span className="workspace-mark flex"><NorthWritIcon size={size} /></span>;
+    if (logo === null) return <NorthWritIcon size={size} />;
     const box = { width: size, height: size };
     if (logo === undefined)
         return (

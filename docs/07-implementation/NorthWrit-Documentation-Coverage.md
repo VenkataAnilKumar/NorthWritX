@@ -1,6 +1,6 @@
 # NorthWrit documentation coverage
 
-Reviewed November 14, 2026 against baseline `7c08dba`. Matter and legal pilot entries were updated December 29, 2026 against `78adcf0e`. This record maps current product documentation to application areas and engineering references. It is a static documentation/source review; no application services, provider calls or browser/Office acceptance journeys were run for either pass.
+Reviewed November 14, 2026 against baseline `7c08dba`. This record maps current product documentation to application areas and engineering references. It is a static documentation/source review; no application services, provider calls or browser/Office acceptance journeys were run for this pass.
 
 ## Documentation responsibilities
 
@@ -14,7 +14,7 @@ Reviewed November 14, 2026 against baseline `7c08dba`. Matter and legal pilot en
 | [Administrator guide](../guides/administrator.md) | Instance configuration, roles, credentials, worker operations and lifecycle checks |
 | [Implementation plan](NorthWrit-Implementation-Plan.md) | Delivery phases and acceptance gates |
 
-Current feature documentation uses the actual Matters, Assistant, Library, Workflows, Agents and LexHub surfaces. Bearings, CiteCheck, Shield, Folio approval and agent runs are described as bounded pilots with their limits. Their wider requirements remain labelled as planned work. Product priority labels are distinct from implementation phases.
+Current feature documentation uses the actual Projects, Assistant, Library and Tabular Reviews surfaces. Proposed Matter, Bearings, CiteCheck, Shield and Folio requirements remain labelled as planned work. Product priority labels are distinct from implementation phases.
 
 ## Application and evidence map
 
@@ -25,10 +25,6 @@ Test links below identify available automated coverage; their presence is not a 
 | Authentication and session | [Auth module](../../apps/api/src/modules/auth/), [session](../../apps/api/src/lib/authSession.ts) | [Auth refresh tests](../../apps/api/src/__tests__/integration/authRefreshFanOut.routes.test.ts), [local email/auth setup](../engineering/local-development.md) |
 | Projects and access | [Project module](../../apps/api/src/modules/projects/), [project access](../../apps/api/src/lib/projectAccess.ts) | [Project routes](../../apps/api/src/__tests__/integration/projects.routes.test.ts), [shared access](../../apps/api/src/lib/access.ts) |
 | Assistant and project chat | [Chat](../../apps/api/src/modules/chat/), [project chat](../../apps/api/src/modules/project-chat/) | [Run contracts](../engineering/backend-architecture.md#server-owned-runs), [project-chat tests](../../apps/api/src/__tests__/integration/projectChat.routes.test.ts) |
-| Drafts, notice review and Folio approval | [Work-product module](../../apps/api/src/modules/work-products/) | [Contract review plan](NorthWrit-Phase-5D-Contract-Review-Plan.md), [Folio approval](NorthWrit-Phase-5E-Folio-Approval-Plan.md), [module tests](../../apps/api/src/modules/work-products/__tests__/) |
-| Ontario research and CiteCheck | [Research module](../../apps/api/src/modules/research/) | [Research plan](NorthWrit-Phase-5B-Canadian-Research-Plan.md), [CiteCheck plan](NorthWrit-Phase-5C-CiteCheck-Plan.md), [module tests](../../apps/api/src/modules/research/__tests__/) |
-| Shield | [Project chat policy](../../apps/api/src/modules/project-chat/projectChat.shield.ts) | [Shield plan](NorthWrit-Phase-5A-Shield-Plan.md), [policy tests](../../apps/api/src/modules/project-chat/projectChat.shield.test.ts) |
-| Agents and LexHub | [Agent library](../../apps/api/src/modules/agent-library/), [web workspace](../../apps/web/src/app/components/agents/) | [My Agents](NorthWrit-Phase-6B-My-Agents.md), [workspace plan](NorthWrit-Phase-6B-Workspace-Plan.md), [API tests](../../apps/api/src/modules/agent-library/agentLibrary.test.ts) |
 | Library and templates | [Library module](../../apps/api/src/modules/library/) | [Preset templates](../engineering/preset-templates.md) |
 | Uploads and processing | [Upload module](../../apps/api/src/modules/uploads/) | [Completion tests](../../apps/api/src/__tests__/integration/uploadSessions.complete.routes.test.ts), [processing tests](../../apps/api/src/modules/uploads/__tests__/uploads.processing.test.ts) |
 | Versions and derived text | [Documents](../../apps/api/src/modules/documents/), [source documents](../../apps/api/src/modules/source-documents/) | [Text/search lifecycle](../engineering/document-text-search.md) |
@@ -50,8 +46,8 @@ Test links below identify available automated coverage; their presence is not a 
 
 - Current code and detailed guides must be checked together; older investigation and measurement records retain their original revision/date and are not current acceptance evidence.
 - Newer document-validation guidance cannot be treated as current behaviour without the corresponding implementation and tests. This pass adds no new parser or upload guarantees.
-- [Matter acceptance CI](NorthWrit-CI-Inventory.md) covers selected browser, database and revocation journeys. Actual provider/connector permissions, wider queued-work revocation, signed macOS packaging and Office-host acceptance remain separate checks.
-- No full Canadian research coverage, certified residency, comprehensive zero-egress mode, full legal-hold system or Folio approval beyond contract notice reports is established by this documentation.
+- Live browser/database journeys, actual provider/connector permissions, queued-work revocation, source-version invalidation, signed macOS packaging and Office-host acceptance remain separate checks.
+- No full Canadian research coverage, certified residency, comprehensive zero-egress mode, full legal-hold system or complete version-bound Folio approval is established by this documentation.
 - The 105-feature matrix retains the existing delivery allocation. Requirement completion needs explicit evidence and a recorded status change rather than an automatic promotion from related code.
 
 ## Maintaining this map

@@ -228,14 +228,8 @@ it('retains a known storage operation and its dependency cause without object ke
 });
 
 
-it('keeps the agent library route without the workspace or private path segments', () => {
-  expect(diagnosticRoute('/agent-library?workspace=private')).toBe('/agent-library');
-  expect(diagnosticRoute(`/projects/${id}/workflow-suggestions/private-title?task=private`))
-    .toBe('/projects/:id/workflow-suggestions/:id');
-});
-
 it('distinguishes real project endpoints while dropping IDs and query content', () => {
-  for (const operation of ['directory', 'people', 'access', 'memory', 'research', 'workflow-suggestions']) {
+  for (const operation of ['directory', 'people', 'access', 'memory', 'research']) {
     expect(diagnosticRoute(`/projects/${id}/${operation}?private=value`)).toBe(`/projects/:id/${operation}`);
   }
 });

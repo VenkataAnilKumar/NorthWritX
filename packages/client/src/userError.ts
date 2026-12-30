@@ -199,10 +199,8 @@ export const CODE_KINDS: Readonly<Record<string, UserErrorKind>> = {
     untrusted_origin: "forbidden",
     // An organization's owners have not allowed this in its workspace.
     member_data_action_disabled: "forbidden",
-    agent_withdrawn: "forbidden",
     upload_access_revoked: "forbidden",
     // Something else changed first
-    version_unavailable: "conflict",
     review_running: "conflict",
     review_stale: "conflict",
     approval_stale: "conflict",
