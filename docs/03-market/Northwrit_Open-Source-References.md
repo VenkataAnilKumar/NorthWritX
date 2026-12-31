@@ -48,7 +48,6 @@ The component references below are evaluation inputs. Their current licenses, AP
 | Sim | https://github.com/simstudioai/sim | Visual workflow builder |
 | Agno | https://github.com/agno-agi/agno | Agent execution and evaluation |
 | Jan | https://github.com/janhq/jan | Local inference and desktop experience |
-| LobeHub | https://github.com/lobehub/lobe-chat | Workspace interaction design; check community/commercial license boundaries before code reuse |
 | Perplexica | https://github.com/itzcrazykns/perplexica | Cited web research experience |
 | Docling | https://github.com/docling-project/docling | Layout-aware document ingestion |
 | Eyecite | https://github.com/freelawproject/eyecite | Citation parsing; Canadian coverage requires explicit validation |

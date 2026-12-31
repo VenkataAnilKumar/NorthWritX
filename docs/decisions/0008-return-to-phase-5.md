@@ -4,7 +4,7 @@ Status: proposed December 29, 2026 at Venkata's request. It takes effect when it
 
 ## Decision
 
-Restore the application to `604fc453`, the last Phase 5 merge (December 18, 2026). The Agents Workspace and LexHub will come from a rebranded copy of LobeHub kept in the private `VenkataAnilKumar/NorthWrit` repository, so NorthWritX no longer needs its own versions of those screens.
+Restore the application to `604fc453`, the last Phase 5 merge (December 18, 2026). The Agents Workspace and LexHub will come from the NorthWrit agent workspace, kept in the private `VenkataAnilKumar/NorthWritAI` repository, so NorthWritX no longer needs its own versions of those screens.
 
 - Pull requests 28 to 34 are undone by a new commit. Their history stays on `main`.
 - Phase 6 code, plans and evidence are kept on the `archive/phase-6` branch at `f9fa32bc`. That includes Google Drive filing, which never reached `main`, and ADR 0007.
@@ -22,4 +22,4 @@ A database that already has these migrations keeps their tables and ledger entri
 
 ## Later work
 
-The LobeHub application has no knowledge of Matters. Before it can reach Matter documents, access must go through NorthWritX's permission checks. The approval, permission and run-recovery rules on `archive/phase-6` are the starting point.
+The agent workspace has no knowledge of Matters. Before it can reach Matter documents, access must go through NorthWritX's permission checks. The approval, permission and run-recovery rules on `archive/phase-6` are the starting point.
