@@ -128,12 +128,12 @@
     },
     {
       "path": "docs/03-market/Northwrit_Open-Source-References.md",
-      "sha256": "2c350515995dd33bd3e6539ba106f7c3a753dc8c86243c58652d24ae9bb0a078",
+      "sha256": "df35202e2e8a2c901dd001d9702d544538601c48a91fdf99b337ae88eba0f4f1",
       "reason": "Historical provenance, upstream identity, or original-to-NorthWrit transformation inputs"
     },
     {
       "path": "docs/06-technical/Northwrit_Architecture-Stack.md",
-      "sha256": "f936f56bbba1341a9168ed16e56ea9154c0c61d4f6c5394712dc96504994fa47",
+      "sha256": "a6eb37529c4b4115fc35a5611c2920b726feda16fa2219aa29675c7a885b1077",
       "reason": "Historical provenance, upstream identity, or original-to-NorthWrit transformation inputs"
     },
     {

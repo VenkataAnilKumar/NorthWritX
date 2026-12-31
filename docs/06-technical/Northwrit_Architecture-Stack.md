@@ -23,7 +23,7 @@
 | Layer | Selected Technology | Why It Fits Northwrit | Proven Reference / Upstream |
 |---|---|---|---|
 | **Monorepo Build & Orchestration** | **Turborepo + `pnpm` Catalogs** (TS) & **`uv` Workspaces** (Python) | Affected-only incremental builds; unified lockfiles per language; clean boundary enforcement across Phases 1–3. | `sim`, `kortix`, `onyx` |
-| **Web Client (`apps/web`)** | **Next.js 15 (App Router) + React 19 + Tailwind CSS v4 + Radix UI** | Responsive split-screen layout (Matter Chat + Folio Editor + Evidence Drawer) with WCAG 2.1 AA accessibility. | `LobeHub`, `NorthWritOSS` |
+| **Web Client (`apps/web`)** | **Next.js 15 (App Router) + React 19 + Tailwind CSS v4 + Radix UI** | Responsive split-screen layout (Matter Chat + Folio Editor + Evidence Drawer) with WCAG 2.1 AA accessibility. | `NorthWritOSS` |
 | **Folio Editor (`packages/ui`)** | **Tiptap (ProseMirror)** | Structured JSON document model supporting custom `<CitationBadge />` nodes, version diffing, and `.docx` export (SO02–SO05). | `NorthWritOSS` |
 | **Word Add-in (`apps/word-addin`, P1)** | **Office.js + React + Shared `@northwrit/contracts`** | Runs inside Microsoft Word task pane for clause drafting, playbook comparison, and tracked-changes redlining (DR05). | `open-legal-products/northwrit` |
 | **Core Control API (`apps/api`)** | **Fastify (TypeScript / Node 22) + Zod + OpenAPI** | High-throughput REST + SSE server sharing exact Zod schemas (`packages/contracts`) with `apps/web` and `packages/db`. | `sim`, `kortix` |

@@ -44,7 +44,7 @@ NorthWrit application code and project modifications are licensed under AGPL-3.0
 | [Tailwind CSS](https://tailwindcss.com/) | Shared styling and design tokens. |
 | [shadcn/ui](https://ui.shadcn.com/) and [Radix Primitives](https://www.radix-ui.com/primitives) | Reusable interface components and accessible interactions. |
 | [Lucide](https://lucide.dev/) | Interface icons. |
-| [Lobe Icons](https://github.com/lobehub/lobe-icons) | Provider logos vendored from `@lobehub/icons-static-svg` 1.95.1 (MIT); license in [`apps/web/public/icons/providers/LICENSE`](apps/web/public/icons/providers/LICENSE). Brand marks belong to their respective owners. |
+| [SVG Logos](https://github.com/gilbarbara/logos) | Provider logos (CC0 1.0) from `@iconify-json/logos` 1.2.21. Brand marks belong to their respective owners. |
 | [Tiptap](https://github.com/ueberdosis/tiptap) and [ProseMirror](https://prosemirror.net/) | Rich-text editing in the web app and Word add-in. |
 | [react-markdown](https://github.com/remarkjs/react-markdown), [remark](https://github.com/remarkjs/remark), and [rehype](https://github.com/rehypejs/rehype) | Rendering Markdown, tables, and formatted assistant responses. |
 | [Marked](https://github.com/markedjs/marked) | Markdown parsing. |

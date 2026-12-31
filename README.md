@@ -113,7 +113,7 @@ These NorthWrit features are implemented for bounded pilots and were verified wi
 
 Human legal review and independent CiteCheck calibration are on hold. Broader Canadian source coverage, wider Shield controls, agents and external integrations remain planned. Pilot acceptance, residency and security guarantees require their own evidence. See the [Phase 5 closeout](docs/07-implementation/NorthWrit-Phase-5-Closeout.md) for evidence and limits.
 
-Agents and LexHub are being rebuilt from LobeHub in a separate repository. Earlier Phase 6 work is on the `archive/phase-6` branch; see [ADR 0008](docs/decisions/0008-return-to-phase-5.md).
+Agents and LexHub are being built in a separate repository. Earlier Phase 6 work is on the `archive/phase-6` branch; see [ADR 0008](docs/decisions/0008-return-to-phase-5.md).
 
 <details>
 <summary>Develop and self-host NorthWrit</summary>
